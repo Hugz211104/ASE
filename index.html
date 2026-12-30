@@ -5,8 +5,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Aether Spire" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta name="theme-color" content="#070a12" />
+    <meta name="theme-color" content="#0d0917" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="./assets/icons/app_icon_512.png" />
     <title>Aether Spire — Semi-Open World Pixel Action RPG</title>
     <meta name="description" content="Aether Spire: fast-paced 2D pixel semi-open world Action RPG with parrying, sword skills, forging, and towering floor bosses." />
     <meta property="og:title" content="Aether Spire — Pixel Action RPG" />
@@ -20,12 +23,17 @@
       * { margin: 0; padding: 0; box-sizing: border-box; }
       html, body {
         width: 100%;
+        height: 100dvh;
         height: 100%;
         background: #0d0917;
         overflow: hidden;
+        position: fixed;
+        inset: 0;
         user-select: none;
         -webkit-user-select: none;
         -webkit-touch-callout: none;
+        -webkit-tap-highlight-color: transparent;
+        -webkit-text-size-adjust: 100%;
         touch-action: none;
         overscroll-behavior: none;
         font-family: "Pixelify Sans", "Courier New", monospace;
@@ -35,12 +43,13 @@
         position: fixed;
         inset: 0;
         width: 100%;
-        height: 100%;
+        height: 100dvh;
         overflow: hidden;
         touch-action: none;
       }
       canvas {
         display: block;
+        touch-action: none;
         image-rendering: -moz-crisp-edges;
         image-rendering: -webkit-crisp-edges;
         image-rendering: pixelated;
@@ -50,10 +59,11 @@
         position: fixed;
         inset: 0;
         width: 100%;
-        height: 100%;
+        height: 100dvh;
         pointer-events: none;
         z-index: 20;
         overflow: hidden;
+        touch-action: manipulation;
       }
     </style>
   </head>

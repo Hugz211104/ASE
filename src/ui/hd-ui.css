@@ -16,6 +16,8 @@ html, body, #game-container, #ui-layer {
 #ui-layer .as-bag-slot.filled,
 #ui-layer .as-doll-slot {
   cursor: url('../assets/gui/cursor_hover.png') 1 1, pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
 
 /* ==================== PLAYER HUD (DRAGON REGALIA 9-SLICE B) ==================== */

@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import './ui/hd-ui.css';
 import { BALANCE } from './config/balance';
 import { GAME_HEIGHT, GAME_WIDTH } from './config/constants';
+import { installMobileViewportGuards } from './core/Fullscreen';
 import { SaveSystem } from './core/SaveSystem';
 import { InventorySystem } from './items/InventorySystem';
 import { BootScene } from './scenes/BootScene';
@@ -68,4 +69,5 @@ const config: Phaser.Types.Core.GameConfig = {
   scene: [BootScene, TitleScene, GameScene, UIScene],
 };
 
+installMobileViewportGuards();
 new Phaser.Game(config);

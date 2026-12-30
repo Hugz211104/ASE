@@ -1,7 +1,7 @@
 import { AudioManager } from '../audio/AudioManager';
 import { SKILLS_BY_ID, getSkillRankCdMult, type SkillSlotKey } from '../config/skillsConfig';
 import type { PlayerStatsPayload } from '../core/EventBus';
-import { isFullscreen, onFullscreenChange, toggleFullscreen } from '../core/Fullscreen';
+import { isFullscreen, isStandalonePwa, onFullscreenChange, toggleFullscreen } from '../core/Fullscreen';
 import { I18n, t } from '../core/I18n';
 import { MobileInput, type MobileAction } from '../core/MobileInput';
 import { InventorySystem } from '../items/InventorySystem';
@@ -119,6 +119,10 @@ export class MobileControls {
   }
 
   private refreshFsIcon(): void {
+    if (isStandalonePwa()) {
+      this.fsBtn.style.display = 'none';
+      return;
+    }
     const active = isFullscreen();
     this.fsBtn.innerHTML = active ? FS_ICON_EXIT : FS_ICON_EXPAND;
     this.fsBtn.classList.toggle('active', active);
