@@ -156,6 +156,35 @@ class SaoAudioManager {
       const dur = isFinisher ? 0.2 : 0.13;
       this.playNoiseBurst(r.ctx, r.out, now, dur, 1650 * pitchBoost, 0.24);
       this.tone(r, 'triangle', 920 * pitchBoost, 180, now, dur, 0.19);
+    } else if (type === 'warhammer') {
+      // Deep seismic hammer thump + metallic bell clang
+      const dur = isFinisher ? 0.34 : 0.22;
+      this.playNoiseBurst(r.ctx, r.out, now, dur, 340, isFinisher ? 0.38 : 0.28);
+      this.tone(r, 'sawtooth', 155, 36, now, dur, 0.28);
+      this.tone(r, 'sine', 84, 28, now, dur + 0.05, 0.32);
+    } else if (type === 'scythe') {
+      // Eerie reaping wind whoosh + dark harmonic hum
+      const dur = isFinisher ? 0.25 : 0.16;
+      this.playNoiseBurst(r.ctx, r.out, now, dur, 1180 * pitchBoost, 0.24);
+      this.tone(r, 'sawtooth', 420 * pitchBoost, 130, now, dur, 0.18);
+      this.tone(r, 'sine', 640, 290, now, dur, 0.14);
+    } else if (type === 'rapier') {
+      // Crisp piercing foil zing!
+      const dur = isFinisher ? 0.16 : 0.09;
+      this.playNoiseBurst(r.ctx, r.out, now, dur, 2700 * pitchBoost, 0.18);
+      this.tone(r, 'sine', 2280 * pitchBoost, 1450, now, dur, 0.14);
+    } else if (type === 'bow') {
+      // Taut bowstring twang + arrow whistle!
+      this.tone(r, 'triangle', 260, 145, now, 0.12, 0.22);
+      this.playNoiseBurst(r.ctx, r.out, now + 0.02, 0.11, 2400 * pitchBoost, 0.18);
+    } else if (type === 'staff') {
+      // Crystalline arcane cast chime!
+      this.tone(r, 'sine', 780 * pitchBoost, 1360 * pitchBoost, now, 0.16, 0.17);
+      this.tone(r, 'triangle', 520, 920, now + 0.02, 0.15, 0.14);
+    } else if (type === 'gauntlets') {
+      // Snappy martial punch impact whip!
+      this.playNoiseBurst(r.ctx, r.out, now, 0.08, 1200 * pitchBoost, 0.24);
+      this.tone(r, 'sine', 220 * pitchBoost, 65, now, 0.09, 0.24);
     } else if (type === 'twin_daggers') {
       // Rapid crisp double zip!
       this.playNoiseBurst(r.ctx, r.out, now, 0.08, 2500, 0.18);

@@ -12,6 +12,13 @@ export interface MobileControlCallbacks {
   onOpenMenu: () => void;
 }
 
+/**
+ * Ultra-Minimalist Mobile Touch UI:
+ * - Slim top-right 3-icon strip (Bag, Skills, Menu) leaving center & top clear
+ * - Ghostly translucent left floating analog joystick
+ * - Compact 6-button right cluster: Attack, Dash, Smart Shield (Tap = Parry, Hold >=160ms = Block!), Q/E/R icons
+ * - Tiny translucent Potion + Use (+ Town in FIELD) icon chips
+ */
 export class MobileControls {
   private readonly root: HTMLDivElement;
   private readonly joyZone: HTMLDivElement;
@@ -21,7 +28,7 @@ export class MobileControls {
   private readonly skillsBadge: HTMLSpanElement;
   private readonly potCountEl: HTMLSpanElement;
   private readonly tpBtn: HTMLButtonElement;
-  private readonly blockBtn: HTMLButtonElement;
+  private readonly guardBtn: HTMLButtonElement;
   private readonly atkBtn: HTMLButtonElement;
   private readonly skillBtns: Record<SkillSlotKey, {
     btn: HTMLButtonElement;
@@ -32,6 +39,8 @@ export class MobileControls {
   private joyPointerId: number | null = null;
   private joyOriginX = 0;
   private joyOriginY = 0;
+  private guardHoldTimer?: number;
+  private guardWasHeld = false;
   private modalHidden = false;
   private rotateDismissed = false;
   private readonly unsubMobile: () => void;
@@ -45,9 +54,9 @@ export class MobileControls {
         <button class="as-rotate-close" data-el="rotate-close" type="button">✕</button>
       </div>
       <div class="as-mob-topbar">
-        <button class="as-mob-topbtn" data-menu="inv" type="button"><img class="as-inline-px" src="assets/icons/raven/bag.png" alt="" /><span>TÚI</span></button>
-        <button class="as-mob-topbtn purple" data-menu="skills" type="button"><img class="as-inline-px" src="assets/icons/raven/grimoire.png" alt="" /><span>CHIÊU</span><span class="as-mob-badge" data-el="sk-badge" style="display:none"></span></button>
-        <button class="as-mob-topbtn" data-menu="pause" type="button"><img class="as-inline-px" src="assets/gui/opt_norm.png" alt="" /><span>MENU</span></button>
+        <button class="as-mob-mini-btn" data-menu="inv" type="button" title="Bag"><img class="as-inline-px" src="assets/icons/raven/bag.png" alt="" /></button>
+        <button class="as-mob-mini-btn purple" data-menu="skills" type="button" title="Skills"><img class="as-inline-px" src="assets/icons/raven/grimoire.png" alt="" /><span class="as-mob-badge" data-el="sk-badge" style="display:none"></span></button>
+        <button class="as-mob-mini-btn" data-menu="pause" type="button" title="Menu"><img class="as-inline-px" src="assets/gui/opt_norm.png" alt="" /></button>
       </div>
       <div class="as-mob-joy-zone" data-el="joy-zone">
         <div class="as-mob-joy-base" data-el="joy-base">
@@ -56,24 +65,17 @@ export class MobileControls {
       </div>
       <div class="as-mob-right">
         <div class="as-mob-util-row">
-          <button class="as-mob-util" data-act="teleport" data-el="tp" type="button"><img class="as-inline-px" src="assets/icons/raven/portal.png" alt="" /><span>LÀNG</span></button>
-          <button class="as-mob-util green" data-act="potion" type="button"><img class="as-inline-px" src="assets/icons/raven/potion.png" alt="" /><span data-el="pot-n">3</span></button>
-          <button class="as-mob-util gold" data-act="interact" type="button"><img class="as-inline-px" src="assets/icons/raven/chest.png" alt="" /><span>DÙNG</span></button>
+          <button class="as-mob-chip" data-act="teleport" data-el="tp" type="button" title="Town"><img class="as-inline-px" src="assets/icons/raven/portal.png" alt="" /></button>
+          <button class="as-mob-chip green" data-act="potion" type="button" title="Potion"><img class="as-inline-px" src="assets/icons/raven/potion.png" alt="" /><span data-el="pot-n">3</span></button>
+          <button class="as-mob-chip gold" data-act="interact" type="button" title="Use"><img class="as-inline-px" src="assets/icons/raven/chest.png" alt="" /><span data-el="use-lbl">F</span></button>
         </div>
         <div class="as-mob-cluster">
-          <button class="as-mob-sk sk-q" data-act="skill1" data-sk="q" type="button">
-            <img alt="" /><span class="sk-key">Q</span><div class="sk-cd"></div>
-          </button>
-          <button class="as-mob-sk sk-e" data-act="skill2" data-sk="e" type="button">
-            <img alt="" /><span class="sk-key">E</span><div class="sk-cd"></div>
-          </button>
-          <button class="as-mob-sk sk-r" data-act="ult" data-sk="r" type="button">
-            <img alt="" /><span class="sk-key">R</span><div class="sk-cd"></div>
-          </button>
-          <button class="as-mob-sub act-parry" data-act="parry" type="button"><img class="as-mob-px" src="assets/icons/raven/parry_burst.png" alt="" /><span>PHẢN</span></button>
-          <button class="as-mob-sub act-block" data-el="block" type="button"><img class="as-mob-px" src="assets/icons/raven/shield.png" alt="" /><span>ĐỠ</span></button>
-          <button class="as-mob-sub act-dash" data-act="dash" type="button"><img class="as-mob-px" src="assets/icons/raven/dash_boot.png" alt="" /><span>LƯỚT</span></button>
-          <button class="as-mob-atk" data-el="atk" type="button"><img class="as-mob-atk-px" src="assets/icons/raven/swords.png" alt="" /><span>ĐÁNH</span></button>
+          <button class="as-mob-sk sk-q" data-act="skill1" data-sk="q" type="button"><img alt="" /><div class="sk-cd"></div></button>
+          <button class="as-mob-sk sk-e" data-act="skill2" data-sk="e" type="button"><img alt="" /><div class="sk-cd"></div></button>
+          <button class="as-mob-sk sk-r" data-act="ult" data-sk="r" type="button"><img alt="" /><div class="sk-cd"></div></button>
+          <button class="as-mob-sub act-guard" data-el="guard" type="button" title="Tap: Parry / Hold: Block"><img class="as-mob-px" src="assets/icons/raven/shield.png" alt="" /></button>
+          <button class="as-mob-sub act-dash" data-act="dash" type="button" title="Dash"><img class="as-mob-px" src="assets/icons/raven/dash_boot.png" alt="" /></button>
+          <button class="as-mob-atk" data-el="atk" type="button" title="Attack"><img class="as-mob-atk-px" src="assets/icons/raven/swords.png" alt="" /></button>
         </div>
       </div>`;
 
@@ -86,7 +88,7 @@ export class MobileControls {
     this.skillsBadge = this.root.querySelector('[data-el="sk-badge"]')!;
     this.potCountEl = this.root.querySelector('[data-el="pot-n"]')!;
     this.tpBtn = this.root.querySelector('[data-el="tp"]')!;
-    this.blockBtn = this.root.querySelector('[data-el="block"]')!;
+    this.guardBtn = this.root.querySelector('[data-el="guard"]')!;
     this.atkBtn = this.root.querySelector('[data-el="atk"]')!;
 
     const makeSk = (slot: SkillSlotKey) => {
@@ -115,7 +117,6 @@ export class MobileControls {
       this.rotateBanner.style.display = 'none';
     });
 
-    // Top menu pills
     const bindMenu = (sel: string, fn: () => void) => {
       const el = this.root.querySelector(sel);
       el?.addEventListener('pointerdown', (e) => {
@@ -130,7 +131,6 @@ export class MobileControls {
     bindMenu('[data-menu="skills"]', this.cbs.onOpenSkills);
     bindMenu('[data-menu="pause"]', this.cbs.onOpenMenu);
 
-    // One-shot action buttons
     this.root.querySelectorAll<HTMLButtonElement>('[data-act]').forEach((btn) => {
       const act = btn.dataset.act as MobileAction;
       btn.addEventListener('pointerdown', (e) => {
@@ -164,25 +164,40 @@ export class MobileControls {
     this.atkBtn.addEventListener('pointercancel', endAtk);
     this.atkBtn.addEventListener('lostpointercapture', endAtk);
 
-    // Hold-to-Block Shield button
-    this.blockBtn.addEventListener('pointerdown', (e) => {
+    // Smart Merged Shield button: quick tap (<160ms) = Parry, hold (>=160ms) = Block!
+    this.guardBtn.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       e.stopPropagation();
       AudioManager.unlock();
-      this.blockBtn.setPointerCapture?.(e.pointerId);
-      this.blockBtn.classList.add('pressed');
-      MobileInput.blockHeld = true;
+      this.guardBtn.setPointerCapture?.(e.pointerId);
+      this.guardBtn.classList.add('pressed');
+      this.guardWasHeld = false;
+      if (this.guardHoldTimer) window.clearTimeout(this.guardHoldTimer);
+      this.guardHoldTimer = window.setTimeout(() => {
+        this.guardWasHeld = true;
+        MobileInput.blockHeld = true;
+        this.guardBtn.classList.add('blocking');
+      }, 160);
     });
-    const endBlock = () => {
-      this.blockBtn.classList.remove('pressed');
-      MobileInput.blockHeld = false;
+    const endGuard = () => {
+      if (this.guardHoldTimer) {
+        window.clearTimeout(this.guardHoldTimer);
+        this.guardHoldTimer = undefined;
+      }
+      this.guardBtn.classList.remove('pressed', 'blocking');
+      if (this.guardWasHeld) {
+        MobileInput.blockHeld = false;
+      } else {
+        MobileInput.queueAction('parry');
+      }
+      this.guardWasHeld = false;
     };
-    this.blockBtn.addEventListener('pointerup', endBlock);
-    this.blockBtn.addEventListener('pointercancel', endBlock);
-    this.blockBtn.addEventListener('lostpointercapture', endBlock);
+    this.guardBtn.addEventListener('pointerup', endGuard);
+    this.guardBtn.addEventListener('pointercancel', endGuard);
+    this.guardBtn.addEventListener('lostpointercapture', endGuard);
 
-    // Left Virtual Analog Joystick (multi-touch safe via pointerId)
-    const maxRadius = 42;
+    // Translucent Left Virtual Analog Joystick
+    const maxRadius = 38;
     this.joyZone.addEventListener('pointerdown', (e) => {
       if (this.joyPointerId !== null) return;
       e.preventDefault();
@@ -251,19 +266,8 @@ export class MobileControls {
     const isVi = I18n.getLang() === 'vi';
     const rotTxt = this.root.querySelector('[data-el="rotate-txt"]');
     if (rotTxt) rotTxt.textContent = t('mob.rotate');
-    const setSpan = (sel: string, vi: string, en: string) => {
-      const el = this.root.querySelector(sel);
-      if (el) el.textContent = isVi ? vi : en;
-    };
-    setSpan('[data-menu="inv"] span', 'TÚI', 'BAG');
-    setSpan('[data-menu="skills"] span:first-of-type', 'CHIÊU', 'SKILLS');
-    setSpan('[data-menu="pause"] span', 'MENU', 'MENU');
-    setSpan('[data-act="teleport"] span', 'LÀNG', 'TOWN');
-    setSpan('[data-act="interact"] span', 'DÙNG', 'USE');
-    setSpan('[data-act="parry"] span', 'PHẢN', 'PARRY');
-    setSpan('[data-el="block"] span', 'ĐỠ', 'BLOCK');
-    setSpan('[data-act="dash"] span', 'LƯỚT', 'DASH');
-    setSpan('[data-el="atk"] span', 'ĐÁNH', 'ATK');
+    const useLbl = this.root.querySelector('[data-el="use-lbl"]');
+    if (useLbl) useLbl.textContent = isVi ? 'DÙNG' : 'USE';
   }
 
   refreshSkills(): void {
@@ -285,7 +289,7 @@ export class MobileControls {
   updateStats(s: PlayerStatsPayload): void {
     if (!MobileInput.enabled) return;
     this.potCountEl.textContent = String(s.potions);
-    this.tpBtn.style.opacity = s.zone === 'FIELD' ? '1' : '0.45';
+    this.tpBtn.style.display = s.zone === 'FIELD' ? 'inline-flex' : 'none';
 
     const cdrMult = 1 - Math.max(0, Math.min(0.55, s.cdr));
     const updSk = (slot: SkillSlotKey, ready: boolean, ratio: number) => {
@@ -298,7 +302,7 @@ export class MobileControls {
         ui.cd.style.display = 'none';
       } else {
         ui.cd.style.display = 'flex';
-        ui.cd.textContent = `${(ratio * maxCdSec).toFixed(1)}`;
+        ui.cd.textContent = (ratio * maxCdSec).toFixed(1);
       }
     };
     updSk('q', s.skillReady, s.skillCooldownRatio);
@@ -307,9 +311,8 @@ export class MobileControls {
   }
 
   destroy(): void {
+    if (this.guardHoldTimer) window.clearTimeout(this.guardHoldTimer);
     this.unsubMobile();
-    MobileInput.resetInputs();
-    document.body.classList.remove('as-touch-mode');
     this.root.remove();
   }
 }

@@ -1,5 +1,6 @@
-import { ALL_ASPECT_IDS, ALL_RUNE_IDS, ORB_COSTS, TALENT_NODES, xpRequiredForLevel } from '../config/arpgConfig';
+import { ALL_ASPECT_IDS, ALL_RUNE_IDS, ORB_COSTS, TALENT_BY_ID, TALENT_NODES, xpRequiredForLevel } from '../config/arpgConfig';
 import { BALANCE } from '../config/balance';
+import { ALL_ELEMENTS, type ElementType } from '../config/elementConfig';
 import { getUpgradeCost, ITEMS_CONFIG, MATERIAL_META, RARITY_META } from '../config/itemsConfig';
 import {
   ALL_ACTIVE_SKILLS,
@@ -39,6 +40,7 @@ import { computePlayerStats } from './StatCalculator';
 const VALID_SLOTS = new Set<string>(ALL_EQUIP_SLOTS);
 const VALID_RARITIES = new Set<string>(['common', 'rare', 'epic', 'legendary']);
 const VALID_WEAPON_TYPES = new Set<string>(ALL_WEAPON_TYPES);
+const VALID_ELEMENTS = new Set<string>(ALL_ELEMENTS);
 const VALID_ASPECTS = new Set<string>(ALL_ASPECT_IDS);
 const VALID_RUNES = new Set<string>(ALL_RUNE_IDS);
 
@@ -71,6 +73,7 @@ function sanitizeGearItem(raw: unknown): GearItem | null {
 
   const aspectId = typeof o.aspectId === 'string' && VALID_ASPECTS.has(o.aspectId) ? (o.aspectId as LegendaryAspectId) : undefined;
   const socketRune = typeof o.socketRune === 'string' && VALID_RUNES.has(o.socketRune) ? (o.socketRune as RuneId) : null;
+  const element = isWeaponSlot(slot) && typeof o.element === 'string' && VALID_ELEMENTS.has(o.element) ? (o.element as ElementType) : undefined;
 
   return {
     id: o.id,
@@ -81,6 +84,7 @@ function sanitizeGearItem(raw: unknown): GearItem | null {
     upgradeLevel: Math.max(0, Math.min(ITEMS_CONFIG.maxUpgradeLevel, Math.floor(Number(o.upgradeLevel) || 0))),
     oreSpent: Math.max(0, Math.floor(Number(o.oreSpent) || 0)),
     weaponType,
+    element,
     aspectId,
     hasSocket: Boolean(o.hasSocket || socketRune),
     socketRune,
@@ -299,12 +303,27 @@ class InventoryStore {
     return { levelsGained, newLevel: this.level, gainedXp };
   }
 
-  spendTalent(id: TalentId): boolean {
-    if (this.talentPoints <= 0) return false;
-    const node = TALENT_NODES.find((n) => n.id === id);
+  isTalentUnlocked(id: TalentId): boolean {
+    const node = TALENT_BY_ID[id];
     if (!node) return false;
+    if (node.requires.length === 0) return true;
+    if (node.requireAll) {
+      return node.requires.every((pid) => (this.talents[pid] ?? 0) > 0);
+    }
+    return node.requires.some((pid) => (this.talents[pid] ?? 0) > 0);
+  }
+
+  canSpendTalent(id: TalentId): boolean {
+    if (this.talentPoints <= 0) return false;
+    const node = TALENT_BY_ID[id];
+    if (!node) return false;
+    if ((this.talents[id] ?? 0) >= node.maxRank) return false;
+    return this.isTalentUnlocked(id);
+  }
+
+  spendTalent(id: TalentId): boolean {
+    if (!this.canSpendTalent(id)) return false;
     const cur = this.talents[id] ?? 0;
-    if (cur >= node.maxRank) return false;
     this.talents[id] = cur + 1;
     this.talentPoints -= 1;
     this.emitChanged();
@@ -534,14 +553,35 @@ class InventoryStore {
     return { ore, crystal };
   }
 
-  salvageAllCommon(): { count: number; ore: number; crystal: number } {
+  salvageAllCommon(): { count: number; ore: number; crystal: number; runesReturned: number } {
+    return this.salvageByMaxRarity('common');
+  }
+
+  salvageByMaxRarity(maxRarity: 'common' | 'rare' | 'epic'): { count: number; ore: number; crystal: number; runesReturned: number } {
+    const allowed: Record<'common' | 'rare' | 'epic', readonly Rarity[]> = {
+      common: ['common'],
+      rare: ['common', 'rare'],
+      epic: ['common', 'rare', 'epic'],
+    };
+    const set = new Set<Rarity>(allowed[maxRarity]);
+    const ids = this.bag.filter((i) => set.has(i.rarity)).map((i) => i.id);
+    return this.salvageBatch(ids);
+  }
+
+  salvageBatch(itemIds: readonly string[]): { count: number; ore: number; crystal: number; runesReturned: number } {
+    if (itemIds.length === 0) return { count: 0, ore: 0, crystal: 0, runesReturned: 0 };
+    const idSet = new Set<string>(itemIds);
     let count = 0;
     let ore = 0;
     let crystal = 0;
+    let runesReturned = 0;
     for (let i = this.bag.length - 1; i >= 0; i -= 1) {
-      if (this.bag[i].rarity !== 'common') continue;
+      if (!idSet.has(this.bag[i].id)) continue;
       const item = this.bag.splice(i, 1)[0];
-      if (item.socketRune) this.runes[item.socketRune] = (this.runes[item.socketRune] ?? 0) + 1;
+      if (item.socketRune) {
+        this.runes[item.socketRune] = (this.runes[item.socketRune] ?? 0) + 1;
+        runesReturned += 1;
+      }
       const meta = RARITY_META[item.rarity];
       ore += meta.salvageOre + Math.floor(item.oreSpent * ITEMS_CONFIG.salvageRefundRatio);
       crystal += meta.salvageCrystal;
@@ -553,7 +593,7 @@ class InventoryStore {
       this.emitChanged();
       this.onPersist?.();
     }
-    return { count, ore, crystal };
+    return { count, ore, crystal, runesReturned };
   }
 
   upgradeEquipped(slot: EquipSlot): { ok: boolean; newLevel?: number; reason?: string } {

@@ -38,6 +38,7 @@ export class ShieldEnemy extends EnemyBase {
         maxHp: Math.round(cfg.maxHp * hpScale),
         hitboxWidth: cfg.hitboxWidth,
         hitboxHeight: cfg.hitboxHeight,
+        monsterTag: 'armored_shield',
         camp,
       },
       onDeath,

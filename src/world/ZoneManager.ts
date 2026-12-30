@@ -330,6 +330,7 @@ export class ZoneManager {
       bossGate: this.zone === 'FIELD' ? { x: WORLD_CONFIG.field.northBossGate.tx, y: WORLD_CONFIG.field.northBossGate.ty } : undefined,
       exploredGrid: this.exploredGrid,
       exploredPct,
+      solidGrid: this.map.solidGrid,
       biomeFloorColor: bCfg.minimapFloorColor,
       biomePathColor: bCfg.minimapPathColor,
     });

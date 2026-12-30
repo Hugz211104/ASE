@@ -48,6 +48,7 @@ export class BossFloor1 extends EnemyBase {
         hitboxHeight: cfg.hitboxHeight,
         showMiniHpBar: false,
         isBoss: true,
+        monsterTag: 'boss_iron_fang',
       },
       onDeath,
     );
@@ -277,6 +278,7 @@ export class BossFloor1 extends EnemyBase {
       hp: Math.max(0, this.hp),
       maxHp: this.maxHp,
       phase2: this.phase2,
+      monsterTag: this.monsterTag,
     });
   }
 

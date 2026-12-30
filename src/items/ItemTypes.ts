@@ -1,3 +1,4 @@
+import type { ElementType } from '../config/elementConfig';
 import type { ActiveSkillId, SkillSlotKey } from '../config/skillsConfig';
 
 export type MaterialId =
@@ -44,7 +45,13 @@ export type WeaponType =
   | 'katana'
   | 'battleaxe'
   | 'spear'
-  | 'twin_daggers';
+  | 'twin_daggers'
+  | 'warhammer'
+  | 'scythe'
+  | 'rapier'
+  | 'bow'
+  | 'staff'
+  | 'gauntlets';
 
 export type SpecialItemId =
   | 'obsidian_fang'
@@ -54,6 +61,12 @@ export type SpecialItemId =
   | 'bloodreaver_axe'
   | 'tempest_halberd'
   | 'nightfang_daggers'
+  | 'mjolnir_crusher'
+  | 'soulreaper_scythe'
+  | 'starlight_rapier'
+  | 'windrunner_bow'
+  | 'astral_archstaff'
+  | 'dragon_claws'
   | 'shadowscale_coat';
 
 export type LegendaryAspectId =
@@ -67,15 +80,25 @@ export type LegendaryAspectId =
 export type RuneId = 'ruby' | 'topaz' | 'sapphire' | 'amethyst' | 'emerald';
 
 export type TalentId =
+  | 'origin_core'
+  // Berserker Branch
   | 'brutal_might'
   | 'lethal_edge'
   | 'blood_thirst'
+  | 'elemental_mastery'
+  | 'warlord_wrath'
+  // Blade Dancer Branch
   | 'swift_strikes'
   | 'wind_runner'
   | 'storm_conduit'
+  | 'phantom_reflex'
+  | 'tempest_avatar'
+  // Juggernaut Branch
   | 'titan_vitality'
   | 'iron_counter'
-  | 'fortune_hunter';
+  | 'fortune_hunter'
+  | 'aegis_ward'
+  | 'immortal_bastion';
 
 export type RuneBag = Record<RuneId, number>;
 export type TalentRanks = Partial<Record<TalentId, number>>;
@@ -103,6 +126,7 @@ export interface GearItem {
   oreSpent: number;
   stats: GearStats;
   weaponType?: WeaponType;
+  element?: ElementType;
   specialId?: SpecialItemId;
   aspectId?: LegendaryAspectId;
   hasSocket?: boolean;
@@ -134,10 +158,12 @@ export interface ComputedStats {
   thorns: number;
   magicFindPct: number;
   xpBonusPct: number;
+  counterBonusPct: number;
   chainLightningChance: number;
   dualBladesActive: boolean;
   upgradeGlowTier: number;
   mainWeaponType: WeaponType;
+  mainElement: ElementType;
   offWeaponType: WeaponType | null;
   mainEvoStage: 0 | 1 | 2 | 3;
   offEvoStage: 0 | 1 | 2 | 3;

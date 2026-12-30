@@ -33,6 +33,27 @@ function carveRect(tiles: WorldTileKind[][], x1: number, y1: number, x2: number,
   }
 }
 
+function carveCircle(
+  tiles: WorldTileKind[][],
+  cx: number,
+  cy: number,
+  radius: number,
+  kind: WorldTileKind,
+  border: number,
+): void {
+  const rows = tiles.length;
+  const cols = tiles[0].length;
+  const r = Math.ceil(radius);
+  const r2 = radius * radius;
+  for (let y = Math.max(border, cy - r); y <= Math.min(rows - border - 1, cy + r); y += 1) {
+    for (let x = Math.max(border, cx - r); x <= Math.min(cols - border - 1, cx + r); x += 1) {
+      if ((x - cx) * (x - cx) + (y - cy) * (y - cy) <= r2) {
+        tiles[y][x] = kind;
+      }
+    }
+  }
+}
+
 function carveLine(
   tiles: WorldTileKind[][],
   x1: number,
@@ -41,61 +62,20 @@ function carveLine(
   y2: number,
   halfWidth: number,
   kind: WorldTileKind,
+  border = 1,
 ): void {
+  const rows = tiles.length;
+  const cols = tiles[0].length;
   const steps = Math.max(Math.abs(x2 - x1), Math.abs(y2 - y1), 1);
   for (let i = 0; i <= steps; i += 1) {
     const t = i / steps;
     const cx = Math.round(x1 + (x2 - x1) * t);
     const cy = Math.round(y1 + (y2 - y1) * t);
-    carveRect(tiles, cx - halfWidth, cy - halfWidth, cx + halfWidth, cy + halfWidth, kind);
-  }
-}
-
-/**
- * Organic winding road carver: combines quadratic midpoint displacement with gentle drunkard
- * lateral jitter so paths meander naturally like Path of Exile / Diablo zones instead of straight grids.
- */
-function carveOrganicRoad(
-  tiles: WorldTileKind[][],
-  ax: number,
-  ay: number,
-  bx: number,
-  by: number,
-  halfWidth: number,
-  border: number,
-  rand: () => number,
-  pathTracker: TileCoord[],
-): void {
-  const rows = tiles.length;
-  const cols = tiles[0].length;
-  const clampX = (v: number) => Math.max(border + 2, Math.min(cols - border - 3, Math.round(v)));
-  const clampY = (v: number) => Math.max(border + 2, Math.min(rows - border - 3, Math.round(v)));
-
-  const dx = bx - ax;
-  const dy = by - ay;
-  const dist = Math.hypot(dx, dy) || 1;
-  // Perpendicular bend for natural S/C curve
-  const bend = (rand() - 0.5) * Math.min(18, dist * 0.65);
-  const mx = clampX((ax + bx) / 2 + (-dy / dist) * bend);
-  const my = clampY((ay + by) / 2 + (dx / dist) * bend);
-
-  const steps = Math.max(8, Math.ceil(dist * 1.4));
-  let jitterX = 0;
-  let jitterY = 0;
-  for (let i = 0; i <= steps; i += 1) {
-    const t = i / steps;
-    const inv = 1 - t;
-    // Quadratic Bezier point
-    const qx = inv * inv * ax + 2 * inv * t * mx + t * t * bx;
-    const qy = inv * inv * ay + 2 * inv * t * my + t * t * by;
-    // Gentle organic wander that vanishes cleanly near endpoints
-    const amp = Math.sin(t * Math.PI);
-    jitterX = jitterX * 0.65 + (rand() - 0.5) * 1.6 * amp;
-    jitterY = jitterY * 0.65 + (rand() - 0.5) * 1.6 * amp;
-    const cx = clampX(qx + jitterX);
-    const cy = clampY(qy + jitterY);
-    carveRect(tiles, cx - halfWidth, cy - halfWidth, cx + halfWidth, cy + halfWidth, WorldTileKind.Dirt);
-    if (i % 2 === 0) pathTracker.push({ x: cx, y: cy });
+    for (let y = Math.max(border, cy - halfWidth); y <= Math.min(rows - border - 1, cy + halfWidth); y += 1) {
+      for (let x = Math.max(border, cx - halfWidth); x <= Math.min(cols - border - 1, cx + halfWidth); x += 1) {
+        tiles[y][x] = kind;
+      }
+    }
   }
 }
 
@@ -117,46 +97,56 @@ function collectPathCoords(tiles: WorldTileKind[][]): TileCoord[] {
   return out;
 }
 
+function isWalkableKind(k: WorldTileKind): boolean {
+  return k !== WorldTileKind.Tree && k !== WorldTileKind.Wall && k !== WorldTileKind.Pillar;
+}
+
 function ensureReachable(
   tiles: WorldTileKind[][],
   startX: number,
   startY: number,
   targets: readonly TileCoord[],
-): void {
+  border: number,
+): Uint8Array {
   const rows = tiles.length;
   const cols = tiles[0].length;
-  const visited = new Uint8Array(rows * cols);
-  const walkable = (x: number, y: number): boolean => {
-    if (x < 0 || y < 0 || x >= cols || y >= rows) return false;
-    const k = tiles[y][x];
-    return k !== WorldTileKind.Tree && k !== WorldTileKind.Wall && k !== WorldTileKind.Pillar;
-  };
-  const qx: number[] = [startX];
-  const qy: number[] = [startY];
-  visited[startY * cols + startX] = 1;
-  let head = 0;
-  const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
-  while (head < qx.length) {
-    const cx = qx[head];
-    const cy = qy[head];
-    head += 1;
-    for (const [dx, dy] of dirs) {
-      const nx = cx + dx;
-      const ny = cy + dy;
-      if (nx < 0 || ny < 0 || nx >= cols || ny >= rows) continue;
-      const idx = ny * cols + nx;
-      if (visited[idx] || !walkable(nx, ny)) continue;
-      visited[idx] = 1;
-      qx.push(nx);
-      qy.push(ny);
+  const runBfs = (): Uint8Array => {
+    const visited = new Uint8Array(rows * cols);
+    if (!isWalkableKind(tiles[startY][startX])) tiles[startY][startX] = WorldTileKind.Dirt;
+    const qx: number[] = [startX];
+    const qy: number[] = [startY];
+    visited[startY * cols + startX] = 1;
+    let head = 0;
+    const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+    while (head < qx.length) {
+      const cx = qx[head];
+      const cy = qy[head];
+      head += 1;
+      for (const [dx, dy] of dirs) {
+        const nx = cx + dx;
+        const ny = cy + dy;
+        if (nx < 0 || ny < 0 || nx >= cols || ny >= rows) continue;
+        const idx = ny * cols + nx;
+        if (visited[idx] || !isWalkableKind(tiles[ny][nx])) continue;
+        visited[idx] = 1;
+        qx.push(nx);
+        qy.push(ny);
+      }
     }
-  }
+    return visited;
+  };
+
+  let visited = runBfs();
+  let carved = false;
   for (const tgt of targets) {
     const idx = tgt.y * cols + tgt.x;
     if (!visited[idx]) {
-      carveLine(tiles, startX, startY, tgt.x, tgt.y, 1, WorldTileKind.Dirt);
+      carveLine(tiles, startX, startY, tgt.x, tgt.y, 1, WorldTileKind.Dirt, border);
+      carved = true;
     }
   }
+  if (carved) visited = runBfs();
+  return visited;
 }
 
 function generateTown(): WorldMapData {
@@ -201,22 +191,19 @@ function generateTown(): WorldMapData {
   };
 }
 
+/**
+ * PoE2-Style Procedural Labyrinth / Winding Maze Field Generator:
+ * Fills the 64x64 biome with solid walls/forest/caverns, then carves an 8x8 macro-cell
+ * randomized DFS labyrinth with ~34% braiding loops, organic 3-tile jagged corridors,
+ * spacious 5x5..7x7 Monster Camp chambers, Shrine Sanctuaries, and dead-end Secret Chest alcoves!
+ */
 function generateField(floor: number, biomeId: BiomeId, customSeed?: number): WorldMapData {
   const cfg = WORLD_CONFIG.field;
   const { cols, rows, borderTiles } = cfg;
-  const tiles = makeGrid(cols, rows, WorldTileKind.Grass);
+  // Fill entire map with impenetrable biome walls, then carve labyrinth corridors & chambers
+  const tiles = makeGrid(cols, rows, WorldTileKind.Tree);
   const biomeIndex = ((Math.max(1, floor) - 1) % cfg.biomes.length);
 
-  // Outer impenetrable biome border (Forest trees / Ocean water / Cave wall / Crystal wall)
-  for (let y = 0; y < rows; y += 1) {
-    for (let x = 0; x < cols; x += 1) {
-      if (x < borderTiles || x >= cols - borderTiles || y < borderTiles || y >= rows - borderTiles) {
-        tiles[y][x] = WorldTileKind.Tree;
-      }
-    }
-  }
-
-  // Fresh random seed every run so road networks & POI placements are truly procedural!
   let seed = (customSeed ?? ((Date.now() ^ Math.floor(Math.random() * 0xffffffff) ^ (floor * 7919)) >>> 0)) || 1337;
   const rand = (): number => {
     seed = (seed * 1664525 + 1013904223) >>> 0;
@@ -224,191 +211,254 @@ function generateField(floor: number, biomeId: BiomeId, customSeed?: number): Wo
   };
   const randInt = (min: number, max: number): number => min + Math.floor(rand() * (max - min + 1));
 
-  const reserved = Array.from({ length: rows }, () => Array<boolean>(cols).fill(false));
-  const markClearCircle = (cx: number, cy: number, r: number): void => {
-    const r2 = r * r;
-    for (let y = Math.max(borderTiles, cy - r); y <= Math.min(rows - borderTiles - 1, cy + r); y += 1) {
-      for (let x = Math.max(borderTiles, cx - r); x <= Math.min(cols - borderTiles - 1, cx + r); x += 1) {
-        if ((x - cx) * (x - cx) + (y - cy) * (y - cy) <= r2) reserved[y][x] = true;
-      }
-    }
-  };
-
-  // 1. Carve organic meandering main highway from South Gate -> 3 randomized waypoints -> North Boss Gate
-  const spineWaypoints: TileCoord[] = [
-    { x: cfg.southGate.tx, y: cfg.southGate.ty },
-    { x: randInt(13, 50), y: randInt(42, 49) },
-    { x: randInt(12, 51), y: randInt(27, 36) },
-    { x: randInt(13, 50), y: randInt(13, 21) },
-    { x: cfg.northBossGate.tx, y: cfg.northBossGate.ty },
-  ];
-  // Encourage dramatic S-curve bends when waypoints align too closely
-  if (Math.abs(spineWaypoints[1].x - spineWaypoints[2].x) < 12) {
-    spineWaypoints[2].x = spineWaypoints[1].x > 32 ? randInt(12, 24) : randInt(40, 52);
-  }
-  if (Math.abs(spineWaypoints[2].x - spineWaypoints[3].x) < 12) {
-    spineWaypoints[3].x = spineWaypoints[2].x > 32 ? randInt(12, 25) : randInt(39, 52);
-  }
-
-  const roadAnchors: TileCoord[] = [];
-  for (let i = 0; i < spineWaypoints.length - 1; i += 1) {
-    const a = spineWaypoints[i];
-    const b = spineWaypoints[i + 1];
-    carveOrganicRoad(tiles, a.x, a.y, b.x, b.y, 1, borderTiles, rand, roadAnchors);
-  }
-
-  carveRect(tiles, cfg.southGate.tx - 2, cfg.southGate.ty - 2, cfg.southGate.tx + 2, cfg.southGate.ty + 1, WorldTileKind.Dirt);
-  carveRect(tiles, cfg.northBossGate.tx - 2, cfg.northBossGate.ty - 1, cfg.northBossGate.tx + 2, cfg.northBossGate.ty + 2, WorldTileKind.Dirt);
-  markClearCircle(cfg.southGate.tx, cfg.southGate.ty, cfg.gateClearRadiusTiles);
-  markClearCircle(cfg.northBossGate.tx, cfg.northBossGate.ty, cfg.gateClearRadiusTiles);
-  for (const wp of spineWaypoints) markClearCircle(wp.x, wp.y, 3);
-
-  // 2. Procedurally place 5 Monster Camps (well-spaced across quadrants, Elite Camp in northern half)
-  const campTemplates = cfg.camps;
-  const camps: CampConfig[] = [];
-  const usedSpots: TileCoord[] = [
-    { x: cfg.southGate.tx, y: cfg.southGate.ty },
-    { x: cfg.northBossGate.tx, y: cfg.northBossGate.ty },
-  ];
-
-  const pickSpacedSpot = (minX: number, maxX: number, minY: number, maxY: number, minDist: number): TileCoord => {
-    for (let tries = 0; tries < 220; tries += 1) {
-      const x = randInt(minX, maxX);
-      const y = randInt(minY, maxY);
-      if (usedSpots.every((s) => Math.hypot(s.x - x, s.y - y) >= minDist)) {
-        return { x, y };
-      }
-    }
-    return { x: randInt(minX, maxX), y: randInt(minY, maxY) };
-  };
-
-  const zonesForCamps: Array<[number, number, number, number]> = [
-    [9, 26, 36, 52],   // SW
-    [38, 54, 36, 52],  // SE
-    [9, 26, 18, 34],   // NW
-    [38, 54, 18, 34],  // NE
-    [14, 50, 10, 22],  // Elite deep north!
-  ];
-
-  campTemplates.forEach((tpl, i) => {
-    const [x1, x2, y1, y2] = zonesForCamps[i % zonesForCamps.length];
-    const pos = pickSpacedSpot(x1, x2, y1, y2, 12);
-    usedSpots.push(pos);
-    camps.push({ ...tpl, tx: pos.x, ty: pos.y });
-    markClearCircle(pos.x, pos.y, cfg.campClearRadiusTiles);
-    // Connect each camp to its nearest main-highway anchor via an organic winding branch trail!
-    let nearest = spineWaypoints[2];
-    let bestD = Infinity;
-    for (const a of roadAnchors) {
-      const d = Math.hypot(a.x - pos.x, a.y - pos.y);
-      if (d < bestD) { bestD = d; nearest = a; }
-    }
-    carveOrganicRoad(tiles, pos.x, pos.y, nearest.x, nearest.y, 1, borderTiles, rand, roadAnchors);
+  // 1. 8x8 Macro-Cell Labyrinth Grid (centers at 7 + gx*7, 7 + gy*7 -> [7..56])
+  const GW = 8;
+  const GH = 8;
+  const cellCenter = (gx: number, gy: number): TileCoord => ({
+    x: 7 + gx * 7,
+    y: 7 + gy * 7,
   });
 
-  // Add 1–2 scenic loop shortcuts connecting neighboring camps so the map feels open & non-linear!
-  if (camps.length >= 4) {
-    carveOrganicRoad(tiles, camps[0].tx, camps[0].ty, camps[2].tx, camps[2].ty, 0, borderTiles, rand, roadAnchors);
-    if (rand() < 0.75) {
-      carveOrganicRoad(tiles, camps[1].tx, camps[1].ty, camps[3].tx, camps[3].ty, 0, borderTiles, rand, roadAnchors);
+  // Slightly jitter interior cell centers (+-1 tile) for organic PoE2 hand-carved feel
+  const centers: TileCoord[][] = Array.from({ length: GH }, (_, gy) =>
+    Array.from({ length: GW }, (_, gx) => {
+      const base = cellCenter(gx, gy);
+      const isEdge = gx === 0 || gx === GW - 1 || gy === 0 || gy === GH - 1;
+      return {
+        x: isEdge ? base.x : base.x + randInt(-1, 1),
+        y: isEdge ? base.y : base.y + randInt(-1, 1),
+      };
+    }),
+  );
+
+  // Adjacency graph for the 8x8 maze
+  const adj: Array<Array<Array<[number, number]>>> = Array.from({ length: GH }, () =>
+    Array.from({ length: GW }, () => []),
+  );
+  const hasEdge = (ax: number, ay: number, bx: number, by: number): boolean =>
+    adj[ay][ax].some(([nx, ny]) => nx === bx && ny === by);
+  const addEdge = (ax: number, ay: number, bx: number, by: number): void => {
+    if (hasEdge(ax, ay, bx, by)) return;
+    adj[ay][ax].push([bx, by]);
+    adj[by][bx].push([ax, ay]);
+  };
+
+  // Randomized DFS Recursive Backtracker starting from South Gate entry cell (4, 7)
+  const visitedCell = Array.from({ length: GH }, () => Array<boolean>(GW).fill(false));
+  const stack: Array<[number, number]> = [[4, 7]];
+  visitedCell[7][4] = true;
+  const dirs4: ReadonlyArray<[number, number]> = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+
+  while (stack.length > 0) {
+    const [cx, cy] = stack[stack.length - 1];
+    const neighbors: Array<[number, number]> = [];
+    for (const [dx, dy] of dirs4) {
+      const nx = cx + dx;
+      const ny = cy + dy;
+      if (nx >= 0 && nx < GW && ny >= 0 && ny < GH && !visitedCell[ny][nx]) {
+        neighbors.push([nx, ny]);
+      }
+    }
+    if (neighbors.length === 0) {
+      stack.pop();
+      continue;
+    }
+    const [nx, ny] = neighbors[Math.floor(rand() * neighbors.length)];
+    addEdge(cx, cy, nx, ny);
+    visitedCell[ny][nx] = true;
+    stack.push([nx, ny]);
+  }
+
+  // PoE2 Braiding: open ~32% extra loop corridors while preserving dead-end alcoves for Secret Chests!
+  const deadEndCandidates: Array<[number, number]> = [];
+  for (let gy = 0; gy < GH; gy += 1) {
+    for (let gx = 0; gx < GW; gx += 1) {
+      if (adj[gy][gx].length === 1 && !(gx === 4 && gy === 7) && !(gx === 4 && gy === 0)) {
+        deadEndCandidates.push([gx, gy]);
+      }
+    }
+  }
+  // Reserve up to 3 dead-end cells intact so Chests hide in real labyrinth alcoves
+  const protectedDeadEnds = new Set<string>();
+  deadEndCandidates.sort(() => rand() - 0.5);
+  for (const [dx, dy] of deadEndCandidates.slice(0, 3)) {
+    protectedDeadEnds.add(`${dx},${dy}`);
+  }
+
+  for (let gy = 0; gy < GH; gy += 1) {
+    for (let gx = 0; gx < GW; gx += 1) {
+      if (protectedDeadEnds.has(`${gx},${gy}`)) continue;
+      if (gx + 1 < GW && !hasEdge(gx, gy, gx + 1, gy) && !protectedDeadEnds.has(`${gx + 1},${gy}`) && rand() < 0.3) {
+        addEdge(gx, gy, gx + 1, gy);
+      }
+      if (gy + 1 < GH && !hasEdge(gx, gy, gx, gy + 1) && !protectedDeadEnds.has(`${gx},${gy + 1}`) && rand() < 0.3) {
+        addEdge(gx, gy, gx, gy + 1);
+      }
     }
   }
 
-  // 3. Procedurally place 2 Diablo Shrines along scenic junctions + 2 Secret Chest alcoves
-  const shrineSpots: TileCoord[] = [
-    pickSpacedSpot(10, 52, 30, 50, 9),
-    pickSpacedSpot(10, 52, 12, 29, 9),
+  // 2. Carve organic 3-tile-wide corridors + subtle center Dirt trail between all connected macro-cells
+  const carveCorridor = (a: TileCoord, b: TileCoord): void => {
+    const midX = Math.round((a.x + b.x) / 2) + (Math.abs(a.x - b.x) < 2 ? randInt(-1, 1) : 0);
+    const midY = Math.round((a.y + b.y) / 2) + (Math.abs(a.y - b.y) < 2 ? randInt(-1, 1) : 0);
+    carveLine(tiles, a.x, a.y, midX, midY, 1, WorldTileKind.Grass, borderTiles);
+    carveLine(tiles, midX, midY, b.x, b.y, 1, WorldTileKind.Grass, borderTiles);
+    // Crisp central Dirt walkway so labyrinth corridors read cleanly in-world & on minimap!
+    carveLine(tiles, a.x, a.y, midX, midY, 0, WorldTileKind.Dirt, borderTiles);
+    carveLine(tiles, midX, midY, b.x, b.y, 0, WorldTileKind.Dirt, borderTiles);
+  };
+
+  for (let gy = 0; gy < GH; gy += 1) {
+    for (let gx = 0; gx < GW; gx += 1) {
+      const a = centers[gy][gx];
+      carveCircle(tiles, a.x, a.y, 1.8, WorldTileKind.Grass, borderTiles);
+      for (const [nx, ny] of adj[gy][gx]) {
+        if (nx > gx || ny > gy) {
+          carveCorridor(a, centers[ny][nx]);
+        }
+      }
+    }
+  }
+
+  // 3. Carve South Gate Sanctuary & North Boss Gate Forecourt and link directly into the labyrinth
+  const sg = cfg.southGate;
+  const ng = cfg.northBossGate;
+  carveCircle(tiles, sg.tx, sg.ty - 1, 3.2, WorldTileKind.Grass, borderTiles);
+  carveRect(tiles, sg.tx - 2, sg.ty - 2, sg.tx + 2, sg.ty + 1, WorldTileKind.Dirt);
+  carveCorridor({ x: sg.tx, y: sg.ty - 1 }, centers[7][3]);
+  carveCorridor({ x: sg.tx, y: sg.ty - 1 }, centers[7][4]);
+
+  carveCircle(tiles, ng.tx, ng.ty + 1, 3.2, WorldTileKind.Grass, borderTiles);
+  carveRect(tiles, ng.tx - 2, ng.ty - 1, ng.tx + 2, ng.ty + 2, WorldTileKind.Dirt);
+  carveCorridor({ x: ng.tx, y: ng.ty + 1 }, centers[0][3]);
+  carveCorridor({ x: ng.tx, y: ng.ty + 1 }, centers[0][4]);
+
+  // 4. Carve 5 spacious Monster Camp Chambers across labyrinth quadrants
+  const usedCells = new Set<string>(['3,7', '4,7', '3,0', '4,0']);
+  const pickCellInBox = (x1: number, x2: number, y1: number, y2: number): [number, number] => {
+    const pool: Array<[number, number]> = [];
+    for (let gy = y1; gy <= y2; gy += 1) {
+      for (let gx = x1; gx <= x2; gx += 1) {
+        if (!usedCells.has(`${gx},${gy}`)) pool.push([gx, gy]);
+      }
+    }
+    if (pool.length === 0) return [x1, y1];
+    const chosen = pool[Math.floor(rand() * pool.length)];
+    usedCells.add(`${chosen[0]},${chosen[1]}`);
+    return chosen;
+  };
+
+  const campBoxes: Array<[number, number, number, number]> = [
+    [0, 2, 5, 7], // SW Wing
+    [5, 7, 5, 7], // SE Wing
+    [0, 2, 2, 4], // NW Wing
+    [5, 7, 2, 4], // NE Wing
+    [2, 5, 1, 2], // Deep North Elite Sanctum!
   ];
-  for (const sh of shrineSpots) {
-    usedSpots.push(sh);
-    markClearCircle(sh.x, sh.y, 3);
-    let nearest = roadAnchors[0] ?? spineWaypoints[1];
-    let bestD = Infinity;
-    for (const a of roadAnchors) {
-      const d = Math.hypot(a.x - sh.x, a.y - sh.y);
-      if (d < bestD) { bestD = d; nearest = a; }
-    }
-    carveOrganicRoad(tiles, sh.x, sh.y, nearest.x, nearest.y, 0, borderTiles, rand, roadAnchors);
+
+  const camps: CampConfig[] = [];
+  cfg.camps.forEach((tpl, i) => {
+    const [x1, x2, y1, y2] = campBoxes[i % campBoxes.length];
+    const [gx, gy] = pickCellInBox(x1, x2, y1, y2);
+    const c = centers[gy][gx];
+    const chamberR = tpl.isEliteCamp ? 3.5 : 3.0;
+    carveCircle(tiles, c.x, c.y, chamberR, WorldTileKind.Grass, borderTiles);
+    carveCircle(tiles, c.x, c.y, 1.6, WorldTileKind.Dirt, borderTiles);
+    camps.push({ ...tpl, tx: c.x, ty: c.y });
+  });
+
+  // 5. Place 2 Diablo Shrines in mid-maze sanctuary chambers
+  const shrineSpots: TileCoord[] = [];
+  for (const [x1, x2, y1, y2] of [[1, 3, 3, 5], [4, 6, 2, 5]] as Array<[number, number, number, number]>) {
+    const [gx, gy] = pickCellInBox(x1, x2, y1, y2);
+    const c = centers[gy][gx];
+    carveCircle(tiles, c.x, c.y, 2.4, WorldTileKind.Grass, borderTiles);
+    carveRect(tiles, c.x - 1, c.y - 1, c.x + 1, c.y + 1, WorldTileKind.Dirt);
+    shrineSpots.push({ x: c.x, y: c.y });
   }
 
-  const chestSpots: TileCoord[] = [
-    pickSpacedSpot(6, 18, 44, 57, 8),
-    pickSpacedSpot(46, 58, 7, 22, 8),
-  ];
-  for (const ch of chestSpots) {
-    usedSpots.push(ch);
-    markClearCircle(ch.x, ch.y, 3);
-    let nearest = roadAnchors[0] ?? spineWaypoints[2];
-    let bestD = Infinity;
-    for (const a of roadAnchors) {
-      const d = Math.hypot(a.x - ch.x, a.y - ch.y);
-      if (d < bestD) { bestD = d; nearest = a; }
+  // 6. Place 2 Secret Chests inside real labyrinth dead-ends (or outer wing corners)!
+  const chestSpots: TileCoord[] = [];
+  const remainingDeadEnds: Array<[number, number]> = [];
+  for (let gy = 0; gy < GH; gy += 1) {
+    for (let gx = 0; gx < GW; gx += 1) {
+      if (!usedCells.has(`${gx},${gy}`) && adj[gy][gx].length === 1) {
+        remainingDeadEnds.push([gx, gy]);
+      }
     }
-    carveOrganicRoad(tiles, ch.x, ch.y, nearest.x, nearest.y, 0, borderTiles, rand, roadAnchors);
+  }
+  remainingDeadEnds.sort(() => rand() - 0.5);
+  for (let i = 0; i < 2; i += 1) {
+    let gx: number;
+    let gy: number;
+    if (remainingDeadEnds.length > 0) {
+      [gx, gy] = remainingDeadEnds.pop()!;
+      usedCells.add(`${gx},${gy}`);
+    } else {
+      [gx, gy] = i === 0 ? pickCellInBox(0, 1, 5, 7) : pickCellInBox(6, 7, 0, 2);
+    }
+    const c = centers[gy][gx];
+    carveCircle(tiles, c.x, c.y, 2.1, WorldTileKind.Grass, borderTiles);
+    tiles[c.y][c.x] = WorldTileKind.Dirt;
+    chestSpots.push({ x: c.x, y: c.y });
   }
 
-  // Reserve all dirt roads + 1-tile shoulder so trees/pillars never block paths
+  // 7. Sprinkle Biome Pillars along exposed labyrinth walls for rich dungeon relief
   for (let y = borderTiles; y < rows - borderTiles; y += 1) {
     for (let x = borderTiles; x < cols - borderTiles; x += 1) {
-      if (tiles[y][x] === WorldTileKind.Dirt) {
-        for (let dy = -1; dy <= 1; dy += 1) {
-          for (let dx = -1; dx <= 1; dx += 1) {
-            const ny = y + dy;
-            const nx = x + dx;
-            if (ny >= 0 && ny < rows && nx >= 0 && nx < cols) reserved[ny][nx] = true;
-          }
-        }
+      if (tiles[y][x] !== WorldTileKind.Tree) continue;
+      const touchesFloor =
+        isWalkableKind(tiles[y - 1][x]) ||
+        isWalkableKind(tiles[y + 1][x]) ||
+        isWalkableKind(tiles[y][x - 1]) ||
+        isWalkableKind(tiles[y][x + 1]);
+      if (touchesFloor && rand() < 0.22) {
+        tiles[y][x] = WorldTileKind.Pillar;
       }
     }
   }
 
-  // 4. Scatter natural organic forest / stalagmite / crystal clusters on open terrain
-  for (let i = 0; i < 48; i += 1) {
-    const cx = randInt(borderTiles + 2, cols - borderTiles - 3);
-    const cy = randInt(borderTiles + 2, rows - borderTiles - 3);
-    const clusterR = rand() > 0.5 ? 2 : 1;
-    const kind = rand() > 0.22 ? WorldTileKind.Tree : WorldTileKind.Pillar;
-    for (let dy = -clusterR; dy <= clusterR; dy += 1) {
-      for (let dx = -clusterR; dx <= clusterR; dx += 1) {
-        const x = cx + dx;
-        const y = cy + dy;
-        if (x < borderTiles || x >= cols - borderTiles || y < borderTiles || y >= rows - borderTiles) continue;
-        if (reserved[y][x] || tiles[y][x] !== WorldTileKind.Grass) continue;
-        if (dx * dx + dy * dy <= clusterR * clusterR && rand() < 0.72) {
-          tiles[y][x] = kind;
-        }
+  // 8. BFS Guaranteed Reachability verification across all POIs!
+  const reachable = ensureReachable(
+    tiles,
+    sg.tx,
+    sg.ty,
+    [
+      { x: ng.tx, y: ng.ty },
+      ...camps.map((c) => ({ x: c.tx, y: c.ty })),
+      ...shrineSpots,
+      ...chestSpots,
+    ],
+    borderTiles,
+  );
+
+  // 9. Place Ore & Herb nodes strictly on guaranteed reachable walkable maze tiles
+  const walkablePool: TileCoord[] = [];
+  for (let y = borderTiles + 1; y < rows - borderTiles - 1; y += 1) {
+    for (let x = borderTiles + 1; x < cols - borderTiles - 1; x += 1) {
+      if (reachable[y * cols + x] && tiles[y][x] === WorldTileKind.Grass) {
+        if (Math.hypot(x - sg.tx, y - sg.ty) < 5) continue;
+        if (Math.hypot(x - ng.tx, y - ng.ty) < 5) continue;
+        walkablePool.push({ x, y });
       }
     }
   }
-
-  // 5. BFS Guaranteed Reachability verification across all POIs!
-  ensureReachable(tiles, cfg.southGate.tx, cfg.southGate.ty, [
-    { x: cfg.northBossGate.tx, y: cfg.northBossGate.ty },
-    ...camps.map((c) => ({ x: c.tx, y: c.ty })),
-    ...shrineSpots,
-    ...chestSpots,
-  ]);
-
-  // 6. Place ore & herb nodes on open grass
-  const pickOpenGrass = (count: number, minDist: number, existing: TileCoord[]): TileCoord[] => {
+  const pickHarvestNodes = (count: number, minDist: number, existing: TileCoord[]): TileCoord[] => {
     const picked: TileCoord[] = [];
-    for (let tries = 0; tries < 400 && picked.length < count; tries += 1) {
-      const x = randInt(borderTiles + 3, cols - borderTiles - 4);
-      const y = randInt(borderTiles + 3, rows - borderTiles - 4);
-      if (tiles[y][x] !== WorldTileKind.Grass) continue;
-      if (Math.hypot(x - cfg.southGate.tx, y - cfg.southGate.ty) < 5) continue;
-      if (Math.hypot(x - cfg.northBossGate.tx, y - cfg.northBossGate.ty) < 5) continue;
-      if ([...existing, ...picked].some((p) => Math.hypot(p.x - x, p.y - y) < minDist)) continue;
-      picked.push({ x, y });
+    for (let tries = 0; tries < 500 && picked.length < count && walkablePool.length > 0; tries += 1) {
+      const cand = walkablePool[Math.floor(rand() * walkablePool.length)];
+      if ([...existing, ...picked].some((p) => Math.hypot(p.x - cand.x, p.y - cand.y) < minDist)) continue;
+      picked.push(cand);
     }
     return picked;
   };
 
-  const oreSpots = pickOpenGrass(cfg.harvest.oreCount, 7, [...chestSpots, ...shrineSpots]);
-  const herbSpots = pickOpenGrass(cfg.harvest.herbCount, 6, [...chestSpots, ...shrineSpots, ...oreSpots]);
+  const occupied = [...chestSpots, ...shrineSpots, ...camps.map((c) => ({ x: c.tx, y: c.ty }))];
+  const oreSpots = pickHarvestNodes(cfg.harvest.oreCount, 6, occupied);
+  const herbSpots = pickHarvestNodes(cfg.harvest.herbCount, 5, [...occupied, ...oreSpots]);
 
   return {
-    mapId: `field_${floor}_${biomeId}_${seed.toString(36)}`,
+    mapId: `maze_${floor}_${biomeId}_${seed.toString(36)}`,
     zone: 'FIELD',
     cols,
     rows,

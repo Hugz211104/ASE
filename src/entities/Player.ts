@@ -6,6 +6,7 @@ import type { VfxManager } from '../combat/VfxManager';
 import { SHRINE_CONFIG, type ShrineKind } from '../config/arpgConfig';
 import { BALANCE } from '../config/balance';
 import { DEPTH, TEXTURE_KEYS, type PlayerState, type ZoneId } from '../config/constants';
+import type { ElementType } from '../config/elementConfig';
 import { getSkillRankCdMult, SKILLS_BY_ID, type SkillSlotKey } from '../config/skillsConfig';
 import { getWeaponEvoStage, WEAPON_ARCHETYPES, WEAPON_EVO_META, type WeaponEvoStage } from '../config/weaponsConfig';
 import { EventBus } from '../core/EventBus';
@@ -54,6 +55,8 @@ export class Player extends Phaser.GameObjects.Container implements PlayerAction
 
   private dualBlades = false; private upgradeGlowTier = 0;
   private mainWeaponType: WeaponType = 'longsword';
+  private mainElement: ElementType = 'physical';
+  private counterBonusPct = 0;
   private mainEvoStage: WeaponEvoStage = 0;
   private offEvoStage: WeaponEvoStage = 0;
   private mainBaseScale = 1;
@@ -183,6 +186,8 @@ export class Player extends Phaser.GameObjects.Container implements PlayerAction
     this.dualBlades = snap.dualBladesActive;
     this.upgradeGlowTier = snap.upgradeGlowTier;
     this.mainWeaponType = snap.mainWeaponType;
+    this.mainElement = snap.mainElement;
+    this.counterBonusPct = snap.counterBonusPct;
     this.mainEvoStage = snap.mainEvoStage;
     this.offEvoStage = snap.offEvoStage;
     this.defense.setMaxGuard(snap.maxGuard);
@@ -225,6 +230,8 @@ export class Player extends Phaser.GameObjects.Container implements PlayerAction
   getParryWindowMs(): number { return this.parryWindowMs; }
   getUpgradeGlowTier(): number { return this.upgradeGlowTier; }
   getMainWeaponType(): WeaponType { return this.mainWeaponType; }
+  getMainElement(): ElementType { return this.mainElement; }
+  getCounterBonusPct(): number { return this.counterBonusPct; }
   getMainEvoStage(): WeaponEvoStage { return this.mainEvoStage; }
   getOffEvoStage(): WeaponEvoStage { return this.offEvoStage; }
   getMainBaseScale(): number { return this.mainBaseScale; }

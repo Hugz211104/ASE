@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { preloadVfxSprites, registerVfxAnimations } from '../combat/VfxSprites';
 import { SCENE_KEYS, TEXTURE_KEYS } from '../config/constants';
+import { preloadItemIcons } from '../items/WeaponSpriteRenderer';
 import { generateBiomeTextures } from '../world/BiomeTextureGenerator';
 import {
   generateFallbackByKey,
@@ -48,6 +49,7 @@ export class BootScene extends Phaser.Scene {
       this.load.image(asset.key, asset.path);
     }
     preloadVfxSprites(this);
+    preloadItemIcons(this);
   }
 
   create(): void {

@@ -2,8 +2,11 @@ import Phaser from 'phaser';
 import { AudioManager } from '../audio/AudioManager';
 import { BALANCE } from '../config/balance';
 import { DEPTH, TEXTURE_KEYS } from '../config/constants';
+import { computeCounterMultiplier, ELEMENT_META, type DamageCategory, type ElementType } from '../config/elementConfig';
 import { ENEMY_BALANCE } from '../config/enemyBalance';
+import { WEAPON_ARCHETYPES } from '../config/weaponsConfig';
 import { EventBus } from '../core/EventBus';
+import { I18n } from '../core/I18n';
 import type { EnemyBase } from '../entities/EnemyBase';
 import type { Player } from '../entities/Player';
 import type { HarvestManager } from '../world/HarvestManager';
@@ -12,6 +15,14 @@ import type { VfxManager } from './VfxManager';
 interface BulletData {
   damage: number;
   timer: Phaser.Time.TimerEvent;
+  style?: HitStyleOpts;
+  aoeRadius?: number;
+  pierceLeft?: number;
+  hitIds?: Set<number>;
+  piercesShield?: boolean;
+  breaksShield?: boolean;
+  knockback?: number;
+  isMagicBolt?: boolean;
 }
 
 export interface HitStyleOpts {
@@ -20,6 +31,26 @@ export interface HitStyleOpts {
   impactCss?: string;
   delayedPhantom?: boolean;
   hitstopMs?: number;
+  element?: ElementType;
+  damageCategory?: DamageCategory;
+}
+
+export interface PlayerProjectileOpts {
+  x: number;
+  y: number;
+  angleRad: number;
+  speed: number;
+  damage: number;
+  textureKey: string;
+  tint: number;
+  lifetimeMs?: number;
+  knockback?: number;
+  pierceCount?: number;
+  aoeRadius?: number;
+  piercesShield?: boolean;
+  breaksShield?: boolean;
+  isMagicBolt?: boolean;
+  style?: HitStyleOpts;
 }
 
 export class CombatSystem {
@@ -38,7 +69,7 @@ export class CombatSystem {
     private readonly vfx: VfxManager,
   ) {
     this.enemyBullets = scene.physics.add.group({ allowGravity: false, maxSize: 80 });
-    this.playerBullets = scene.physics.add.group({ allowGravity: false, maxSize: 32 });
+    this.playerBullets = scene.physics.add.group({ allowGravity: false, maxSize: 56 });
   }
 
   setHarvestProvider(fn: () => HarvestManager | undefined): void { this.getHarvestFn = fn; }
@@ -68,7 +99,40 @@ export class CombatSystem {
     const speed = BALANCE.parry.reflectSpeed;
     (bullet.body as Phaser.Physics.Arcade.Body).setVelocity(Math.cos(angleRad) * speed, Math.sin(angleRad) * speed);
     const timer = this.scene.time.delayedCall(2200, () => this.destroyBullet(bullet));
-    this.bulletMeta.set(bullet, { damage: BALANCE.parry.reflectDamage, timer });
+    this.bulletMeta.set(bullet, { damage: BALANCE.parry.reflectDamage, timer, piercesShield: true });
+  }
+
+  spawnPlayerProjectile(opts: PlayerProjectileOpts): void {
+    const tex = this.scene.textures.exists(opts.textureKey) ? opts.textureKey : TEXTURE_KEYS.reflectedBullet;
+    const bullet = this.playerBullets.create(opts.x, opts.y, tex) as Phaser.Physics.Arcade.Image | null;
+    if (!bullet) return;
+    bullet
+      .setDepth(DEPTH.projectile + 1)
+      .setRotation(opts.angleRad)
+      .setTint(opts.tint)
+      .setBlendMode(opts.isMagicBolt ? Phaser.BlendModes.ADD : Phaser.BlendModes.NORMAL);
+    if (opts.isMagicBolt) {
+      bullet.setCircle(5, 1, 1).setScale(1.15);
+    } else {
+      bullet.setSize(12, 6);
+    }
+    (bullet.body as Phaser.Physics.Arcade.Body).setVelocity(
+      Math.cos(opts.angleRad) * opts.speed,
+      Math.sin(opts.angleRad) * opts.speed,
+    );
+    const timer = this.scene.time.delayedCall(opts.lifetimeMs ?? 920, () => this.destroyBullet(bullet));
+    this.bulletMeta.set(bullet, {
+      damage: opts.damage,
+      timer,
+      style: opts.style,
+      aoeRadius: opts.aoeRadius,
+      pierceLeft: opts.pierceCount ?? 0,
+      hitIds: new Set<number>(),
+      piercesShield: opts.piercesShield ?? true,
+      breaksShield: opts.breaksShield ?? false,
+      knockback: opts.knockback ?? 100,
+      isMagicBolt: opts.isMagicBolt,
+    });
   }
 
   drawLightningBolt(x1: number, y1: number, x2: number, y2: number, color = 0x38bdf8): void {
@@ -245,7 +309,18 @@ export class CombatSystem {
 
   handleBulletWallHit(bulletObj: Phaser.GameObjects.GameObject): void {
     const bullet = bulletObj as Phaser.Physics.Arcade.Image;
-    if (bullet.active) this.destroyBullet(bullet);
+    if (!bullet.active) return;
+    const meta = this.bulletMeta.get(bullet);
+    if (meta?.isMagicBolt && meta.aoeRadius) {
+      const col = meta.style?.impactColor ?? 0xc084fc;
+      this.vfx.playSprite({ key: 'vfx_crit_star', x: bullet.x, y: bullet.y, scale: 0.72, tint: col, additive: true });
+      this.vfx.spawnShockwave(bullet.x, bullet.y, 1.8, col, 200, 10);
+      this.getHarvestFn?.()?.hitInCircle(bullet.x, bullet.y, meta.aoeRadius * 0.7);
+    } else if (meta?.hitIds) {
+      this.vfx.spawnDeflectSparks(bullet.x, bullet.y, 4);
+      this.getHarvestFn?.()?.hitInCircle(bullet.x, bullet.y, 20);
+    }
+    this.destroyBullet(bullet);
   }
 
   handlePlayerBulletOverlap(player: Player, bulletObj: Phaser.GameObjects.GameObject): void {
@@ -287,15 +362,44 @@ export class CombatSystem {
     const bullet = bulletObj as Phaser.Physics.Arcade.Image;
     const enemy = enemyObj as EnemyBase;
     if (!bullet.active || !enemy.alive) return;
-    const dmg = this.bulletMeta.get(bullet)?.damage ?? BALANCE.parry.reflectDamage;
-    this.vfx.spawnDeflectSparks(bullet.x, bullet.y);
-    this.applyDamageToEnemy(
+    const meta = this.bulletMeta.get(bullet);
+    if (meta?.hitIds?.has(enemy.enemyId)) return;
+    meta?.hitIds?.add(enemy.enemyId);
+
+    const dmg = meta?.damage ?? BALANCE.parry.reflectDamage;
+    const allEnemies = this.getPlayerFn?.()?.getEnemies();
+    const style = meta?.style ?? { isHeavy: true, impactColor: 0xfacc15, impactCss: '#facc15' };
+
+    if (meta?.isMagicBolt && meta.aoeRadius && allEnemies) {
+      const col = style.impactColor ?? 0xc084fc;
+      this.vfx.playSprite({ key: 'vfx_crit_star', x: bullet.x, y: bullet.y, scale: 0.85, tint: col, additive: true });
+      this.vfx.spawnShockwave(bullet.x, bullet.y, meta.aoeRadius / 20, col, 220, 11);
+      const aoeIds = new Set<number>();
+      this.performCircleHit(
+        bullet.x, bullet.y, meta.aoeRadius,
+        dmg, meta.knockback ?? 105, false, aoeIds, allEnemies,
+        meta.piercesShield ?? true, meta.breaksShield ?? false, style,
+      );
+      this.destroyBullet(bullet);
+      return;
+    }
+
+    this.vfx.spawnDeflectSparks(bullet.x, bullet.y, 5);
+    const res = this.applyDamageToEnemy(
       enemy, bullet.x, bullet.y,
       enemy.hitboxCenterX - bullet.x, enemy.hitboxCenterY - bullet.y,
-      dmg, 140, true, true, false, { isHeavy: true, impactColor: 0xfacc15, impactCss: '#facc15' },
+      dmg, meta?.knockback ?? 120, !meta?.hitIds, meta?.piercesShield ?? true, meta?.breaksShield ?? false,
+      style, allEnemies,
     );
-    this.vfx.triggerHitstop(60);
-    AudioManager.playHitImpact(true, true);
+    if (res.landed) {
+      this.vfx.triggerHitstop(res.crit ? 45 : 22);
+      AudioManager.playHitImpact(Boolean(style.isHeavy), res.crit);
+    }
+
+    if (meta && (meta.pierceLeft ?? 0) > 0) {
+      meta.pierceLeft = (meta.pierceLeft ?? 0) - 1;
+      return;
+    }
     this.destroyBullet(bullet);
   }
 
@@ -333,7 +437,12 @@ export class CombatSystem {
 
     // Legendary Aspect: Executioner (+28% dmg below 35% HP)
     const isExecute = Boolean(player?.hasAspect('executioner') && enemy.hpRatio < 0.35);
-    let rawAmount = isCrit ? baseDamage * critMult : baseDamage;
+    const atkElem: ElementType = style?.element ?? player?.getMainElement() ?? 'physical';
+    const atkCat: DamageCategory =
+      style?.damageCategory ?? WEAPON_ARCHETYPES[player?.getMainWeaponType() ?? 'longsword'].damageCategory;
+    const counter = computeCounterMultiplier(atkElem, atkCat, enemy.monsterTag, player?.getCounterBonusPct() ?? 0);
+
+    let rawAmount = (isCrit ? baseDamage * critMult : baseDamage) * counter.mult;
     if (isExecute) rawAmount *= 1.28;
 
     const ex = enemy.hitboxCenterX;
@@ -356,8 +465,26 @@ export class CombatSystem {
       this.vfx.spawnHitImpact(ex, cy, Math.atan2(dy, dx), isCrit, isSkill, isHeavy, style?.impactColor);
       if (isCrit) this.vfx.shakeCamera(110, 0.0065);
       else if (isHeavy) this.vfx.shakeCamera(95, 0.0055);
-      const color = isExecute ? '#fb923c' : isCrit ? '#ffd166' : enemy.isStaggered ? '#f4c542' : style?.impactCss ?? (isSkill ? '#4cc9f0' : '#ffffff');
-      this.vfx.spawnDamagePopup(ex, ey, res.appliedDamage, color, isCrit || isExecute ? '14px' : isHeavy ? '12.5px' : '10.5px', isCrit || isExecute);
+      const color = isExecute
+        ? '#fb923c'
+        : isCrit
+          ? '#ffd166'
+          : counter.verdict === 'super'
+            ? (atkElem !== 'physical' ? ELEMENT_META[atkElem].color : '#fef08a')
+            : counter.verdict === 'resist'
+              ? '#94a3b8'
+              : enemy.isStaggered
+                ? '#f4c542'
+                : style?.impactCss ?? (isSkill ? '#4cc9f0' : '#ffffff');
+      this.vfx.spawnDamagePopup(ex, ey, res.appliedDamage, color, isCrit || isExecute || counter.verdict === 'super' ? '14px' : isHeavy ? '12.5px' : '10.5px', isCrit || isExecute);
+      if (counter.verdict === 'super') {
+        const tag = I18n.getLang() === 'vi'
+          ? (counter.matchedReasons >= 2 ? 'SIÊU KHẮC CHẾ!' : 'KHẮC CHẾ!')
+          : (counter.matchedReasons >= 2 ? 'DOUBLE WEAK!' : 'EFFECTIVE!');
+        this.vfx.spawnTextPopup(ex, ey - 24, tag, color);
+      } else if (counter.verdict === 'resist') {
+        this.vfx.spawnTextPopup(ex, ey - 22, I18n.getLang() === 'vi' ? 'KHÁNG' : 'RESIST', '#94a3b8');
+      }
       this.bumpCombo(isCrit, color);
 
       // Lifesteal healing!

@@ -1,6 +1,7 @@
 import type Phaser from 'phaser';
 import { AudioManager } from '../audio/AudioManager';
-import { ALL_RUNE_IDS, LEGENDARY_ASPECTS, RUNES_CONFIG, TALENT_NODES } from '../config/arpgConfig';
+import { ALL_RUNE_IDS, LEGENDARY_ASPECTS, RUNES_CONFIG, TALENT_BY_ID, TALENT_NODES } from '../config/arpgConfig';
+import { DAMAGE_CATEGORY_META, ELEMENT_META, MONSTER_AFFINITIES } from '../config/elementConfig';
 import { ITEMS_CONFIG, MATERIAL_META, RARITY_META } from '../config/itemsConfig';
 import {
   ALL_ACTIVE_SKILLS,
@@ -17,7 +18,7 @@ import { I18n, t } from '../core/I18n';
 import { InventorySystem } from '../items/InventorySystem';
 import { isWeaponSlot } from '../items/ItemGenerator';
 import { ALL_MATERIALS, type EquipSlot, type GearItem, type RuneId, type TalentId } from '../items/ItemTypes';
-import { formatGearStats, getEffectiveGearStats, getGearPowerScore, getItemWeaponType } from '../items/StatCalculator';
+import { formatGearStats, getEffectiveGearStats, getGearPowerScore, getItemElement, getItemWeaponType } from '../items/StatCalculator';
 import { getGearIconDataUrl, getRuneIconDataUrl, MATERIAL_ICON_URL } from '../items/WeaponSpriteRenderer';
 import { bindClick, escHtml, getUiLayer } from './UiDom';
 
@@ -31,6 +32,9 @@ export class InventoryOverlay {
   private filter: BagFilter = 'all';
   private selectedEquipSlot?: EquipSlot;
   private selectedBagId?: string;
+  private bulkMode = false;
+  private readonly bulkSelectedIds = new Set<string>();
+  private selectedTalentId: TalentId = 'origin_core';
 
   constructor(_scene: Phaser.Scene, private readonly onClose: () => void) {
     this.root = document.createElement('div');
@@ -145,9 +149,23 @@ export class InventoryOverlay {
       : '';
 
     const wt = isWeaponSlot(item.slot) ? getItemWeaponType(item) : null;
-    const traitHtml = wt
-      ? `<div style="font-size:11.5px;color:${WEAPON_ARCHETYPES[wt].colors.css};font-weight:700">${escHtml(t(`weapon.${wt}`))} — ${escHtml(t(`weapon.trait.${wt}`))}</div>`
-      : '';
+    let traitHtml = '';
+    if (wt) {
+      const arch = WEAPON_ARCHETYPES[wt];
+      const elem = getItemElement(item);
+      const eMeta = ELEMENT_META[elem];
+      const cMeta = DAMAGE_CATEGORY_META[arch.damageCategory];
+      const strongVs = Object.values(MONSTER_AFFINITIES)
+        .filter((a) => a.weakElements.includes(elem) || a.weakCategories.includes(arch.damageCategory))
+        .map((a) => (isVi ? a.nameVi : a.nameEn))
+        .slice(0, 3)
+        .join(', ');
+      traitHtml = `
+        <div style="font-size:11.5px;color:${arch.colors.css};font-weight:700">
+          ${escHtml(t(`weapon.${wt}`))} • <span style="color:${eMeta.color}">[${escHtml(isVi ? eMeta.nameVi : eMeta.nameEn)}]</span> • <span style="color:${cMeta.color}">[${escHtml(isVi ? cMeta.nameVi : cMeta.nameEn)}]</span>
+        </div>
+        ${strongVs ? `<div style="font-size:11px;color:#fde68a">${isVi ? 'Khắc chế' : 'Strong vs'}: ${escHtml(strongVs)}</div>` : ''}`;
+    }
     const corrTag = item.corrupted ? `<span class="as-evo-badge" style="color:#ef4444">THA HÓA</span>` : '';
 
     const asp = item.aspectId ? LEGENDARY_ASPECTS[item.aspectId] : null;
@@ -249,6 +267,12 @@ export class InventoryOverlay {
       </div>`;
 
     const bag = InventorySystem.bag;
+    // Prune any stale bulk IDs no longer in bag
+    const bagIdSet = new Set(bag.map((b) => b.id));
+    for (const id of [...this.bulkSelectedIds]) {
+      if (!bagIdSet.has(id)) this.bulkSelectedIds.delete(id);
+    }
+
     const filtered = bag.filter((it) => this.matchesFilter(it));
     const filters: Array<[BagFilter, string]> = [
       ['all', t('inv.filter_all')],
@@ -263,20 +287,50 @@ export class InventoryOverlay {
       .join('');
 
     const commonCount = bag.filter((i) => i.rarity === 'common').length;
+    const rareOrLessCount = bag.filter((i) => i.rarity === 'common' || i.rarity === 'rare').length;
+    const epicOrLessCount = bag.filter((i) => i.rarity !== 'legendary').length;
+
+    let selOre = 0;
+    let selCry = 0;
+    for (const it of bag) {
+      if (!this.bulkSelectedIds.has(it.id)) continue;
+      const m = RARITY_META[it.rarity];
+      selOre += m.salvageOre + Math.floor(it.oreSpent * ITEMS_CONFIG.salvageRefundRatio);
+      selCry += m.salvageCrystal;
+    }
+
+    const bulkBarHtml = `
+      <div class="as-bulk-bar">
+        <button class="as-pill-btn${this.bulkMode ? ' active' : ''}" data-act="toggle-bulk" style="border-color:${this.bulkMode ? '#facc15' : '#7dd3fc'};color:${this.bulkMode ? '#fef08a' : '#e0f2fe'}">
+          ${this.bulkMode ? (isVi ? '✓ ĐANG CHỌN NHIỀU' : '✓ MULTI-SELECT') : (isVi ? 'CHỌN NHIỀU' : 'MULTI-SELECT')}
+        </button>
+        ${this.bulkMode && this.bulkSelectedIds.size > 0
+          ? `<button class="as-pill-btn" data-act="salvage-selected" style="border-color:#f97316;background:#4a1f14;color:#fef3c7">
+               ${isVi ? `TÁI CHẾ ${this.bulkSelectedIds.size} MÓN (+${selOre}Q +${selCry}P)` : `SALVAGE ${this.bulkSelectedIds.size} (+${selOre}O +${selCry}C)`}
+             </button>
+             <button class="as-pill-btn" data-act="bulk-clear">${isVi ? 'BỎ CHỌN' : 'CLEAR'}</button>`
+          : `
+            ${commonCount > 0 ? `<button class="as-pill-btn" data-bulk-rarity="common" style="border-color:#94a3b8;color:#e2e8f0">${isVi ? `Rã Thường (${commonCount})` : `Common (${commonCount})`}</button>` : ''}
+            ${rareOrLessCount > commonCount ? `<button class="as-pill-btn" data-bulk-rarity="rare" style="border-color:#38bdf8;color:#bae6fd">${isVi ? `Rã ≤ Hiếm (${rareOrLessCount})` : `≤ Rare (${rareOrLessCount})`}</button>` : ''}
+            ${epicOrLessCount > rareOrLessCount ? `<button class="as-pill-btn" data-bulk-rarity="epic" style="border-color:#c084fc;color:#f3e8ff">${isVi ? `Rã ≤ Sử Thi (${epicOrLessCount})` : `≤ Epic (${epicOrLessCount})`}</button>` : ''}`}
+      </div>`;
+
     const cells = Array.from({ length: ITEMS_CONFIG.maxBagSize }, (_, i) => {
       const item = filtered[i];
       if (!item) return `<div class="as-bag-slot"></div>`;
       const col = RARITY_META[item.rarity].color;
       const lvl = item.upgradeLevel > 0 ? ` +${item.upgradeLevel}` : '';
-      const cls = `as-bag-slot filled rar-${item.rarity}${item.id === this.selectedBagId ? ' selected' : ''}`;
+      const isPicked = this.bulkMode && this.bulkSelectedIds.has(item.id);
+      const cls = `as-bag-slot filled rar-${item.rarity}${!this.bulkMode && item.id === this.selectedBagId ? ' selected' : ''}${isPicked ? ' bulk-picked' : ''}`;
       const sock = item.socketRune
         ? `<span class="as-rune-dot" style="background:${RUNES_CONFIG[item.socketRune].color}"></span>`
         : item.hasSocket
           ? `<span class="as-rune-dot" style="background:#171029;border-color:#7dd3fc"></span>`
           : '';
+      const checkMark = isPicked ? `<span class="as-bulk-check">✓</span>` : '';
       return `
         <div class="${cls}" data-item-id="${escHtml(item.id)}">
-          ${sock}
+          ${sock}${checkMark}
           <div class="slot-tag" style="color:${col}">${escHtml(this.shortTag(item))}${lvl}</div>
           <div class="as-bag-icon"><img class="as-wpn-thumb" src="${getGearIconDataUrl(item)}" alt="" /></div>
           <div class="slot-name">${escHtml(item.name)}</div>
@@ -295,11 +349,9 @@ export class InventoryOverlay {
       <div>
         <div class="as-filter-bar">
           <div class="as-filter-pills">${filterHtml}</div>
-          <div style="display:flex;align-items:center;gap:8px">
-            <span class="as-sub" style="color:#38bdf8">${filtered.length}/${bag.length} (${ITEMS_CONFIG.maxBagSize})</span>
-            ${commonCount > 0 ? `<button class="as-pill-btn" data-act="salvage-common" style="border-color:#f97316;color:#ffedd5">${escHtml(t('inv.salvage_common'))} (${commonCount})</button>` : ''}
-          </div>
+          <span class="as-sub" style="color:#38bdf8">${filtered.length}/${bag.length} (${ITEMS_CONFIG.maxBagSize})</span>
         </div>
+        ${bulkBarHtml}
         <div class="as-bag-grid-30">${cells}</div>
         ${inspectorHtml}
       </div>`;
@@ -432,41 +484,97 @@ export class InventoryOverlay {
   private renderTalentsTab(): string {
     const isVi = I18n.getLang() === 'vi';
     const tp = InventorySystem.talentPoints;
-    const branches: Array<{ key: 'berserker' | 'bladedancer' | 'juggernaut'; title: string; color: string }> = [
-      { key: 'berserker', title: isVi ? 'NHÁNH CUỒNG CHIẾN' : 'BERSERKER', color: '#f97316' },
-      { key: 'bladedancer', title: isVi ? 'NHÁNH KIẾM THÁNH' : 'BLADE DANCER', color: '#38bdf8' },
-      { key: 'juggernaut', title: isVi ? 'NHÁNH PHÁO ĐÀI' : 'JUGGERNAUT', color: '#22c55e' },
-    ];
 
-    const cols = branches.map((b) => {
-      const nodes = TALENT_NODES.filter((n) => n.branch === b.key).map((n) => {
-        const cur = InventorySystem.talents[n.id] ?? 0;
-        const maxed = cur >= n.maxRank;
-        const canAdd = tp > 0 && !maxed;
-        return `
-          <div class="as-talent-node${maxed ? ' maxed' : ''}">
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-              <div style="font-weight:800;font-size:13.5px;color:${n.color}">${escHtml(isVi ? n.nameVi : n.nameEn)}</div>
-              <span style="font-size:12px;font-weight:800;color:${maxed ? '#facc15' : '#e2e8f0'}">${cur} / ${n.maxRank}</span>
-            </div>
-            <div style="font-size:12px;color:#cbd5e1;margin:5px 0 8px">${escHtml(isVi ? n.descVi : n.descEn)}</div>
-            <button class="as-btn ${canAdd ? 'gold' : 'disabled'}" style="padding:4px 10px;font-size:11.5px;width:100%" data-talent="${n.id}">
-              ${maxed ? 'ĐÃ TỐI ĐA' : canAdd ? '+1 ĐIỂM' : 'CẦN ĐIỂM THIÊN PHÚ'}
-            </button>
-          </div>`;
-      }).join('');
-      return `<div class="as-talent-col" style="border-color:${b.color}66"><div class="as-sub" style="color:${b.color};font-size:13px">${b.title}</div>${nodes}</div>`;
+    // SVG connecting edges between parent -> child nodes on a 900x410 constellation plane
+    const lines: string[] = [];
+    for (const node of TALENT_NODES) {
+      const childRk = InventorySystem.talents[node.id] ?? 0;
+      const unlocked = InventorySystem.isTalentUnlocked(node.id);
+      for (const pid of node.requires) {
+        const parent = TALENT_BY_ID[pid];
+        if (!parent) continue;
+        const parentRk = InventorySystem.talents[pid] ?? 0;
+        const active = parentRk > 0 && childRk > 0;
+        const ready = parentRk > 0 && unlocked && childRk === 0;
+        const stroke = active ? node.color : ready ? '#f4b41b' : '#3a2d5c';
+        const sw = active ? 3.5 : ready ? 2.6 : 2;
+        const dash = ready ? ' stroke-dasharray="6 4"' : '';
+        lines.push(`<line x1="${parent.x}" y1="${parent.y}" x2="${node.x}" y2="${node.y}" stroke="${stroke}" stroke-width="${sw}" stroke-opacity="${active ? 0.95 : ready ? 0.78 : 0.55}"${dash} />`);
+      }
+    }
+
+    const nodeBtns = TALENT_NODES.map((n) => {
+      const cur = InventorySystem.talents[n.id] ?? 0;
+      const maxed = cur >= n.maxRank;
+      const unlocked = InventorySystem.isTalentUnlocked(n.id);
+      const canSpend = InventorySystem.canSpendTalent(n.id);
+      const isSel = this.selectedTalentId === n.id;
+      const leftPct = ((n.x / 900) * 100).toFixed(2);
+      const topPct = ((n.y / 410) * 100).toFixed(2);
+      const cls = [
+        'as-tree-node',
+        n.isKeystone ? 'keystone' : '',
+        n.id === 'origin_core' ? 'origin' : '',
+        maxed ? 'maxed' : cur > 0 ? 'invested' : canSpend ? 'available' : !unlocked ? 'locked' : '',
+        isSel ? 'selected' : '',
+      ].filter(Boolean).join(' ');
+
+      return `
+        <button class="${cls}" style="left:${leftPct}%;top:${topPct}%;border-color:${cur > 0 || isSel ? n.color : canSpend ? '#f4b41b' : '#4a3a6e'}" data-tree-select="${n.id}" type="button" title="${escHtml(isVi ? n.nameVi : n.nameEn)}">
+          <img src="${n.iconUrl}" alt="" />
+          <span class="node-rk" style="color:${maxed ? '#fde047' : cur > 0 ? '#ffffff' : '#94a3b8'}">${cur}/${n.maxRank}</span>
+        </button>`;
     }).join('');
 
+    const sel = TALENT_BY_ID[this.selectedTalentId] ?? TALENT_NODES[0];
+    const selCur = InventorySystem.talents[sel.id] ?? 0;
+    const selMaxed = selCur >= sel.maxRank;
+    const selUnlocked = InventorySystem.isTalentUnlocked(sel.id);
+    const selCanAdd = InventorySystem.canSpendTalent(sel.id);
+    const reqNames = sel.requires
+      .map((pid) => {
+        const p = TALENT_BY_ID[pid];
+        return p ? (isVi ? p.nameVi : p.nameEn) : pid;
+      })
+      .join(sel.requireAll ? (isVi ? ' + ' : ' + ') : (isVi ? ' hoặc ' : ' or '));
+
+    const allocBtnLabel = selMaxed
+      ? (isVi ? 'ĐÃ TỐI ĐA' : 'MAXED')
+      : !selUnlocked
+        ? (isVi ? 'CHƯA MỞ KHÓA' : 'LOCKED')
+        : tp > 0
+          ? (isVi ? '+1 ĐIỂM KỸ NĂNG' : '+1 SKILL POINT')
+          : (isVi ? 'CẦN ĐIỂM THIÊN PHÚ' : 'NEED POINTS');
+
     return `
-      <div>
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
-          <div style="font-size:14px;font-weight:800;color:#facc15">
-            CẤP ${InventorySystem.level} &nbsp;•&nbsp; ĐIỂM THIÊN PHÚ CHƯA CỘNG: <span style="font-size:17px;color:#fff">${tp}</span>
+      <div class="as-tree-wrap">
+        <div class="as-tree-hdr">
+          <div style="font-size:13.5px;font-weight:800;color:#facc15">
+            ${isVi ? 'CÂY KỸ NĂNG' : 'SKILL TREE'} • LV.${InventorySystem.level} &nbsp;•&nbsp;
+            ${isVi ? 'ĐIỂM CHƯA CỘNG' : 'POINTS'}: <span style="font-size:16px;color:#ffffff">${tp}</span>
           </div>
-          <button class="as-btn orange" style="padding:5px 12px;font-size:12px" data-act="reset-talents">TẨY ĐIỂM MIỄN PHÍ</button>
+          <div style="font-size:11.5px;color:#cbb9e0">${isVi ? 'Bấm nút để xem • Bấm đúp để cộng nhanh' : 'Click to inspect • Double-click to allocate'}</div>
+          <button class="as-btn orange" style="font-size:11.5px" data-act="reset-talents">${isVi ? 'TẨY ĐIỂM MIỄN PHÍ' : 'FREE RESPEC'}</button>
         </div>
-        <div class="as-talent-grid">${cols}</div>
+        <div class="as-tree-stage">
+          <svg class="as-tree-svg" viewBox="0 0 900 410" preserveAspectRatio="none">${lines.join('')}</svg>
+          <div class="as-tree-branch-lbl" style="left:16%;top:5%;color:#fb923c">${isVi ? 'CUỒNG CHIẾN' : 'BERSERKER'}</div>
+          <div class="as-tree-branch-lbl" style="right:14%;top:5%;color:#38bdf8">${isVi ? 'KIẾM THÁNH' : 'BLADE DANCER'}</div>
+          <div class="as-tree-branch-lbl" style="left:50%;bottom:2%;transform:translateX(-50%);color:#4ade80">${isVi ? 'PHÁO ĐÀI' : 'JUGGERNAUT'}</div>
+          ${nodeBtns}
+        </div>
+        <div class="as-tree-inspector" style="border-color:${sel.color}">
+          <div class="as-skill-icon-box lg" style="border-color:${sel.color}"><img src="${sel.iconUrl}" alt="" /></div>
+          <div style="flex:1;min-width:0">
+            <div style="font-size:14px;font-weight:800;color:${sel.color}">
+              ${escHtml(isVi ? sel.nameVi : sel.nameEn)}
+              <span style="color:#fef08a;font-size:12px;margin-left:6px">(${selCur} / ${sel.maxRank})</span>
+            </div>
+            <div style="font-size:12px;color:#e2d9f3;margin-top:2px">${escHtml(isVi ? sel.descVi : sel.descEn)}</div>
+            ${!selUnlocked && reqNames ? `<div style="font-size:11px;color:#fda4af;margin-top:2px">${isVi ? 'Yêu cầu mở trước' : 'Requires'}: ${escHtml(reqNames)}</div>` : ''}
+          </div>
+          <button class="as-btn ${selCanAdd ? 'gold' : 'disabled'}" data-talent="${sel.id}" style="min-width:140px">${allocBtnLabel}</button>
+        </div>
       </div>`;
   }
 
@@ -606,7 +714,66 @@ export class InventoryOverlay {
     });
 
     this.root.querySelectorAll<HTMLElement>('[data-item-id]').forEach((el) => {
-      bindClick(el, () => { this.selectedBagId = el.dataset.itemId; this.render(); });
+      bindClick(el, () => {
+        const id = el.dataset.itemId;
+        if (!id) return;
+        if (this.bulkMode) {
+          if (this.bulkSelectedIds.has(id)) this.bulkSelectedIds.delete(id);
+          else this.bulkSelectedIds.add(id);
+          this.selectedBagId = id;
+          this.render();
+        } else {
+          this.selectedBagId = id;
+          this.render();
+        }
+      });
+    });
+
+    bindClick(this.root.querySelector('[data-act="toggle-bulk"]'), () => {
+      this.bulkMode = !this.bulkMode;
+      if (!this.bulkMode) this.bulkSelectedIds.clear();
+      AudioManager.playUiClick();
+      this.render();
+    });
+
+    bindClick(this.root.querySelector('[data-act="bulk-clear"]'), () => {
+      this.bulkSelectedIds.clear();
+      AudioManager.playUiClick();
+      this.render();
+    });
+
+    bindClick(this.root.querySelector('[data-act="salvage-selected"]'), () => {
+      const ids = [...this.bulkSelectedIds];
+      const res = InventorySystem.salvageBatch(ids);
+      if (res.count > 0) {
+        this.bulkSelectedIds.clear();
+        this.selectedBagId = undefined;
+        AudioManager.playForgeHammer(false);
+        const runeNote = res.runesReturned > 0 ? ` (+${res.runesReturned} Ngọc hoàn trả)` : '';
+        EventBus.emit('ui:toast', {
+          message: `Tái chế ${res.count} món: +${res.ore} Quặng${res.crystal ? ` +${res.crystal} Pha Lê` : ''}${runeNote}!`,
+          color: '#fde68a',
+        });
+        this.render();
+      }
+    });
+
+    this.root.querySelectorAll<HTMLElement>('[data-bulk-rarity]').forEach((el) => {
+      bindClick(el, () => {
+        const maxR = el.dataset.bulkRarity as 'common' | 'rare' | 'epic';
+        const res = InventorySystem.salvageByMaxRarity(maxR);
+        if (res.count > 0) {
+          this.bulkSelectedIds.clear();
+          this.selectedBagId = undefined;
+          AudioManager.playForgeHammer(false);
+          const runeNote = res.runesReturned > 0 ? ` (+${res.runesReturned} Ngọc)` : '';
+          EventBus.emit('ui:toast', {
+            message: `Đã rã hàng loạt ${res.count} món: +${res.ore} Quặng${res.crystal ? ` +${res.crystal} Pha Lê` : ''}${runeNote}!`,
+            color: '#fde68a',
+          });
+          this.render();
+        }
+      });
     });
 
     this.root.querySelectorAll<HTMLElement>('[data-act="swap-hands"]').forEach((el) => {
@@ -617,16 +784,6 @@ export class InventoryOverlay {
           this.render();
         }
       });
-    });
-
-    bindClick(this.root.querySelector('[data-act="salvage-common"]'), () => {
-      const res = InventorySystem.salvageAllCommon();
-      if (res.count > 0) {
-        this.selectedBagId = undefined;
-        AudioManager.playForgeHammer(false);
-        EventBus.emit('ui:toast', { message: `Đã rã ${res.count} đồ Thường: +${res.ore} Quặng!`, color: '#fde68a' });
-        this.render();
-      }
     });
 
     const activeBagItem = InventorySystem.bag.find((x) => x.id === this.selectedBagId);
@@ -679,6 +836,21 @@ export class InventoryOverlay {
         }
       });
     }
+
+    this.root.querySelectorAll<HTMLElement>('[data-tree-select]').forEach((el) => {
+      const tid = el.dataset.treeSelect as TalentId;
+      bindClick(el, () => {
+        if (this.selectedTalentId === tid && InventorySystem.canSpendTalent(tid)) {
+          InventorySystem.spendTalent(tid);
+          AudioManager.playLevelUp();
+          this.render();
+          return;
+        }
+        this.selectedTalentId = tid;
+        AudioManager.playUiClick();
+        this.render();
+      });
+    });
 
     this.root.querySelectorAll<HTMLElement>('[data-talent]').forEach((el) => {
       bindClick(el, () => {

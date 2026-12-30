@@ -49,6 +49,20 @@ export function generateProceduralAlwaysTextures(scene: Phaser.Scene): void {
     g.fillStyle(0xffffff, 1).fillCircle(4, 4, 1.5);
   }, TEXTURE_KEYS.reflectedBullet, 10);
 
+  // Crisp 18x6 pixel arrow for Bow class
+  mk((g) => {
+    g.fillStyle(0xfef3c7, 0.95).fillRect(0, 1, 3, 1).fillRect(0, 4, 3, 1);
+    g.fillStyle(0xcbd5e1, 1).fillRect(2, 2, 11, 2);
+    g.fillStyle(0xffffff, 1).fillTriangle(12, 0, 12, 6, 18, 3);
+  }, 'player_arrow', 18, 6);
+
+  // Crisp 12x12 arcane star orb for Staff class
+  mk((g) => {
+    g.fillStyle(0xc084fc, 0.55).fillCircle(6, 6, 6);
+    g.fillStyle(0xe9d5ff, 0.95).fillCircle(6, 6, 4);
+    g.fillStyle(0xffffff, 1).fillRect(5, 1, 2, 10).fillRect(1, 5, 10, 2);
+  }, 'player_magic_bolt', 12, 12);
+
   // Herb bush (glowing green leaf cluster)
   mk((g) => {
     g.fillStyle(0x000000, 0.3).fillEllipse(16, 26, 20, 6);

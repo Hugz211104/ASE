@@ -153,9 +153,17 @@ export const RUNES_CONFIG: Record<RuneId, RuneConfig> = {
 
 export interface TalentNodeConfig {
   readonly id: TalentId;
-  readonly branch: 'berserker' | 'bladedancer' | 'juggernaut';
+  readonly branch: 'core' | 'berserker' | 'bladedancer' | 'juggernaut';
   readonly maxRank: number;
   readonly color: string;
+  readonly iconUrl: string;
+  /** Normalized SVG coordinates on a 900x410 skill tree canvas */
+  readonly x: number;
+  readonly y: number;
+  /** Parent prerequisites: at least 1 rank required in ANY parent (or ALL for keystones) */
+  readonly requires: readonly TalentId[];
+  readonly requireAll?: boolean;
+  readonly isKeystone?: boolean;
   readonly nameVi: string;
   readonly nameEn: string;
   readonly descVi: string;
@@ -163,12 +171,32 @@ export interface TalentNodeConfig {
 }
 
 export const TALENT_NODES: readonly TalentNodeConfig[] = [
-  // Berserker Branch
+  // ==================== CENTRAL ORIGIN CORE ====================
+  {
+    id: 'origin_core',
+    branch: 'core',
+    maxRank: 3,
+    color: '#facc15',
+    iconUrl: 'assets/icons/talents/origin_core.png',
+    x: 450,
+    y: 205,
+    requires: [],
+    nameVi: 'Hạt Nhân Aether',
+    nameEn: 'Aether Core',
+    descVi: 'Nút Khởi Nguyên: +4 CÔNG, +16 Max HP & +2% Chí Mạng mỗi bậc. Mở khóa cả 3 Nhánh Cây Kỹ Năng!',
+    descEn: 'Origin Node: +4 ATK, +16 Max HP & +2% Crit per rank. Unlocks all 3 Skill Tree branches!',
+  },
+
+  // ==================== BERSERKER (TOP-LEFT CRIMSON CONSTELLATION) ====================
   {
     id: 'brutal_might',
     branch: 'berserker',
     maxRank: 5,
     color: '#f97316',
+    iconUrl: 'assets/icons/talents/brutal_might.png',
+    x: 330,
+    y: 145,
+    requires: ['origin_core'],
     nameVi: 'Sức Mạnh Cuồng Chiến',
     nameEn: 'Brutal Might',
     descVi: '+5% tổng CÔNG mỗi bậc.',
@@ -179,6 +207,10 @@ export const TALENT_NODES: readonly TalentNodeConfig[] = [
     branch: 'berserker',
     maxRank: 5,
     color: '#facc15',
+    iconUrl: 'assets/icons/talents/lethal_edge.png',
+    x: 210,
+    y: 85,
+    requires: ['brutal_might'],
     nameVi: 'Lưỡi Kiếm Tử Thần',
     nameEn: 'Lethal Edge',
     descVi: '+3% Tỉ Lệ Chí Mạng & +8% Sát Thương Chí Mạng mỗi bậc.',
@@ -189,116 +221,251 @@ export const TALENT_NODES: readonly TalentNodeConfig[] = [
     branch: 'berserker',
     maxRank: 3,
     color: '#f43f5e',
+    iconUrl: 'assets/icons/talents/blood_thirst.png',
+    x: 210,
+    y: 195,
+    requires: ['brutal_might'],
     nameVi: 'Khát Máu Chiến Trường',
     nameEn: 'Bloodthirst',
-    descVi: '+2.5% Hút Máu trên mọi đòn đánh mỗi bậc.',
-    descEn: '+2.5% Lifesteal on all hits per rank.',
+    descVi: '+2% Hút Máu trên mọi đòn đánh mỗi bậc.',
+    descEn: '+2% Lifesteal on all hits per rank.',
   },
-  // Blade Dancer Branch
+  {
+    id: 'elemental_mastery',
+    branch: 'berserker',
+    maxRank: 3,
+    color: '#fb923c',
+    iconUrl: 'assets/icons/talents/elemental_mastery.png',
+    x: 118,
+    y: 140,
+    requires: ['lethal_edge', 'blood_thirst'],
+    nameVi: 'Thông Thạo Khắc Chế',
+    nameEn: 'Elemental Mastery',
+    descVi: '+10% Sát Thương Khắc Chế Nguyên Tố & Vũ Khí mỗi bậc!',
+    descEn: '+10% Super-Effective Elemental & Weapon Counter damage per rank!',
+  },
+  {
+    id: 'warlord_wrath',
+    branch: 'berserker',
+    maxRank: 1,
+    color: '#ef4444',
+    iconUrl: 'assets/icons/talents/warlord_wrath.png',
+    x: 56,
+    y: 66,
+    requires: ['lethal_edge', 'elemental_mastery'],
+    requireAll: true,
+    isKeystone: true,
+    nameVi: '[ĐỈNH] Cuồng Nộ Chiến Thần',
+    nameEn: '[KEYSTONE] Warlord Wrath',
+    descVi: 'ĐỈNH NHÁNH: +14% tổng CÔNG, +25% ST Chí Mạng & +12% ST Khắc Chế!',
+    descEn: 'KEYSTONE: +14% total ATK, +25% Crit Damage & +12% Counter Damage!',
+  },
+
+  // ==================== BLADE DANCER (TOP-RIGHT AZURE CONSTELLATION) ====================
   {
     id: 'swift_strikes',
     branch: 'bladedancer',
     maxRank: 5,
     color: '#38bdf8',
+    iconUrl: 'assets/icons/talents/swift_strikes.png',
+    x: 570,
+    y: 145,
+    requires: ['origin_core'],
     nameVi: 'Vũ Điệu Kiếm Ảnh',
     nameEn: 'Swift Strikes',
-    descVi: '+6% Tốc Độ Đánh mỗi bậc.',
-    descEn: '+6% Attack Speed per rank.',
+    descVi: '+5% Tốc Độ Đánh mỗi bậc.',
+    descEn: '+5% Attack Speed per rank.',
   },
   {
     id: 'wind_runner',
     branch: 'bladedancer',
     maxRank: 5,
     color: '#2dd4bf',
+    iconUrl: 'assets/icons/talents/wind_runner.png',
+    x: 690,
+    y: 85,
+    requires: ['swift_strikes'],
     nameVi: 'Bộ Pháp Lướt Gió',
     nameEn: 'Wind Runner',
-    descVi: '+5% Tốc Độ Chạy & +4% Giảm Hồi Chiêu mỗi bậc.',
-    descEn: '+5% Move Speed & +4% CDR per rank.',
+    descVi: '+4% Tốc Độ Chạy & +3% Giảm Hồi Chiêu mỗi bậc.',
+    descEn: '+4% Move Speed & +3% CDR per rank.',
   },
   {
     id: 'storm_conduit',
     branch: 'bladedancer',
     maxRank: 3,
     color: '#a78bfa',
+    iconUrl: 'assets/icons/talents/storm_conduit.png',
+    x: 690,
+    y: 195,
+    requires: ['swift_strikes'],
     nameVi: 'Lôi Thần Cộng Hưởng',
     nameEn: 'Storm Conduit',
     descVi: '+10% tỉ lệ phóng Sét Chuỗi khi đánh trúng (cộng dồn với đồ Huyền Thoại).',
     descEn: '+10% chance to arc Chain Lightning on hit (stacks with Legendary).',
   },
-  // Juggernaut Branch
+  {
+    id: 'phantom_reflex',
+    branch: 'bladedancer',
+    maxRank: 3,
+    color: '#67e8f9',
+    iconUrl: 'assets/icons/talents/phantom_reflex.png',
+    x: 782,
+    y: 140,
+    requires: ['wind_runner', 'storm_conduit'],
+    nameVi: 'Phản Xạ Ảo Ảnh',
+    nameEn: 'Phantom Reflex',
+    descVi: '+5% Giảm Hồi Chiêu & +4% Tỉ Lệ Chí Mạng mỗi bậc.',
+    descEn: '+5% CDR & +4% Crit Chance per rank.',
+  },
+  {
+    id: 'tempest_avatar',
+    branch: 'bladedancer',
+    maxRank: 1,
+    color: '#38bdf8',
+    iconUrl: 'assets/icons/talents/tempest_avatar.png',
+    x: 844,
+    y: 66,
+    requires: ['wind_runner', 'phantom_reflex'],
+    requireAll: true,
+    isKeystone: true,
+    nameVi: '[ĐỈNH] Hóa Thân Bão Tố',
+    nameEn: '[KEYSTONE] Tempest Avatar',
+    descVi: 'ĐỈNH NHÁNH: +18% Tốc Đánh, +12% Tốc Chạy & +15% Sét Chuỗi!',
+    descEn: 'KEYSTONE: +18% Attack Speed, +12% Move Speed & +15% Chain Lightning!',
+  },
+
+  // ==================== JUGGERNAUT (BOTTOM EMERALD CONSTELLATION) ====================
   {
     id: 'titan_vitality',
     branch: 'juggernaut',
     maxRank: 5,
     color: '#22c55e',
+    iconUrl: 'assets/icons/talents/titan_vitality.png',
+    x: 450,
+    y: 292,
+    requires: ['origin_core'],
     nameVi: 'Thể Phách Khổng Lồ',
     nameEn: 'Titan Vitality',
-    descVi: '+24 Max HP & +14 Max Guard mỗi bậc.',
-    descEn: '+24 Max HP & +14 Max Guard per rank.',
+    descVi: '+22 Max HP & +12 Max Guard mỗi bậc.',
+    descEn: '+22 Max HP & +12 Max Guard per rank.',
   },
   {
     id: 'iron_counter',
     branch: 'juggernaut',
     maxRank: 3,
     color: '#eab308',
+    iconUrl: 'assets/icons/talents/iron_counter.png',
+    x: 330,
+    y: 342,
+    requires: ['titan_vitality'],
     nameVi: 'Bậc Thầy Phản Đòn',
     nameEn: 'Master Counter',
-    descVi: '+35ms cửa sổ Phản Đòn & +15% Phản Sát Thương (Thorns) mỗi bậc.',
-    descEn: '+35ms Parry window & +15% Thorns damage per rank.',
+    descVi: '+30ms cửa sổ Phản Đòn & +12% Phản Sát Thương (Thorns) mỗi bậc.',
+    descEn: '+30ms Parry window & +12% Thorns damage per rank.',
   },
   {
     id: 'fortune_hunter',
     branch: 'juggernaut',
     maxRank: 3,
     color: '#fb923c',
+    iconUrl: 'assets/icons/talents/fortune_hunter.png',
+    x: 570,
+    y: 342,
+    requires: ['titan_vitality'],
     nameVi: 'Thợ Săn Kho Báu',
     nameEn: 'Fortune Hunter',
     descVi: '+8% tỉ lệ rơi đồ Hiếm/Sử Thi/Huyền Thoại & +15% Kinh Nghiệm mỗi bậc.',
-    descEn: '+8% Magic Find (Rare/Epic/Legendary) & +15% XP gain per rank.',
+    descEn: '+8% Magic Find & +15% XP gain per rank.',
+  },
+  {
+    id: 'aegis_ward',
+    branch: 'juggernaut',
+    maxRank: 3,
+    color: '#4ade80',
+    iconUrl: 'assets/icons/talents/aegis_ward.png',
+    x: 450,
+    y: 365,
+    requires: ['iron_counter', 'fortune_hunter'],
+    nameVi: 'Thánh Giáp Hộ Mệnh',
+    nameEn: 'Aegis Ward',
+    descVi: '+28 Max HP, +18 Max Guard & +15ms Phản Đòn mỗi bậc.',
+    descEn: '+28 Max HP, +18 Max Guard & +15ms Parry window per rank.',
+  },
+  {
+    id: 'immortal_bastion',
+    branch: 'juggernaut',
+    maxRank: 1,
+    color: '#facc15',
+    iconUrl: 'assets/icons/talents/immortal_bastion.png',
+    x: 685,
+    y: 365,
+    requires: ['aegis_ward', 'fortune_hunter'],
+    requireAll: true,
+    isKeystone: true,
+    nameVi: '[ĐỈNH] Pháo Đài Bất Diệt',
+    nameEn: '[KEYSTONE] Immortal Bastion',
+    descVi: 'ĐỈNH NHÁNH: +90 Max HP, +45 Max Guard, +45ms Phản Đòn & +25% Phản ST!',
+    descEn: 'KEYSTONE: +90 Max HP, +45 Max Guard, +45ms Parry & +25% Thorns!',
   },
 ];
 
-export const ORB_COSTS = {
-  chaosReforge: { crystal_shard: 4, monster_fang: 8 },
-  exaltedPromote: { iron_ore: 18, crystal_shard: 10, boss_core: 3 },
-  vaalCorrupt: { crystal_shard: 6, boss_core: 2 },
-} as const;
-
-export function xpRequiredForLevel(level: number): number {
-  return Math.round(90 + (level - 1) * 65 + Math.pow(level - 1, 1.55) * 28);
-}
+export const TALENT_BY_ID: Record<TalentId, TalentNodeConfig> = Object.fromEntries(
+  TALENT_NODES.map((n) => [n.id, n]),
+) as Record<TalentId, TalentNodeConfig>;
 
 export type ShrineKind = 'frenzy' | 'conduit' | 'aegis';
 
-export const SHRINE_CONFIG: Record<
-  ShrineKind,
-  { color: string; tint: number; durationMs: number; nameVi: string; nameEn: string; descVi: string; descEn: string }
-> = {
+export interface ShrineConfig {
+  readonly id: ShrineKind;
+  readonly durationMs: number;
+  readonly color: string;
+  readonly tint: number;
+  readonly nameVi: string;
+  readonly nameEn: string;
+  readonly descVi: string;
+  readonly descEn: string;
+}
+
+export const SHRINE_CONFIG: Record<ShrineKind, ShrineConfig> = {
   frenzy: {
-    color: '#f97316',
-    tint: 0xf97316,
+    id: 'frenzy',
     durationMs: 25000,
-    nameVi: 'ĐÀI CUỒNG NỘ',
-    nameEn: 'FRENZY SHRINE',
-    descVi: '+40% Tốc Đánh • +25% Tốc Chạy • +25% Chí Mạng',
-    descEn: '+40% Atk Speed • +25% Move Speed • +25% Crit',
+    color: '#fb923c',
+    tint: 0xf97316,
+    nameVi: 'Đền Cuồng Nộ',
+    nameEn: 'Frenzy Shrine',
+    descVi: '+40% Tốc Đánh, +25% Tốc Chạy, +25% Chí Mạng (25s)',
+    descEn: '+40% Attack Speed, +25% Move Speed, +25% Crit (25s)',
   },
   conduit: {
+    id: 'conduit',
+    durationMs: 22000,
     color: '#38bdf8',
     tint: 0x38bdf8,
-    durationMs: 22000,
-    nameVi: 'ĐÀI THẦN SẤM',
-    nameEn: 'CONDUIT SHRINE',
-    descVi: 'Tự động giáng sét liên tục vào quái xung quanh!',
-    descEn: 'Continuously blasts nearby enemies with lightning!',
+    nameVi: 'Đền Thiên Lôi',
+    nameEn: 'Conduit Shrine',
+    descVi: 'Tự động giáng sét liên tục vào quái xung quanh (22s)',
+    descEn: 'Automatically strikes nearby enemies with lightning bolts (22s)',
   },
   aegis: {
-    color: '#facc15',
-    tint: 0xfacc15,
+    id: 'aegis',
     durationMs: 25000,
-    nameVi: 'ĐÀI BẤT TỬ',
-    nameEn: 'AEGIS SHRINE',
-    descVi: 'Hồi đầy Máu • Giảm 45% sát thương • Phản đòn cực mạnh',
-    descEn: 'Full Heal • -45% Damage Taken • Heavy Thorns',
+    color: '#4ade80',
+    tint: 0x22c55e,
+    nameVi: 'Đền Thánh Khiên',
+    nameEn: 'Aegis Shrine',
+    descVi: 'Hồi đầy Máu, giảm 45% sát thương nhận & +80% Phản ST (25s)',
+    descEn: 'Full Heal, -45% damage taken & +80% Thorns (25s)',
   },
 };
+
+export const ORB_COSTS = {
+  chaosReforge: { crystal_shard: 2, monster_fang: 3 },
+  exaltedPromote: { crystal_shard: 4, boss_core: 1 },
+  vaalCorrupt: { crystal_shard: 3, monster_fang: 5 },
+} as const;
+
+export function xpRequiredForLevel(level: number): number {
+  return Math.round(90 + (Math.max(1, level) - 1) * 65 + Math.pow(Math.max(0, level - 1), 1.45) * 24);
+}

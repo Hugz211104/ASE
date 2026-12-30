@@ -105,16 +105,25 @@ export class WorldMinimap {
     const cellW = Math.ceil(sx + 0.35);
     const cellH = Math.ceil(sy + 0.35);
 
+    const solid = data.solidGrid;
     for (let y = 0; y < rows; y += 1) {
       const rowOff = y * cols;
       const py = oy + padding + y * sy;
+      const solidRow = solid?.[y];
       for (let x = 0; x < cols; x += 1) {
         const idx = rowOff + x;
         if (!explored[idx] || this.drawnMask[idx]) continue;
         this.drawnMask[idx] = 1;
-        const isPath = this.pathSet.has(idx);
-        this.fogG.fillStyle(isPath ? pathCol : floorCol, isPath ? 0.95 : 0.88);
-        this.fogG.fillRect(ox + padding + x * sx, py, cellW, cellH);
+        const isWall = solidRow ? solidRow[x] : false;
+        if (isWall) {
+          // PoE2-style crisp dark slate maze walls contrasting against lit corridors
+          this.fogG.fillStyle(0x161b2e, 0.92);
+          this.fogG.fillRect(ox + padding + x * sx, py, cellW, cellH);
+        } else {
+          const isPath = this.pathSet.has(idx);
+          this.fogG.fillStyle(isPath ? pathCol : floorCol, isPath ? 0.96 : 0.92);
+          this.fogG.fillRect(ox + padding + x * sx, py, cellW, cellH);
+        }
       }
     }
 

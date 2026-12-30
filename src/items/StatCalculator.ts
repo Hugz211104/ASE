@@ -1,5 +1,6 @@
 import { RUNES_CONFIG } from '../config/arpgConfig';
 import { BALANCE } from '../config/balance';
+import type { ElementType } from '../config/elementConfig';
 import { ITEMS_CONFIG } from '../config/itemsConfig';
 import { getWeaponEvoStage, inferWeaponType, WEAPON_ARCHETYPES } from '../config/weaponsConfig';
 import type {
@@ -15,6 +16,12 @@ import type {
 export function getItemWeaponType(item: GearItem | null | undefined): WeaponType {
   if (!item) return 'longsword';
   return item.weaponType ?? inferWeaponType(item.name, item.specialId);
+}
+
+export function getItemElement(item: GearItem | null | undefined): ElementType {
+  if (!item) return 'physical';
+  if (item.element) return item.element;
+  return WEAPON_ARCHETYPES[getItemWeaponType(item)].defaultElement;
 }
 
 export function getEffectiveGearStats(item: GearItem): GearStats {
@@ -61,6 +68,7 @@ export function getGearPowerScore(item: GearItem): number {
   score += (s.parryBonusMs ?? 0) * 0.8;
   if (item.aspectId) score += 65;
   if (item.hasSocket) score += 20;
+  if (item.element && item.element !== 'physical') score += 15;
   return Math.round(score);
 }
 
@@ -97,6 +105,7 @@ export function computePlayerStats(equipped: EquippedGear, talents: TalentRanks 
 
   const dualBladesActive = Boolean(equipped.mainHand && equipped.offHand);
   const mainWeaponType: WeaponType = getItemWeaponType(equipped.mainHand);
+  const mainElement: ElementType = getItemElement(equipped.mainHand);
   const offWeaponType: WeaponType | null = equipped.offHand ? getItemWeaponType(equipped.offHand) : null;
   const mainArch = WEAPON_ARCHETYPES[mainWeaponType];
 
@@ -110,23 +119,38 @@ export function computePlayerStats(equipped: EquippedGear, talents: TalentRanks 
 
   critChance += mainArch.bonusCrit;
   cdr += mainArch.bonusCdr;
+  if (mainArch.bonusLifesteal) lifesteal += mainArch.bonusLifesteal;
 
-  // Apply Passive Talent Tree ranks (balanced anti-inflation curve)
+  // Apply 16-node Passive Skill Tree ranks (balanced anti-inflation curve)
   const rk = (id: keyof TalentRanks): number => Math.max(0, talents[id] ?? 0);
-  if (rk('brutal_might') > 0) atk = Math.round(atk * (1 + rk('brutal_might') * 0.05));
+  // Central Origin Core
+  atk += rk('origin_core') * 4;
+  maxHp += rk('origin_core') * 16;
+  critChance += rk('origin_core') * 0.02;
+
+  // Berserker branch + Keystone
+  const atkPctMult = 1 + rk('brutal_might') * 0.05 + rk('warlord_wrath') * 0.14;
+  if (atkPctMult > 1) atk = Math.round(atk * atkPctMult);
   critChance += rk('lethal_edge') * 0.03;
-  critDamageMult += rk('lethal_edge') * 0.08;
+  critDamageMult += rk('lethal_edge') * 0.08 + rk('warlord_wrath') * 0.25;
   lifesteal += rk('blood_thirst') * 0.02;
-  attackSpeedPct += rk('swift_strikes') * 0.05;
-  moveSpeedPct += rk('wind_runner') * 0.04;
-  cdr += rk('wind_runner') * 0.03;
-  maxHp += rk('titan_vitality') * 22;
-  maxGuard += rk('titan_vitality') * 12;
-  parryBonusMs += rk('iron_counter') * 30;
-  thorns += rk('iron_counter') * 0.12;
+  const counterBonusPct = rk('elemental_mastery') * 0.1 + rk('warlord_wrath') * 0.12;
+
+  // Blade Dancer branch + Keystone
+  attackSpeedPct += rk('swift_strikes') * 0.05 + rk('tempest_avatar') * 0.18;
+  moveSpeedPct += rk('wind_runner') * 0.04 + rk('tempest_avatar') * 0.12;
+  cdr += rk('wind_runner') * 0.03 + rk('phantom_reflex') * 0.05;
+  critChance += rk('phantom_reflex') * 0.04;
+  const chainLightningChance =
+    (aspects.has('chain_lightning') ? 0.3 : 0) + rk('storm_conduit') * 0.1 + rk('tempest_avatar') * 0.15;
+
+  // Juggernaut branch + Keystone
+  maxHp += rk('titan_vitality') * 22 + rk('aegis_ward') * 28 + rk('immortal_bastion') * 90;
+  maxGuard += rk('titan_vitality') * 12 + rk('aegis_ward') * 18 + rk('immortal_bastion') * 45;
+  parryBonusMs += rk('iron_counter') * 30 + rk('aegis_ward') * 15 + rk('immortal_bastion') * 45;
+  thorns += rk('iron_counter') * 0.12 + rk('immortal_bastion') * 0.25;
   const magicFindPct = rk('fortune_hunter') * 0.08;
   const xpBonusPct = rk('fortune_hunter') * 0.15;
-  const chainLightningChance = (aspects.has('chain_lightning') ? 0.3 : 0) + rk('storm_conduit') * 0.1;
 
   const mainLvl = equipped.mainHand?.upgradeLevel ?? 0;
   const offLvl = equipped.offHand?.upgradeLevel ?? 0;
@@ -147,10 +171,12 @@ export function computePlayerStats(equipped: EquippedGear, talents: TalentRanks 
     thorns: Math.min(1.5, Number(thorns.toFixed(2))),
     magicFindPct: Number(magicFindPct.toFixed(2)),
     xpBonusPct: Number(xpBonusPct.toFixed(2)),
+    counterBonusPct: Number(counterBonusPct.toFixed(2)),
     chainLightningChance: Math.min(0.8, Number(chainLightningChance.toFixed(2))),
     dualBladesActive,
     upgradeGlowTier,
     mainWeaponType,
+    mainElement,
     offWeaponType,
     mainEvoStage: getWeaponEvoStage(mainLvl),
     offEvoStage: getWeaponEvoStage(offLvl),

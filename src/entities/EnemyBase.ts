@@ -3,6 +3,7 @@ import type { CombatSystem } from '../combat/CombatSystem';
 import type { VfxManager } from '../combat/VfxManager';
 import { BALANCE } from '../config/balance';
 import { DEPTH, TILE_SIZE } from '../config/constants';
+import type { MonsterTag } from '../config/elementConfig';
 import { capEnemyHitDamage, ENEMY_BALANCE } from '../config/enemyBalance';
 import { WORLD_CONFIG } from '../config/worldConfig';
 import { EntityAnimator } from './EntityAnimator';
@@ -26,6 +27,7 @@ export interface EnemyConfig {
   hitboxHeight: number;
   showMiniHpBar?: boolean;
   isBoss?: boolean;
+  monsterTag?: MonsterTag;
   camp?: CampHomeConfig;
 }
 
@@ -35,6 +37,7 @@ export abstract class EnemyBase extends Phaser.GameObjects.Container {
   readonly visual: Phaser.GameObjects.Sprite;
   readonly isElite: boolean;
   readonly isBoss: boolean;
+  readonly monsterTag: MonsterTag;
 
   protected hp: number;
   protected readonly maxHp: number;
@@ -68,6 +71,7 @@ export abstract class EnemyBase extends Phaser.GameObjects.Container {
     this.campHome = config.camp;
     this.isElite = Boolean(config.camp?.isElite);
     this.isBoss = Boolean(config.isBoss);
+    this.monsterTag = config.monsterTag ?? 'beast_melee';
     this.maxHp = this.isElite
       ? Math.round(config.maxHp * WORLD_CONFIG.field.eliteHpMult)
       : config.maxHp;

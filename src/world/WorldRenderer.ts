@@ -128,17 +128,14 @@ function spawnMedievalProps(scene: Phaser.Scene, map: WorldMapData, out: Phaser.
     spawnBanner(scene, ng.tx - 3, ng.ty, out);
     spawnBanner(scene, ng.tx + 3, ng.ty, out);
 
-    // Extra roadside torch-braziers in dark caves & ruins for rich warm light islands!
+    // Dynamic torch-braziers / crystal glows placed cleanly inside labyrinth shrines & camps!
     if (map.biomeId === 'shadow_cavern' || map.biomeId === 'ashen_ruins') {
-      const roadTorches: Array<[number, number]> = [
-        [29, 44], [35, 44], [29, 30], [35, 30], [29, 18], [35, 18],
-      ];
-      for (const [bx, by] of roadTorches) spawnBrazier(scene, bx, by, out, 0xf97316);
+      for (const sh of map.shrineSpots) spawnBrazier(scene, sh.x + 1, sh.y, out, 0xf97316);
+      for (const c of map.camps.slice(0, 3)) spawnBrazier(scene, c.tx - 1, c.ty - 1, out, 0xf97316);
     } else if (map.biomeId === 'crystal_grotto') {
-      const gems: Array<[number, number, number]> = [
-        [28, 46, 0x38bdf8], [36, 42, 0xc084fc], [28, 30, 0xe879f9], [36, 26, 0x38bdf8], [28, 16, 0x67e8f9], [36, 14, 0xc084fc],
-      ];
-      for (const [gx, gy, c] of gems) spawnCrystalGlow(scene, gx, gy, c, out);
+      const palette = [0x38bdf8, 0xc084fc, 0xe879f9, 0x67e8f9];
+      map.camps.forEach((c, idx) => spawnCrystalGlow(scene, c.tx, c.ty, palette[idx % palette.length], out));
+      map.shrineSpots.forEach((sh, idx) => spawnCrystalGlow(scene, sh.x, sh.y, palette[(idx + 2) % palette.length], out));
     }
   } else {
     const braziers: Array<[number, number]> = [

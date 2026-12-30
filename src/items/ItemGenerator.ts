@@ -1,5 +1,6 @@
 import { ALL_ASPECT_IDS, ALL_RUNE_IDS } from '../config/arpgConfig';
 import type { EnemyKind } from '../config/constants';
+import type { ElementType } from '../config/elementConfig';
 import { ITEMS_CONFIG, RARITY_META } from '../config/itemsConfig';
 import { ALL_WEAPON_TYPES, WEAPON_ARCHETYPES } from '../config/weaponsConfig';
 import type {
@@ -53,6 +54,7 @@ export function createStarterItems(): { mainHand: GearItem; armor: GearItem } {
       upgradeLevel: 0,
       oreSpent: 0,
       weaponType: 'longsword',
+      element: 'physical',
       stats: { atk: 10 },
     },
     armor: {
@@ -84,6 +86,7 @@ export function createBasicWeapon(weaponType: WeaponType, floor: number): GearIt
     upgradeLevel: 0,
     oreSpent: 0,
     weaponType: rec.weaponType,
+    element: WEAPON_ARCHETYPES[rec.weaponType].defaultElement,
     hasSocket: safeFloor >= 2,
     stats,
   };
@@ -100,6 +103,7 @@ export function createSpecialItem(specialId: SpecialItemId, floor: number): Gear
     upgradeLevel: 0,
     oreSpent: 0,
     weaponType: rec.weaponType,
+    element: rec.element ?? (rec.weaponType ? WEAPON_ARCHETYPES[rec.weaponType].defaultElement : undefined),
     aspectId: rec.aspectId,
     hasSocket: true,
     stats: { ...rec.stats },
@@ -180,6 +184,7 @@ export function rollGearItem(
 
   const stats = rollSubStatsForSlot(slot, rarity, safeFloor);
   let weaponType: WeaponType | undefined;
+  let element: ElementType | undefined;
   let name: string;
 
   if (isWeaponSlot(slot)) {
@@ -187,6 +192,13 @@ export function rollGearItem(
     const arch = WEAPON_ARCHETYPES[weaponType];
     if (stats.atk) stats.atk = Math.round(stats.atk * (0.88 + arch.damageMult * 0.14));
     name = pick(arch.names[rarity]);
+    const nonPhys: readonly ElementType[] = ['fire', 'ice', 'lightning', 'shadow', 'holy'];
+    element =
+      rarity === 'common'
+        ? (Math.random() < 0.35 ? arch.defaultElement : 'physical')
+        : rarity === 'rare'
+          ? (Math.random() < 0.65 ? arch.defaultElement : pick(nonPhys))
+          : (Math.random() < 0.45 ? arch.defaultElement : pick(nonPhys));
   } else if (slot === 'armor') {
     name = pick(ITEMS_CONFIG.armorNames[rarity]);
   } else if (slot === 'helm') {
@@ -213,6 +225,7 @@ export function rollGearItem(
     upgradeLevel: 0,
     oreSpent: 0,
     weaponType,
+    element,
     aspectId,
     hasSocket,
     socketRune: null,

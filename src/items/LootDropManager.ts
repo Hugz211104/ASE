@@ -3,8 +3,10 @@ import { AudioManager } from '../audio/AudioManager';
 import type { VfxManager } from '../combat/VfxManager';
 import { LEGENDARY_ASPECTS, RUNES_CONFIG } from '../config/arpgConfig';
 import { DEPTH } from '../config/constants';
+import { DAMAGE_CATEGORY_META, ELEMENT_META } from '../config/elementConfig';
 import { ITEMS_CONFIG, MATERIAL_META, RARITY_META } from '../config/itemsConfig';
 import { SKILLS_BY_ID, type ActiveSkillId } from '../config/skillsConfig';
+import { WEAPON_ARCHETYPES } from '../config/weaponsConfig';
 import { EventBus } from '../core/EventBus';
 import { I18n, t } from '../core/I18n';
 import type { Player } from '../entities/Player';
@@ -13,49 +15,44 @@ import { InventorySystem } from './InventorySystem';
 import { isWeaponSlot } from './ItemGenerator';
 import type { GearItem, MaterialId, RuneId } from './ItemTypes';
 import { formatGearStats, getEffectiveGearStats, getGearPowerScore, getItemWeaponType } from './StatCalculator';
-import { getGearIconDataUrl } from './WeaponSpriteRenderer';
+import {
+  getGearIconDataUrl,
+  getGearPhaserTextureKey,
+  getMaterialPhaserTextureKey,
+  getRunePhaserTextureKey,
+  getScrollPhaserTextureKey,
+} from './WeaponSpriteRenderer';
 
-interface MaterialDrop {
-  kind: 'material';
-  id: MaterialId;
-  qty: number;
+interface BaseDrop {
   x: number;
   y: number;
-  sprite: Phaser.GameObjects.Rectangle;
+  sprite: Phaser.GameObjects.Image;
+  shadow: Phaser.GameObjects.Ellipse;
   beam: Phaser.GameObjects.Rectangle;
-  landed: boolean;
-}
-
-interface RuneDrop {
-  kind: 'rune';
-  runeId: RuneId;
-  x: number;
-  y: number;
-  sprite: Phaser.GameObjects.Polygon;
-  beam: Phaser.GameObjects.Rectangle;
-  landed: boolean;
-}
-
-interface GearDrop {
-  kind: 'gear';
-  item: GearItem;
-  x: number;
-  y: number;
-  sprite: Phaser.GameObjects.Rectangle;
-  beam: Phaser.GameObjects.Rectangle;
+  aura?: Phaser.GameObjects.Arc;
   star?: Phaser.GameObjects.Rectangle;
   landed: boolean;
 }
 
-interface ScrollDrop {
+interface MaterialDrop extends BaseDrop {
+  kind: 'material';
+  id: MaterialId;
+  qty: number;
+}
+
+interface RuneDrop extends BaseDrop {
+  kind: 'rune';
+  runeId: RuneId;
+}
+
+interface GearDrop extends BaseDrop {
+  kind: 'gear';
+  item: GearItem;
+}
+
+interface ScrollDrop extends BaseDrop {
   kind: 'scroll';
   skillId: ActiveSkillId;
-  x: number;
-  y: number;
-  sprite: Phaser.GameObjects.Rectangle;
-  beam: Phaser.GameObjects.Rectangle;
-  star: Phaser.GameObjects.Rectangle;
-  landed: boolean;
 }
 
 type WorldDrop = MaterialDrop | RuneDrop | ScrollDrop | GearDrop;
@@ -73,59 +70,55 @@ export class LootDropManager {
     getUiLayer().appendChild(this.compareEl);
   }
 
+  private createDropImage(x: number, y: number, texKey: string, scale: number, tintFallback: number): Phaser.GameObjects.Image {
+    const safeKey = this.scene.textures.exists(texKey) ? texKey : 'sword_blade';
+    const img = this.scene.add.image(x, y, safeKey).setScale(scale).setDepth(DEPTH.loot + 2);
+    if (safeKey === 'sword_blade') img.setTint(tintFallback);
+    return img;
+  }
+
   spawnMaterial(x: number, y: number, id: MaterialId, qty: number): void {
     const meta = MATERIAL_META[id];
     const tx = x + Phaser.Math.Between(-24, 24);
     const ty = y + Phaser.Math.Between(-18, 22);
-    const beam = this.scene.add.rectangle(x, y - 10, 4, 22, meta.tint, 0.25).setDepth(DEPTH.loot);
-    const sprite = this.scene.add.rectangle(x, y, 7, 7, meta.tint, 1).setStrokeStyle(1, 0x0b1020).setDepth(DEPTH.loot + 1);
-    const drop: MaterialDrop = { kind: 'material', id, qty, x, y, sprite, beam, landed: false };
+    const shadow = this.scene.add.ellipse(x, y + 7, 13, 5, 0x050812, 0.52).setDepth(DEPTH.loot - 1);
+    const beam = this.scene.add.rectangle(x, y - 10, 3, 20, meta.tint, 0.22).setDepth(DEPTH.loot).setBlendMode(Phaser.BlendModes.ADD);
+    const sprite = this.createDropImage(x, y, getMaterialPhaserTextureKey(id), 0.56, meta.tint);
+    const drop: MaterialDrop = { kind: 'material', id, qty, x, y, sprite, shadow, beam, landed: false };
     this.drops.push(drop);
-    this.bounceTo(drop, tx, ty, 12);
+    this.bounceTo(drop, tx, ty, 10, 7);
   }
 
   spawnRune(x: number, y: number, runeId: RuneId): void {
     const cfg = RUNES_CONFIG[runeId];
     const tx = x + Phaser.Math.Between(-26, 26);
     const ty = y + Phaser.Math.Between(-20, 24);
-    const beam = this.scene.add
-      .rectangle(x, y - 22, 6, 48, cfg.tint, 0.36)
-      .setDepth(DEPTH.loot)
-      .setBlendMode(Phaser.BlendModes.ADD);
-    const sprite = this.scene.add
-      .polygon(x, y, [0, -6, 5, 0, 0, 6, -5, 0], cfg.tint)
-      .setStrokeStyle(1, 0xffffff, 0.95)
-      .setDepth(DEPTH.loot + 2);
-    const drop: RuneDrop = { kind: 'rune', runeId, x, y, sprite, beam, landed: false };
+    const shadow = this.scene.add.ellipse(x, y + 8, 15, 6, 0x050812, 0.55).setDepth(DEPTH.loot - 1);
+    const aura = this.scene.add.circle(x, y, 10, cfg.tint, 0.24).setDepth(DEPTH.loot + 1).setBlendMode(Phaser.BlendModes.ADD);
+    const beam = this.scene.add.rectangle(x, y - 22, 6, 48, cfg.tint, 0.36).setDepth(DEPTH.loot).setBlendMode(Phaser.BlendModes.ADD);
+    const sprite = this.createDropImage(x, y, getRunePhaserTextureKey(runeId), 0.62, cfg.tint);
+    const drop: RuneDrop = { kind: 'rune', runeId, x, y, sprite, shadow, aura, beam, landed: false };
     this.drops.push(drop);
-    this.bounceTo(drop, tx, ty, 22);
+    this.bounceTo(drop, tx, ty, 22, 8);
   }
 
   spawnSkillScroll(x: number, y: number, skillId: ActiveSkillId): void {
     const cfg = SKILLS_BY_ID[skillId];
     const tx = x + Phaser.Math.Between(-28, 28);
     const ty = y + Phaser.Math.Between(-20, 24);
-    const beam = this.scene.add
-      .rectangle(x, y - 48, 10, 96, cfg.tint, 0.48)
-      .setDepth(DEPTH.loot)
-      .setBlendMode(Phaser.BlendModes.ADD);
-    const star = this.scene.add
-      .rectangle(x, y, 16, 16, 0xfef08a, 0.45)
-      .setRotation(0.78)
-      .setDepth(DEPTH.loot + 1)
-      .setBlendMode(Phaser.BlendModes.ADD);
-    const sprite = this.scene.add
-      .rectangle(x, y, 10, 12, 0xfef3c7, 1)
-      .setStrokeStyle(2, cfg.tint, 1)
-      .setDepth(DEPTH.loot + 2);
-    this.scene.tweens.add({ targets: star, rotation: Math.PI * 2 + 0.78, yoyo: false, repeat: -1, duration: 1100 });
+    const shadow = this.scene.add.ellipse(x, y + 9, 17, 6, 0x050812, 0.58).setDepth(DEPTH.loot - 1);
+    const aura = this.scene.add.circle(x, y, 13, cfg.tint, 0.28).setDepth(DEPTH.loot + 1).setBlendMode(Phaser.BlendModes.ADD);
+    const beam = this.scene.add.rectangle(x, y - 48, 10, 96, cfg.tint, 0.48).setDepth(DEPTH.loot).setBlendMode(Phaser.BlendModes.ADD);
+    const star = this.scene.add.rectangle(x, y, 18, 18, 0xfef08a, 0.42).setRotation(0.78).setDepth(DEPTH.loot + 1).setBlendMode(Phaser.BlendModes.ADD);
+    const sprite = this.createDropImage(x, y, getScrollPhaserTextureKey(), 0.72, cfg.tint);
+    this.scene.tweens.add({ targets: star, rotation: Math.PI * 2 + 0.78, repeat: -1, duration: 1100 });
     AudioManager.playLegendaryDrop();
     this.vfx.spawnShockwave(tx, ty, 3.0, cfg.tint, 340, 14);
     const name = I18n.getLang() === 'vi' ? cfg.scrollNameVi : cfg.scrollNameEn;
-    EventBus.emit('ui:toast', { message: `📜 ${name} — BẤM [K] ĐỂ HỌC!`, color: cfg.color });
-    const drop: ScrollDrop = { kind: 'scroll', skillId, x, y, sprite, beam, star, landed: false };
+    EventBus.emit('ui:toast', { message: `✦ ${name} — BẤM [K] ĐỂ HỌC!`, color: cfg.color });
+    const drop: ScrollDrop = { kind: 'scroll', skillId, x, y, sprite, shadow, aura, beam, star, landed: false };
     this.drops.push(drop);
-    this.bounceTo(drop, tx, ty, 48);
+    this.bounceTo(drop, tx, ty, 48, 9);
   }
 
   spawnGear(x: number, y: number, item: GearItem): void {
@@ -134,19 +127,23 @@ export class LootDropManager {
     const isEpic = item.rarity === 'epic';
     const tx = x + Phaser.Math.Between(-26, 26);
     const ty = y + Phaser.Math.Between(-16, 22);
-    const beamH = isLeg ? 116 : isEpic ? 62 : 34;
+    const beamH = isLeg ? 116 : isEpic ? 64 : item.rarity === 'rare' ? 38 : 24;
     const beamW = isLeg ? 12 : isEpic ? 8 : 5;
+
+    const shadow = this.scene.add.ellipse(x, y + 9, isLeg ? 20 : 16, 6, 0x050812, 0.58).setDepth(DEPTH.loot - 1);
+    const aura = this.scene.add
+      .circle(x, y, isLeg ? 15 : isEpic ? 12 : 9, meta.tint, isLeg ? 0.34 : isEpic ? 0.24 : 0.16)
+      .setDepth(DEPTH.loot + 1)
+      .setBlendMode(Phaser.BlendModes.ADD);
     const beam = this.scene.add
-      .rectangle(x, y - beamH / 2, beamW, beamH, meta.tint, isLeg ? 0.5 : isEpic ? 0.38 : 0.28)
+      .rectangle(x, y - beamH / 2, beamW, beamH, meta.tint, isLeg ? 0.52 : isEpic ? 0.38 : 0.24)
       .setDepth(DEPTH.loot)
       .setBlendMode(Phaser.BlendModes.ADD);
-    const sprite = this.scene.add
-      .rectangle(x, y, isLeg ? 12 : 10, isLeg ? 12 : 10, meta.tint, 1)
-      .setStrokeStyle(isLeg ? 2 : 1, isLeg ? 0xfef08a : 0xffffff, 0.95)
-      .setDepth(DEPTH.loot + 2);
+    const sprite = this.createDropImage(x, y, getGearPhaserTextureKey(item), isLeg ? 0.8 : 0.72, meta.tint);
+
     let star: Phaser.GameObjects.Rectangle | undefined;
     if (isLeg) {
-      star = this.scene.add.rectangle(x, y, 16, 16, 0xfacc15, 0.45).setRotation(0.78).setDepth(DEPTH.loot + 1).setBlendMode(Phaser.BlendModes.ADD);
+      star = this.scene.add.rectangle(x, y, 20, 20, 0xfacc15, 0.45).setRotation(0.78).setDepth(DEPTH.loot + 1).setBlendMode(Phaser.BlendModes.ADD);
       this.scene.tweens.add({ targets: star, rotation: Math.PI * 2 + 0.78, scaleX: 1.25, scaleY: 1.25, yoyo: true, repeat: -1, duration: 900 });
       this.scene.tweens.add({ targets: beam, alpha: { from: 0.32, to: 0.68 }, yoyo: true, repeat: -1, duration: 550 });
       AudioManager.playLegendaryDrop();
@@ -154,15 +151,17 @@ export class LootDropManager {
       this.vfx.flashScreen(0xfb923c, 0.16, 220);
       EventBus.emit('ui:toast', { message: `★ HUYỀN THOẠI RƠI RA: ${item.name}!`, color: '#fb923c' });
     }
-    const drop: GearDrop = { kind: 'gear', item, x, y, sprite, beam, star, landed: false };
+    const drop: GearDrop = { kind: 'gear', item, x, y, sprite, shadow, aura, beam, star, landed: false };
     this.drops.push(drop);
-    this.bounceTo(drop, tx, ty, beamH / 2);
+    this.bounceTo(drop, tx, ty, beamH / 2, 9);
   }
 
-  private bounceTo(drop: WorldDrop, tx: number, ty: number, beamOffsetY: number): void {
-    const targets: Phaser.GameObjects.GameObject[] = [drop.sprite, drop.beam];
-    if ((drop.kind === 'gear' || drop.kind === 'scroll') && drop.star) targets.push(drop.star);
+  private bounceTo(drop: WorldDrop, tx: number, ty: number, beamOffsetY: number, shadowOffY: number): void {
+    const targets: Phaser.GameObjects.GameObject[] = [drop.sprite, drop.shadow, drop.beam];
+    if (drop.aura) targets.push(drop.aura);
+    if (drop.star) targets.push(drop.star);
     this.scene.tweens.add({ targets, x: tx, duration: 320, ease: 'Quad.Out' });
+    this.scene.tweens.add({ targets: drop.shadow, y: ty + shadowOffY, duration: 320, ease: 'Quad.Out' });
     this.scene.tweens.add({
       targets: drop.sprite,
       y: { from: drop.y, to: ty - 16 },
@@ -170,13 +169,35 @@ export class LootDropManager {
       yoyo: true,
       ease: 'Sine.Out',
       onComplete: () => {
+        if (!drop.sprite.active) return;
         drop.x = tx; drop.y = ty;
         drop.sprite.setPosition(tx, ty);
+        drop.shadow.setPosition(tx, ty + shadowOffY);
         drop.beam.setPosition(tx, ty - beamOffsetY);
-        if ((drop.kind === 'gear' || drop.kind === 'scroll') && drop.star) drop.star.setPosition(tx, ty);
+        if (drop.aura) drop.aura.setPosition(tx, ty);
+        if (drop.star) drop.star.setPosition(tx, ty);
         drop.landed = true;
+        // Subtle floating hover bob on concrete pixel sprite!
+        if (drop.kind === 'gear' || drop.kind === 'scroll' || drop.kind === 'rune') {
+          this.scene.tweens.add({
+            targets: drop.sprite,
+            y: ty - 3.5,
+            duration: 720,
+            yoyo: true,
+            repeat: -1,
+            ease: 'Sine.InOut',
+          });
+        }
       },
     });
+  }
+
+  private syncDropPos(d: WorldDrop, beamOffY: number, shadowOffY: number): void {
+    d.sprite.setPosition(d.x, d.y);
+    d.shadow.setPosition(d.x, d.y + shadowOffY);
+    d.beam.setPosition(d.x, d.y - beamOffY);
+    if (d.aura) d.aura.setPosition(d.x, d.y);
+    if (d.star) d.star.setPosition(d.x, d.y);
   }
 
   update(deltaMs: number, player: Player): void {
@@ -203,7 +224,7 @@ export class LootDropManager {
         if (dist <= magnetRadiusPx) {
           const step = (magnetSpeed * deltaMs) / 1000;
           d.x += (dx / dist) * step; d.y += (dy / dist) * step;
-          d.sprite.setPosition(d.x, d.y); d.beam.setPosition(d.x, d.y - 10);
+          this.syncDropPos(d, 10, 7);
         }
       } else if (d.kind === 'rune') {
         if (dist <= pickupRadiusPx + 4) {
@@ -216,9 +237,10 @@ export class LootDropManager {
           continue;
         }
         if (dist <= magnetRadiusPx + 14) {
+          this.scene.tweens.killTweensOf(d.sprite);
           const step = (magnetSpeed * deltaMs) / 1000;
           d.x += (dx / dist) * step; d.y += (dy / dist) * step;
-          d.sprite.setPosition(d.x, d.y); d.beam.setPosition(d.x, d.y - 22);
+          this.syncDropPos(d, 22, 8);
         }
       } else if (d.kind === 'scroll') {
         if (dist <= pickupRadiusPx + 6) {
@@ -226,14 +248,15 @@ export class LootDropManager {
           AudioManager.playLevelUp();
           const cfg = SKILLS_BY_ID[d.skillId];
           const label = I18n.getLang() === 'vi' ? cfg.scrollNameVi : cfg.scrollNameEn;
-          this.vfx.spawnTextPopup(player.hitboxCenterX, player.y - 28, `📜 +1 ${label}`, cfg.color);
+          this.vfx.spawnTextPopup(player.hitboxCenterX, player.y - 28, `+1 ${label}`, cfg.color);
           this.removeDropAt(i);
           continue;
         }
         if (dist <= magnetRadiusPx + 20) {
+          this.scene.tweens.killTweensOf(d.sprite);
           const step = (magnetSpeed * deltaMs) / 1000;
           d.x += (dx / dist) * step; d.y += (dy / dist) * step;
-          d.sprite.setPosition(d.x, d.y); d.beam.setPosition(d.x, d.y - 48); d.star.setPosition(d.x, d.y);
+          this.syncDropPos(d, 48, 9);
         }
       } else if (dist <= compareRadiusPx && dist < closestDist) {
         closestDist = dist;
@@ -253,6 +276,7 @@ export class LootDropManager {
   private showCompare(item: GearItem): void {
     if (this.lastCompareId === item.id) return;
     this.lastCompareId = item.id;
+    const isVi = I18n.getLang() === 'vi';
     const meta = RARITY_META[item.rarity];
     const eff = getEffectiveGearStats(item);
     const cur = InventorySystem.equipped[item.slot] ?? null;
@@ -284,20 +308,30 @@ export class LootDropManager {
     ].filter(Boolean);
 
     const icon = getGearIconDataUrl(item);
-    const wtTxt = isWeaponSlot(item.slot) ? ` • ${t(`weapon.${getItemWeaponType(item)}`)}` : ` • ${t(`slot.${item.slot}`)}`;
+    const isWpn = isWeaponSlot(item.slot);
+    const wt = isWpn ? getItemWeaponType(item) : null;
+    const wtTxt = wt ? ` • ${t(`weapon.${wt}`)}` : ` • ${t(`slot.${item.slot}`)}`;
+    let elemBadge = '';
+    if (wt) {
+      const el = item.element ?? WEAPON_ARCHETYPES[wt].defaultElement;
+      const eMeta = ELEMENT_META[el];
+      const cMeta = DAMAGE_CATEGORY_META[WEAPON_ARCHETYPES[wt].damageCategory];
+      elemBadge = `<span style="color:${eMeta.color};font-size:11px;margin-left:6px">[${escHtml(isVi ? eMeta.nameVi : eMeta.nameEn)} • ${escHtml(isVi ? cMeta.nameVi : cMeta.nameEn)}]</span>`;
+    }
     const asp = item.aspectId ? LEGENDARY_ASPECTS[item.aspectId] : null;
     const aspHtml = asp
-      ? `<div style="font-size:11.5px;color:${asp.color};font-weight:700;margin-top:2px">★ ${escHtml(I18n.getLang() === 'vi' ? asp.nameVi : asp.nameEn)}</div>`
+      ? `<div style="font-size:11.5px;color:${asp.color};font-weight:700;margin-top:2px">★ ${escHtml(isVi ? asp.nameVi : asp.nameEn)}</div>`
       : '';
     const sockHtml = item.hasSocket ? `<span style="color:#38bdf8;font-size:11px;margin-left:6px">◆ LỖ KHẢM</span>` : '';
 
     this.compareEl.style.borderColor = meta.color;
     this.compareEl.innerHTML = `
       <div class="as-slot-row" style="justify-content:center;margin-bottom:4px">
-        <img class="as-wpn-thumb" src="${icon}" style="max-width:74px;max-height:36px" alt="" />
+        <img class="as-wpn-thumb" src="${icon}" style="width:36px;height:36px" alt="" />
         <div style="text-align:left">
           <div class="title" style="color:${meta.color};margin-bottom:2px">
             [${escHtml(t(`rarity.${item.rarity}`))}${escHtml(wtTxt)}] ${escHtml(item.name)} (T${item.floor})
+            ${elemBadge}
             <span style="color:#94a3b8;font-size:11.5px;margin-left:4px">⚡${pwr} ${pwrHtml}</span>${sockHtml}
           </div>
           <div class="stats" style="margin-bottom:0">${parts.join(' &nbsp;•&nbsp; ') || escHtml(formatGearStats(eff))}</div>
@@ -326,29 +360,24 @@ export class LootDropManager {
     return true;
   }
 
-  private removeDropAt(index: number): void {
-    const d = this.drops.splice(index, 1)[0];
+  private destroyDropVisuals(d: WorldDrop): void {
     this.scene.tweens.killTweensOf(d.sprite);
+    this.scene.tweens.killTweensOf(d.shadow);
     this.scene.tweens.killTweensOf(d.beam);
     d.sprite.destroy();
+    d.shadow.destroy();
     d.beam.destroy();
-    if ((d.kind === 'gear' || d.kind === 'scroll') && d.star) {
-      this.scene.tweens.killTweensOf(d.star);
-      d.star.destroy();
-    }
+    if (d.aura) { this.scene.tweens.killTweensOf(d.aura); d.aura.destroy(); }
+    if (d.star) { this.scene.tweens.killTweensOf(d.star); d.star.destroy(); }
+  }
+
+  private removeDropAt(index: number): void {
+    const d = this.drops.splice(index, 1)[0];
+    this.destroyDropVisuals(d);
   }
 
   clear(): void {
-    for (const d of this.drops) {
-      this.scene.tweens.killTweensOf(d.sprite);
-      this.scene.tweens.killTweensOf(d.beam);
-      d.sprite.destroy();
-      d.beam.destroy();
-      if ((d.kind === 'gear' || d.kind === 'scroll') && d.star) {
-        this.scene.tweens.killTweensOf(d.star);
-        d.star.destroy();
-      }
-    }
+    for (const d of this.drops) this.destroyDropVisuals(d);
     this.drops.length = 0;
     this.nearestGear = undefined;
     this.lastCompareId = '';

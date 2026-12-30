@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { AudioManager } from '../audio/AudioManager';
 import { BALANCE } from '../config/balance';
 import { DEPTH, TEXTURE_KEYS } from '../config/constants';
+import type { DamageCategory, ElementType } from '../config/elementConfig';
 import {
   getSkillRankDamageMult,
   SKILLS_BY_ID,
@@ -10,9 +11,27 @@ import {
 import { WEAPON_ARCHETYPES } from '../config/weaponsConfig';
 import { I18n, t } from '../core/I18n';
 import { InventorySystem } from '../items/InventorySystem';
-import type { CombatSystem } from './CombatSystem';
+import type { CombatSystem, HitStyleOpts } from './CombatSystem';
 import type { PlayerActionHost } from './PlayerActions';
 import type { VfxManager } from './VfxManager';
+
+const SKILL_AFFINITY: Record<ActiveSkillId, { element: ElementType; damageCategory: DamageCategory }> = {
+  gale_dash: { element: 'physical', damageCategory: 'pierce' },
+  thunder_blink: { element: 'lightning', damageCategory: 'magic' },
+  whirlwind_tempest: { element: 'physical', damageCategory: 'slash' },
+  fireball_volley: { element: 'fire', damageCategory: 'magic' },
+  molten_spear: { element: 'fire', damageCategory: 'pierce' },
+  quad_nova: { element: 'holy', damageCategory: 'slash' },
+  meteor_cataclysm: { element: 'fire', damageCategory: 'blunt' },
+  glacial_lotus: { element: 'ice', damageCategory: 'magic' },
+  earth_spikes: { element: 'physical', damageCategory: 'blunt' },
+  healing_sanctuary: { element: 'holy', damageCategory: 'magic' },
+  crimson_tempest: { element: 'fire', damageCategory: 'slash' },
+  judgement_of_heaven: { element: 'holy', damageCategory: 'magic' },
+  abyssal_void_slash: { element: 'shadow', damageCategory: 'slash' },
+  solar_laser_beam: { element: 'holy', damageCategory: 'magic' },
+  tidal_cataclysm: { element: 'ice', damageCategory: 'magic' },
+};
 
 export class PlayerSkillController {
   private readonly hitIds = new Set<number>();
@@ -53,6 +72,11 @@ export class PlayerSkillController {
   private labelFor(id: ActiveSkillId): string {
     const c = SKILLS_BY_ID[id];
     return I18n.getLang() === 'vi' ? c.nameVi : c.nameEn;
+  }
+
+  private withAffinity(style: HitStyleOpts): HitStyleOpts {
+    const aff = SKILL_AFFINITY[this.activeSkillId];
+    return { ...style, element: aff.element, damageCategory: aff.damageCategory };
   }
 
   // ==================== SLOT Q (Gale Dash / Thunder Blink / Cyclone Tempest) ====================
@@ -159,7 +183,7 @@ export class PlayerSkillController {
       this.combat.performCircleHit(
         host.body.center.x, host.body.center.y, cfg.hitboxRadius + 4,
         host.getAttackDamage() * cfg.damageMult * this.activeRankMult, cfg.knockback, true, this.hitIds, host.getEnemies(), true, true,
-        { isHeavy: true, impactColor: arch.colors.slash, impactCss: arch.colors.css, hitstopMs: 62 },
+        this.withAffinity({ isHeavy: true, impactColor: arch.colors.slash, impactCss: arch.colors.css, hitstopMs: 62 }),
       );
       if (this.stateTimerMs <= 0) {
         this.vfx.spawnSonicLeapTrail(this.startX, this.startY, host.body.center.x, host.body.center.y, arch.colors.slash);
@@ -204,9 +228,9 @@ export class PlayerSkillController {
         AudioManager.playLightningZap();
 
         const dmg = host.getAttackDamage() * 1.85 * this.activeRankMult;
-        this.combat.performCircleHit(destX, destY, 68, dmg, 240, true, this.hitIds, host.getEnemies(), true, true, {
+        this.combat.performCircleHit(destX, destY, 68, dmg, 240, true, this.hitIds, host.getEnemies(), true, true, this.withAffinity({
           isHeavy: true, impactColor: 0x38bdf8, impactCss: '#38bdf8', hitstopMs: 65,
-        });
+        }));
         this.combat.triggerConduitBolt(destX, destY, host.getAttackDamage() * 0.75 * this.activeRankMult, host.getEnemies());
         this.phase = 'RECOVER';
         this.stateTimerMs = 110;
@@ -242,7 +266,7 @@ export class PlayerSkillController {
         this.combat.performCircleHit(
           cx, cy, 62,
           host.getAttackDamage() * 0.48 * this.activeRankMult, 120, true, this.hitIds, host.getEnemies(), true, this.stepIdx === 4,
-          { isHeavy: this.stepIdx === 4, impactColor: 0x34d399, impactCss: '#34d399', hitstopMs: 32 },
+          this.withAffinity({ isHeavy: this.stepIdx === 4, impactColor: 0x34d399, impactCss: '#34d399', hitstopMs: 32 }),
         );
         this.stepIdx += 1;
         if (this.stepIdx >= 5) {
@@ -295,7 +319,7 @@ export class PlayerSkillController {
           this.combat.performCircleHit(
             fx, fy, isExplode ? 44 : 34,
             host.getAttackDamage() * 0.68 * this.activeRankMult, 150, true, this.hitIds, host.getEnemies(), true, isExplode,
-            { isHeavy: isExplode, impactColor: 0xfb923c, impactCss: '#fb923c', hitstopMs: isExplode ? 52 : 20 },
+            this.withAffinity({ isHeavy: isExplode, impactColor: 0xfb923c, impactCss: '#fb923c', hitstopMs: isExplode ? 52 : 20 }),
           );
         }
         if (isExplode) {
@@ -346,7 +370,7 @@ export class PlayerSkillController {
           this.combat.performCircleHit(
             px, py, 38,
             dmg, 230, true, this.hitIds, host.getEnemies(), true, true,
-            { isHeavy: true, impactColor: 0xf97316, impactCss: '#fb923c', hitstopMs: 65 },
+            this.withAffinity({ isHeavy: true, impactColor: 0xf97316, impactCss: '#fb923c', hitstopMs: 65 }),
           );
         }
         this.phase = 'RECOVER';
@@ -457,7 +481,7 @@ export class PlayerSkillController {
         this.combat.performCircleHit(
           this.sqCenterX, this.sqCenterY, cfg.hitRadius + (isLast ? 8 : 0),
           host.getAttackDamage() * cfg.damagePerHitMult * (isLast ? 1.35 : 1) * this.activeRankMult, cfg.knockback, true, this.hitIds, host.getEnemies(), isLast, isLast,
-          { isHeavy: isLast, impactColor: arch.colors.slash, impactCss: arch.colors.css, delayedPhantom: host.getMainWeaponType() === 'katana' && isLast },
+          this.withAffinity({ isHeavy: isLast, impactColor: arch.colors.slash, impactCss: arch.colors.css, delayedPhantom: host.getMainWeaponType() === 'katana' && isLast }),
         );
         this.stepIdx += 1;
         if (this.stepIdx >= 4) { this.phase = 'RECOVER'; this.stateTimerMs = cfg.recoverMs; }
@@ -488,7 +512,7 @@ export class PlayerSkillController {
         this.combat.performCircleHit(
           tx, ty, 78,
           host.getAttackDamage() * 2.3 * this.activeRankMult, 280, true, this.hitIds, host.getEnemies(), true, true,
-          { isHeavy: true, impactColor: 0xf97316, impactCss: '#fb923c', hitstopMs: 80 },
+          this.withAffinity({ isHeavy: true, impactColor: 0xf97316, impactCss: '#fb923c', hitstopMs: 80 }),
         );
         this.phase = 'RECOVER';
         this.stateTimerMs = 150;
@@ -519,7 +543,7 @@ export class PlayerSkillController {
         this.combat.performCircleHit(
           cx, cy, 88,
           host.getAttackDamage() * 1.9 * this.activeRankMult, 180, true, this.hitIds, enemies, true, true,
-          { isHeavy: true, impactColor: 0x67e8f9, impactCss: '#67e8f9', hitstopMs: 65 },
+          this.withAffinity({ isHeavy: true, impactColor: 0x67e8f9, impactCss: '#67e8f9', hitstopMs: 65 }),
         );
         for (const e of enemies) {
           if (e.alive && this.hitIds.has(e.enemyId)) {
@@ -557,7 +581,7 @@ export class PlayerSkillController {
         this.combat.performCircleHit(
           px, py, 44,
           host.getAttackDamage() * 1.95 * this.activeRankMult, 140, true, this.hitIds, enemies, true, true,
-          { isHeavy: true, impactColor: 0xd97706, impactCss: '#f59e0b', hitstopMs: 42 },
+          this.withAffinity({ isHeavy: true, impactColor: 0xd97706, impactCss: '#f59e0b', hitstopMs: 42 }),
         );
         if (this.hitIds.size > prevCount) {
           for (const e of enemies) {
@@ -595,7 +619,7 @@ export class PlayerSkillController {
         this.combat.performCircleHit(
           cx, cy, 86,
           host.getAttackDamage() * 1.5 * this.activeRankMult, 310, true, this.hitIds, host.getEnemies(), true, true,
-          { isHeavy: true, impactColor: 0x4ade80, impactCss: '#4ade80', hitstopMs: 45 },
+          this.withAffinity({ isHeavy: true, impactColor: 0x4ade80, impactCss: '#4ade80', hitstopMs: 45 }),
         );
         this.phase = 'RECOVER';
         this.stateTimerMs = 120;
@@ -727,7 +751,7 @@ export class PlayerSkillController {
         this.combat.performCircleHit(
           px, py, 68,
           host.getAttackDamage() * 0.72 * this.activeRankMult, 160, true, this.hitIds, host.getEnemies(), true, true,
-          { isHeavy: true, impactColor: 0xfacc15, impactCss: '#fde047', hitstopMs: 42 },
+          this.withAffinity({ isHeavy: true, impactColor: 0xfacc15, impactCss: '#fde047', hitstopMs: 42 }),
         );
         this.stepIdx += 1;
         if (this.stepIdx >= 5) {
@@ -769,7 +793,7 @@ export class PlayerSkillController {
         this.combat.performCircleHit(
           cx, cy, 165,
           dmg, 120, true, this.hitIds, host.getEnemies(), true, true,
-          { isHeavy: this.stepIdx === 5, impactColor: 0xc084fc, impactCss: '#e879f9', hitstopMs: this.stepIdx === 5 ? 85 : 28 },
+          this.withAffinity({ isHeavy: this.stepIdx === 5, impactColor: 0xc084fc, impactCss: '#e879f9', hitstopMs: this.stepIdx === 5 ? 85 : 28 }),
         );
         this.stepIdx += 1;
         if (this.stepIdx >= 6) {
@@ -831,7 +855,7 @@ export class PlayerSkillController {
           this.combat.performCircleHit(
             bx, by, 42,
             host.getAttackDamage() * 0.82 * this.activeRankMult, isLast ? 260 : 120, true, this.hitIds, host.getEnemies(), true, true,
-            { isHeavy: isLast, impactColor: 0xfef08a, impactCss: '#fef08a', hitstopMs: isLast ? 75 : 22 },
+            this.withAffinity({ isHeavy: isLast, impactColor: 0xfef08a, impactCss: '#fef08a', hitstopMs: isLast ? 75 : 22 }),
           );
         }
         this.stepIdx += 1;
@@ -877,7 +901,7 @@ export class PlayerSkillController {
         this.combat.performCircleHit(
           px, py, 66,
           host.getAttackDamage() * 0.62 * this.activeRankMult, 175, true, this.hitIds, allEnemies, true, true,
-          { isHeavy: this.stepIdx === 5, impactColor: 0x38bdf8, impactCss: '#38bdf8', hitstopMs: 36 },
+          this.withAffinity({ isHeavy: this.stepIdx === 5, impactColor: 0x38bdf8, impactCss: '#38bdf8', hitstopMs: 36 }),
         );
         for (const e of allEnemies) {
           if (e.alive && this.hitIds.has(e.enemyId)) e.applyStagger(1400);
@@ -916,7 +940,7 @@ export class PlayerSkillController {
       this.combat.performCircleHit(
         host.body.center.x, host.body.center.y, cfg.hitboxRadius + 6,
         host.getAttackDamage() * cfg.damageMult * this.activeRankMult, cfg.knockback, true, this.hitIds, host.getEnemies(), true, true,
-        { isHeavy: true, impactColor: 0xff4d6d, impactCss: '#ff4d6d', hitstopMs: 85 },
+        this.withAffinity({ isHeavy: true, impactColor: 0xff4d6d, impactCss: '#ff4d6d', hitstopMs: 85 }),
       );
       if (this.stateTimerMs <= 0) {
         this.vfx.spawnCrimsonBeam(this.startX, this.startY, host.body.center.x, host.body.center.y);

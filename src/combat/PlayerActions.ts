@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { AudioManager } from '../audio/AudioManager';
 import { BALANCE, type ComboStepConfig } from '../config/balance';
 import { TEXTURE_KEYS } from '../config/constants';
+import { ELEMENT_META, type ElementType } from '../config/elementConfig';
 import { WEAPON_ARCHETYPES, type WeaponEvoStage } from '../config/weaponsConfig';
 import type { EnemyBase } from '../entities/EnemyBase';
 import type { EntityAnimator } from '../entities/EntityAnimator';
@@ -25,6 +26,8 @@ export interface PlayerActionHost {
   getParryWindowMs(): number;
   getUpgradeGlowTier(): number;
   getMainWeaponType(): WeaponType;
+  getMainElement(): ElementType;
+  getCounterBonusPct(): number;
   getMainEvoStage(): WeaponEvoStage;
   getOffEvoStage(): WeaponEvoStage;
   getMainBaseScale(): number;
@@ -114,8 +117,10 @@ export class PlayerActionController {
 
   private getSlashColor(host: PlayerActionHost, useOff: boolean): number {
     const arch = WEAPON_ARCHETYPES[host.getMainWeaponType()];
+    const elem = host.getMainElement();
     const stage = host.getMainEvoStage();
     if (useOff) return stage >= 3 ? 0x67e8f9 : 0x2dd4bf;
+    if (elem !== 'physical') return ELEMENT_META[elem].tint;
     if (stage >= 3 && host.getMainWeaponType() === 'longsword') return 0xfacc15;
     return arch.colors.slash;
   }
@@ -206,12 +211,29 @@ export class PlayerActionController {
     let reach = arch.holdReach + 1;
     let swingScaleX = isFinisher ? 1.24 : 1.06;
 
-    if (arch.swingStyle === 'thrust') {
-      // Spear: pull back briefly then rocket straight forward!
+    if (arch.swingStyle === 'thrust' || arch.swingStyle === 'rapier_thrust') {
+      // Spear / Rapier: pull back briefly then rocket straight forward!
       const thrustCurve = t < 0.22 ? -t * 22 : t < 0.6 ? Phaser.Math.Linear(-5, 17, (t - 0.22) / 0.38) : Phaser.Math.Linear(17, 5, (t - 0.6) / 0.4);
       reach = arch.holdReach + thrustCurve;
       swAngle = this.lockedAngle + (isFinisher ? Math.sin(t * Math.PI) * 0.14 : 0);
       swingScaleX = isFinisher ? 1.28 : 1.14;
+    } else if (arch.swingStyle === 'ranged_bow') {
+      // Bow: hold aimed straight at target, draw recoil cleanly
+      reach = arch.holdReach + (t < 0.35 ? -3 * (t / 0.35) : Phaser.Math.Linear(-3, 4, (t - 0.35) / 0.65));
+      swAngle = this.lockedAngle;
+      swingScaleX = t < 0.35 ? 0.92 : 1.12;
+    } else if (arch.swingStyle === 'ranged_staff') {
+      // Staff: lift aloft then thrust forward releasing arcane energy
+      const castArc = t < 0.3 ? Phaser.Math.Linear(0, -0.45, t / 0.3) : Phaser.Math.Linear(-0.45, 0.25, (t - 0.3) / 0.7);
+      swAngle = this.lockedAngle + castArc * (host.visual.flipX ? -1 : 1);
+      reach = arch.holdReach + (t > 0.35 ? 5 : 0);
+      swingScaleX = isFinisher ? 1.2 : 1.08;
+    } else if (arch.swingStyle === 'flurry') {
+      // Gauntlets: rapid alternating piston punches!
+      const punch = Math.sin(t * Math.PI) * 14;
+      reach = arch.holdReach + punch;
+      swAngle = this.lockedAngle + (step.flipArc ? 0.18 : -0.18) * (1 - t);
+      swingScaleX = isFinisher ? 1.32 : 1.15;
     } else if (arch.swingStyle === 'whirlwind' && isFinisher) {
       // Battleaxe finisher: full 360° tornado spin!
       swAngle = this.lockedAngle - Math.PI + t * Math.PI * 2;
@@ -219,12 +241,12 @@ export class PlayerActionController {
       swingScaleX = 1.28;
     } else {
       const easedT =
-        arch.swingStyle === 'heavy_cleave'
+        arch.swingStyle === 'heavy_cleave' || arch.swingStyle === 'crush'
           ? Math.pow(t, 1.55)
-          : arch.swingStyle === 'iaido'
-            ? Math.pow(t, 0.52)
+          : arch.swingStyle === 'iaido' || arch.swingStyle === 'reap'
+            ? Math.pow(t, 0.56)
             : t;
-      const halfArc = Phaser.Math.DegToRad(Math.min(170, step.arcDeg * arch.arcMult) * 0.62);
+      const halfArc = Phaser.Math.DegToRad(Math.min(185, step.arcDeg * arch.arcMult) * 0.62);
       const dir = step.flipArc ? 1 : -1;
       swAngle = this.lockedAngle + Phaser.Math.Linear(-halfArc * dir, halfArc * dir, easedT);
     }
@@ -259,45 +281,100 @@ export class PlayerActionController {
     const effRange = step.range * arch.rangeMult * (1 + evoStage * 0.045);
     const effArc = Math.min(360, step.arcDeg * arch.arcMult);
     const slashColor = this.getSlashColor(host, useOff);
+    const atkElem = host.getMainElement();
+    const hitStyle = {
+      isHeavy: arch.heavyImpact || isFinisher,
+      impactColor: slashColor,
+      impactCss: atkElem !== 'physical' ? ELEMENT_META[atkElem].color : arch.colors.css,
+      delayedPhantom: wt === 'katana' && isFinisher,
+      hitstopMs: arch.heavyImpact && isFinisher ? 72 : undefined,
+      element: atkElem,
+      damageCategory: arch.damageCategory,
+    };
 
     if (!this.slashFired && this.stateElapsedMs >= activeStart) {
       this.slashFired = true;
-      this.vfx.spawnWeaponSlash({
-        weaponType: wt,
-        evoStage,
-        x: cx,
-        y: cy,
-        angleRad: this.lockedAngle,
-        range: effRange,
-        arcDeg: effArc,
-        flip: step.flipArc,
-        isFinisher,
-        customColor: slashColor,
-      });
+      const dmg = host.getAttackDamage() * step.damageMult * arch.damageMult;
+      const kb = step.knockback * arch.knockbackMult;
 
-      if ((wt === 'greatsword' || wt === 'battleaxe') && isFinisher) {
+      if (wt === 'bow') {
+        const muzzleX = cx + Math.cos(this.lockedAngle) * 14;
+        const muzzleY = cy + Math.sin(this.lockedAngle) * 14;
+        const spreads = isFinisher ? [-0.18, 0, 0.18] : [0];
+        for (const off of spreads) {
+          this.combat.spawnPlayerProjectile({
+            x: muzzleX,
+            y: muzzleY,
+            angleRad: this.lockedAngle + off,
+            speed: isFinisher ? 470 : 420,
+            damage: isFinisher ? dmg * 0.72 : dmg,
+            textureKey: 'player_arrow',
+            tint: slashColor,
+            lifetimeMs: 850,
+            knockback: kb,
+            pierceCount: isFinisher ? 2 : 1,
+            piercesShield: true,
+            style: hitStyle,
+          });
+        }
+        this.vfx.spawnWeaponSlash({ weaponType: wt, evoStage, x: muzzleX, y: muzzleY, angleRad: this.lockedAngle, range: 26, arcDeg: 70, flip: step.flipArc, isFinisher, customColor: slashColor });
+      } else if (wt === 'staff') {
+        const muzzleX = cx + Math.cos(this.lockedAngle) * 16;
+        const muzzleY = cy + Math.sin(this.lockedAngle) * 16;
+        const spreads = isFinisher ? [-0.22, 0, 0.22] : [0];
+        for (const off of spreads) {
+          this.combat.spawnPlayerProjectile({
+            x: muzzleX,
+            y: muzzleY,
+            angleRad: this.lockedAngle + off,
+            speed: isFinisher ? 360 : 330,
+            damage: isFinisher ? dmg * 0.75 : dmg,
+            textureKey: 'player_magic_bolt',
+            tint: slashColor,
+            lifetimeMs: 920,
+            knockback: kb,
+            aoeRadius: isFinisher ? 52 : 36,
+            piercesShield: true,
+            breaksShield: isFinisher,
+            isMagicBolt: true,
+            style: hitStyle,
+          });
+        }
+        this.vfx.spawnWeaponSlash({ weaponType: wt, evoStage, x: muzzleX, y: muzzleY, angleRad: this.lockedAngle, range: 30, arcDeg: 90, flip: step.flipArc, isFinisher, customColor: slashColor });
+      } else {
+        this.vfx.spawnWeaponSlash({
+          weaponType: wt,
+          evoStage,
+          x: cx,
+          y: cy,
+          angleRad: this.lockedAngle,
+          range: effRange,
+          arcDeg: effArc,
+          flip: step.flipArc,
+          isFinisher,
+          customColor: slashColor,
+        });
+      }
+
+      if ((wt === 'greatsword' || wt === 'battleaxe' || wt === 'warhammer' || wt === 'gauntlets') && isFinisher) {
         AudioManager.playHeavySlam();
       }
-      if (host.hasDualBlades() && isFinisher) {
+      if (host.hasDualBlades() && isFinisher && wt !== 'bow' && wt !== 'staff') {
         this.vfx.spawnSlashArc(cx, cy, this.lockedAngle, effRange * 0.96, effArc, !step.flipArc, true, this.getSlashColor(host, true), host.getUpgradeGlowTier());
       }
     }
 
-    if (this.stateElapsedMs >= activeStart && this.stateElapsedMs <= activeEnd) {
+    if (wt !== 'bow' && wt !== 'staff' && this.stateElapsedMs >= activeStart && this.stateElapsedMs <= activeEnd) {
       const dmg = host.getAttackDamage() * step.damageMult * arch.damageMult;
       const kb = step.knockback * arch.knockbackMult;
       const breaksShield = isFinisher && arch.finisherBreaksShield;
       const piercesShield = arch.piercesShield || breaksShield;
-      const hitStyle = {
-        isHeavy: arch.heavyImpact || isFinisher,
-        impactColor: slashColor,
-        impactCss: arch.colors.css,
-        delayedPhantom: wt === 'katana' && isFinisher,
-        hitstopMs: arch.heavyImpact && isFinisher ? 72 : undefined,
-      };
 
-      if (wt === 'battleaxe' && isFinisher) {
-        this.combat.performCircleHit(cx, cy, effRange * 1.04, dmg, kb, true, this.hitIds, host.getEnemies(), true, true, hitStyle);
+      if ((wt === 'battleaxe' || wt === 'warhammer') && isFinisher) {
+        const rad = wt === 'warhammer' ? effRange * 1.12 : effRange * 1.04;
+        const hitX = wt === 'warhammer' ? cx + Math.cos(this.lockedAngle) * (effRange * 0.55) : cx;
+        const hitY = wt === 'warhammer' ? cy + Math.sin(this.lockedAngle) * (effRange * 0.55) : cy;
+        this.combat.performCircleHit(hitX, hitY, rad, dmg, kb, true, this.hitIds, host.getEnemies(), true, true, hitStyle);
       } else {
         this.combat.performSlashHit(cx, cy, this.lockedAngle, effRange, effArc, dmg, kb, isFinisher && evoStage >= 2, this.hitIds, host.getEnemies(), piercesShield, breaksShield, hitStyle);
       }

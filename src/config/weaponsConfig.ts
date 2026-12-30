@@ -1,3 +1,4 @@
+import type { DamageCategory, ElementType } from './elementConfig';
 import type { Rarity, SpecialItemId, WeaponType } from '../items/ItemTypes';
 
 export type WeaponSwingStyle =
@@ -6,13 +7,21 @@ export type WeaponSwingStyle =
   | 'iaido'
   | 'whirlwind'
   | 'thrust'
-  | 'twin_cross';
+  | 'twin_cross'
+  | 'crush'
+  | 'reap'
+  | 'rapier_thrust'
+  | 'ranged_bow'
+  | 'ranged_staff'
+  | 'flurry';
 
 export type WeaponEvoStage = 0 | 1 | 2 | 3;
 
 export interface WeaponArchetypeConfig {
   readonly id: WeaponType;
   readonly iconCode: string;
+  readonly damageCategory: DamageCategory;
+  readonly defaultElement: ElementType;
   readonly speedMult: number;
   readonly rangeMult: number;
   readonly arcMult: number;
@@ -21,6 +30,7 @@ export interface WeaponArchetypeConfig {
   readonly lungeMult: number;
   readonly bonusCrit: number;
   readonly bonusCdr: number;
+  readonly bonusLifesteal?: number;
   readonly extraComboSteps: number;
   readonly swingStyle: WeaponSwingStyle;
   readonly piercesShield: boolean;
@@ -45,12 +55,20 @@ export const ALL_WEAPON_TYPES: readonly WeaponType[] = [
   'battleaxe',
   'spear',
   'twin_daggers',
+  'warhammer',
+  'scythe',
+  'rapier',
+  'bow',
+  'staff',
+  'gauntlets',
 ];
 
 export const WEAPON_ARCHETYPES: Record<WeaponType, WeaponArchetypeConfig> = {
   longsword: {
     id: 'longsword',
     iconCode: 'KIẾM',
+    damageCategory: 'slash',
+    defaultElement: 'physical',
     speedMult: 1.0,
     rangeMult: 1.02,
     arcMult: 1.02,
@@ -64,9 +82,9 @@ export const WEAPON_ARCHETYPES: Record<WeaponType, WeaponArchetypeConfig> = {
     piercesShield: false,
     finisherBreaksShield: false,
     heavyImpact: false,
-    holdOriginX: 0.14,
-    holdReach: 4,
-    spriteScale: 1.0,
+    holdOriginX: 0.22,
+    holdReach: 5,
+    spriteScale: 0.96,
     colors: { slash: 0x38bdf8, core: 0xe0fbfc, glow: 0x0ea5e9, css: '#38bdf8' },
     names: {
       common: ['Iron Longsword', 'Steel Knightblade', 'Footman Saber', 'Bronze Claymore'],
@@ -78,6 +96,8 @@ export const WEAPON_ARCHETYPES: Record<WeaponType, WeaponArchetypeConfig> = {
   greatsword: {
     id: 'greatsword',
     iconCode: 'ĐẠI KIẾM',
+    damageCategory: 'slash',
+    defaultElement: 'fire',
     speedMult: 0.72,
     rangeMult: 1.36,
     arcMult: 1.3,
@@ -91,9 +111,9 @@ export const WEAPON_ARCHETYPES: Record<WeaponType, WeaponArchetypeConfig> = {
     piercesShield: false,
     finisherBreaksShield: true,
     heavyImpact: true,
-    holdOriginX: 0.12,
-    holdReach: 5,
-    spriteScale: 1.18,
+    holdOriginX: 0.18,
+    holdReach: 6,
+    spriteScale: 1.15,
     colors: { slash: 0xf97316, core: 0xfef08a, glow: 0xea580c, css: '#fb923c' },
     names: {
       common: ['Iron Greatsword', 'Heavy Zweihander', 'Squire Claymore', 'Crag Slab'],
@@ -105,6 +125,8 @@ export const WEAPON_ARCHETYPES: Record<WeaponType, WeaponArchetypeConfig> = {
   katana: {
     id: 'katana',
     iconCode: 'THÁI ĐAO',
+    damageCategory: 'slash',
+    defaultElement: 'shadow',
     speedMult: 1.24,
     rangeMult: 1.16,
     arcMult: 0.96,
@@ -118,9 +140,9 @@ export const WEAPON_ARCHETYPES: Record<WeaponType, WeaponArchetypeConfig> = {
     piercesShield: false,
     finisherBreaksShield: false,
     heavyImpact: false,
-    holdOriginX: 0.14,
-    holdReach: 4,
-    spriteScale: 1.06,
+    holdOriginX: 0.22,
+    holdReach: 5,
+    spriteScale: 1.04,
     colors: { slash: 0xe879f9, core: 0xfdf4ff, glow: 0xc026d3, css: '#e879f9' },
     names: {
       common: ['Steel Uchigatana', 'Ronin Katana', 'Ashwood Tachi', 'Mist Blade'],
@@ -132,6 +154,8 @@ export const WEAPON_ARCHETYPES: Record<WeaponType, WeaponArchetypeConfig> = {
   battleaxe: {
     id: 'battleaxe',
     iconCode: 'CHIẾN RÌU',
+    damageCategory: 'slash',
+    defaultElement: 'fire',
     speedMult: 0.8,
     rangeMult: 1.14,
     arcMult: 1.4,
@@ -145,9 +169,9 @@ export const WEAPON_ARCHETYPES: Record<WeaponType, WeaponArchetypeConfig> = {
     piercesShield: false,
     finisherBreaksShield: true,
     heavyImpact: true,
-    holdOriginX: 0.18,
-    holdReach: 4,
-    spriteScale: 1.12,
+    holdOriginX: 0.22,
+    holdReach: 5,
+    spriteScale: 1.08,
     colors: { slash: 0xef4444, core: 0xfed7aa, glow: 0xdc2626, css: '#f87171' },
     names: {
       common: ['Iron Waraxe', 'Nordic Hatchet', 'Raider Cleaver', 'Heavy Chopper'],
@@ -159,6 +183,8 @@ export const WEAPON_ARCHETYPES: Record<WeaponType, WeaponArchetypeConfig> = {
   spear: {
     id: 'spear',
     iconCode: 'TRƯỜNG THƯƠNG',
+    damageCategory: 'pierce',
+    defaultElement: 'lightning',
     speedMult: 1.08,
     rangeMult: 1.52,
     arcMult: 0.58,
@@ -172,9 +198,9 @@ export const WEAPON_ARCHETYPES: Record<WeaponType, WeaponArchetypeConfig> = {
     piercesShield: true,
     finisherBreaksShield: false,
     heavyImpact: false,
-    holdOriginX: 0.22,
-    holdReach: 5,
-    spriteScale: 1.16,
+    holdOriginX: 0.24,
+    holdReach: 6,
+    spriteScale: 1.14,
     colors: { slash: 0x10b981, core: 0xd1fae5, glow: 0x059669, css: '#34d399' },
     names: {
       common: ['Iron Pike', 'Militia Spear', 'Ash Halberd', 'Scout Lance'],
@@ -186,6 +212,8 @@ export const WEAPON_ARCHETYPES: Record<WeaponType, WeaponArchetypeConfig> = {
   twin_daggers: {
     id: 'twin_daggers',
     iconCode: 'ĐOẢN ĐAO',
+    damageCategory: 'pierce',
+    defaultElement: 'shadow',
     speedMult: 1.4,
     rangeMult: 0.86,
     arcMult: 0.92,
@@ -199,15 +227,190 @@ export const WEAPON_ARCHETYPES: Record<WeaponType, WeaponArchetypeConfig> = {
     piercesShield: false,
     finisherBreaksShield: false,
     heavyImpact: false,
-    holdOriginX: 0.18,
-    holdReach: 3,
-    spriteScale: 0.92,
+    holdOriginX: 0.24,
+    holdReach: 4,
+    spriteScale: 0.88,
     colors: { slash: 0x2dd4bf, core: 0xccfbf1, glow: 0x0d9488, css: '#2dd4bf' },
     names: {
       common: ['Iron Dirk', 'Bandit Fang', 'Quick Kris', 'Shadow Knife'],
       rare: ['Venom Kukri', 'Gale Stiletto', 'Jade Ripper', 'Nightclaw'],
       epic: ['Eclipse Twinfang', 'Viper Soulblade', 'Phantom Talons', 'Abyssal Kris'],
       legendary: ['Whisper of Eternity', 'Venomlord Fangs', 'Astral Reaper'],
+    },
+  },
+  warhammer: {
+    id: 'warhammer',
+    iconCode: 'CHIẾN CHÙY',
+    damageCategory: 'blunt',
+    defaultElement: 'lightning',
+    speedMult: 0.68,
+    rangeMult: 1.18,
+    arcMult: 1.35,
+    damageMult: 1.52,
+    knockbackMult: 2.0,
+    lungeMult: 0.8,
+    bonusCrit: 0.05,
+    bonusCdr: 0,
+    extraComboSteps: 0,
+    swingStyle: 'crush',
+    piercesShield: true,
+    finisherBreaksShield: true,
+    heavyImpact: true,
+    holdOriginX: 0.22,
+    holdReach: 5,
+    spriteScale: 1.12,
+    colors: { slash: 0xfacc15, core: 0xfef9c3, glow: 0xca8a04, css: '#fbbf24' },
+    names: {
+      common: ['Iron Maul', 'Oak Warhammer', 'Smith Crusher', 'Bronze Mace'],
+      rare: ['Thunder Maul', 'Frostiron Hammer', 'Cobalt Morningstar', 'Bastion Crusher'],
+      epic: ['Stormbreaker Maul', 'Obsidian Flanged Mace', 'Titan Earthshaker', 'Aether Hammer'],
+      legendary: ['Mjolnir Judgment', 'Sovereign Worldbreaker', 'Golden Thundermaul'],
+    },
+  },
+  scythe: {
+    id: 'scythe',
+    iconCode: 'LƯỠI HÁI',
+    damageCategory: 'slash',
+    defaultElement: 'shadow',
+    speedMult: 0.94,
+    rangeMult: 1.44,
+    arcMult: 1.65,
+    damageMult: 1.16,
+    knockbackMult: 1.05,
+    lungeMult: 1.08,
+    bonusCrit: 0.08,
+    bonusCdr: 0.04,
+    bonusLifesteal: 0.05,
+    extraComboSteps: 0,
+    swingStyle: 'reap',
+    piercesShield: false,
+    finisherBreaksShield: true,
+    heavyImpact: true,
+    holdOriginX: 0.22,
+    holdReach: 6,
+    spriteScale: 1.14,
+    colors: { slash: 0xa855f7, core: 0xf5d0fe, glow: 0x7e22ce, css: '#c084fc' },
+    names: {
+      common: ['Iron Harvester', 'Rusty War-Scythe', 'Dusk Sickle', 'Grim Reaper'],
+      rare: ['Frostbite Scythe', 'Moonlit Crescent', 'Azure Harvester', 'Nightfall Scythe'],
+      epic: ['Soulreaver Scythe', 'Abyssal Harvester', 'Bloodmoon Crescent', 'Wraith Scythe'],
+      legendary: ['Thanatos Eclipse', 'Sovereign Soulharvester', 'Crimson Deathscythe'],
+    },
+  },
+  rapier: {
+    id: 'rapier',
+    iconCode: 'KIẾM ĐÂM',
+    damageCategory: 'pierce',
+    defaultElement: 'holy',
+    speedMult: 1.38,
+    rangeMult: 1.24,
+    arcMult: 0.56,
+    damageMult: 0.92,
+    knockbackMult: 0.7,
+    lungeMult: 1.35,
+    bonusCrit: 0.16,
+    bonusCdr: 0.06,
+    extraComboSteps: 1,
+    swingStyle: 'rapier_thrust',
+    piercesShield: true,
+    finisherBreaksShield: false,
+    heavyImpact: false,
+    holdOriginX: 0.2,
+    holdReach: 5,
+    spriteScale: 1.02,
+    colors: { slash: 0xfef08a, core: 0xffffff, glow: 0xeab308, css: '#fef08a' },
+    names: {
+      common: ['Iron Foil', 'Duelist Rapier', 'Steel Estoc', 'Silver Needle'],
+      rare: ['Azure Estoc', 'Frostneedle Rapier', 'Noble Epee', 'Gale Piercer'],
+      epic: ['Crimson Fleur', 'Starlight Estoc', 'Royal Seraph Foil', 'Phantom Rapier'],
+      legendary: ['Radiant Lambent', 'Sovereign Sunneedle', 'Celestial Estoc'],
+    },
+  },
+  bow: {
+    id: 'bow',
+    iconCode: 'CUNG TÊN',
+    damageCategory: 'pierce',
+    defaultElement: 'ice',
+    speedMult: 1.06,
+    rangeMult: 1.0,
+    arcMult: 1.0,
+    damageMult: 0.96,
+    knockbackMult: 0.9,
+    lungeMult: 0.15,
+    bonusCrit: 0.12,
+    bonusCdr: 0.05,
+    extraComboSteps: 0,
+    swingStyle: 'ranged_bow',
+    piercesShield: true,
+    finisherBreaksShield: false,
+    heavyImpact: false,
+    holdOriginX: 0.36,
+    holdReach: 6,
+    spriteScale: 0.96,
+    colors: { slash: 0x38bdf8, core: 0xe0f2fe, glow: 0x0284c7, css: '#67e8f9' },
+    names: {
+      common: ['Hunter Shortbow', 'Ash Longbow', 'Scout Recurve', 'Oak Bow'],
+      rare: ['Frostwind Recurve', 'Azure Warbow', 'Ranger Longbow', 'Stormstring Bow'],
+      epic: ['Crimson Wingbow', 'Dragonhorn Recurve', 'Valkyrie Greatbow', 'Starfall Bow'],
+      legendary: ['Astral Sunbow', 'Windrunner Sovereign', 'Apollo Starbow'],
+    },
+  },
+  staff: {
+    id: 'staff',
+    iconCode: 'PHÁP TRƯỢNG',
+    damageCategory: 'magic',
+    defaultElement: 'fire',
+    speedMult: 0.95,
+    rangeMult: 1.0,
+    arcMult: 1.0,
+    damageMult: 1.12,
+    knockbackMult: 1.1,
+    lungeMult: 0.1,
+    bonusCrit: 0.08,
+    bonusCdr: 0.14,
+    extraComboSteps: 0,
+    swingStyle: 'ranged_staff',
+    piercesShield: true,
+    finisherBreaksShield: true,
+    heavyImpact: false,
+    holdOriginX: 0.24,
+    holdReach: 6,
+    spriteScale: 1.08,
+    colors: { slash: 0xc084fc, core: 0xfef08a, glow: 0x9333ea, css: '#d8b4fe' },
+    names: {
+      common: ['Apprentice Staff', 'Oak Spellrod', 'Runed Crook', 'Acolyte Wand'],
+      rare: ['Sapphire Scepter', 'Frostcrystal Staff', 'Arcane Conduit', 'Stormcaller Rod'],
+      epic: ['Voidgem Archstaff', 'Crimson Orb Scepter', 'Astral Magus Staff', 'Eclipse Spire'],
+      legendary: ['Emerald Worldstaff', 'Archmage Solaris', 'Staff of Aether'],
+    },
+  },
+  gauntlets: {
+    id: 'gauntlets',
+    iconCode: 'QUYỀN VUỐT',
+    damageCategory: 'blunt',
+    defaultElement: 'fire',
+    speedMult: 1.52,
+    rangeMult: 0.84,
+    arcMult: 1.08,
+    damageMult: 0.86,
+    knockbackMult: 1.25,
+    lungeMult: 1.45,
+    bonusCrit: 0.11,
+    bonusCdr: 0.06,
+    extraComboSteps: 1,
+    swingStyle: 'flurry',
+    piercesShield: false,
+    finisherBreaksShield: true,
+    heavyImpact: true,
+    holdOriginX: 0.3,
+    holdReach: 5,
+    spriteScale: 0.92,
+    colors: { slash: 0xfb923c, core: 0xfef08a, glow: 0xea580c, css: '#fb923c' },
+    names: {
+      common: ['Iron Knuckles', 'Steel Katar', 'Brawler Claws', 'Spiked Gauntlets'],
+      rare: ['Cobalt Talons', 'Stormfist Claws', 'Frostiron Katar', 'Azure Gauntlets'],
+      epic: ['Voidfang Claws', 'Abyssal Katar', 'Crimson Rippers', 'Shadowfist'],
+      legendary: ['Dragonlord Claws', 'Sunfire Gauntlets', 'Fist of the Titan'],
     },
   },
 };
@@ -242,6 +445,12 @@ const SPECIAL_WEAPON_MAP: Partial<Record<SpecialItemId, WeaponType>> = {
   bloodreaver_axe: 'battleaxe',
   tempest_halberd: 'spear',
   nightfang_daggers: 'twin_daggers',
+  mjolnir_crusher: 'warhammer',
+  soulreaper_scythe: 'scythe',
+  starlight_rapier: 'rapier',
+  windrunner_bow: 'bow',
+  astral_archstaff: 'staff',
+  dragon_claws: 'gauntlets',
 };
 
 export function inferWeaponType(name: string, specialId?: SpecialItemId): WeaponType {
@@ -258,6 +467,24 @@ export function inferWeaponType(name: string, specialId?: SpecialItemId): Weapon
   }
   if (lower.includes('spear') || lower.includes('pike') || lower.includes('lance') || lower.includes('halberd') || lower.includes('partisan') || lower.includes('impaler')) {
     return 'spear';
+  }
+  if (lower.includes('hammer') || lower.includes('maul') || lower.includes('mace') || lower.includes('crusher') || lower.includes('mjolnir') || lower.includes('morningstar')) {
+    return 'warhammer';
+  }
+  if (lower.includes('scythe') || lower.includes('sickle') || lower.includes('harvester') || lower.includes('reaper')) {
+    return 'scythe';
+  }
+  if (lower.includes('rapier') || lower.includes('estoc') || lower.includes('foil') || lower.includes('epee') || lower.includes('needle')) {
+    return 'rapier';
+  }
+  if (lower.includes('bow') || lower.includes('recurve') || lower.includes('crossbow')) {
+    return 'bow';
+  }
+  if (lower.includes('staff') || lower.includes('wand') || lower.includes('scepter') || lower.includes('rod') || lower.includes('crook')) {
+    return 'staff';
+  }
+  if (lower.includes('claw') || lower.includes('gauntlet') || lower.includes('katar') || lower.includes('knuckle') || lower.includes('fist')) {
+    return 'gauntlets';
   }
   if (lower.includes('dagger') || lower.includes('dirk') || lower.includes('kris') || lower.includes('kukri') || lower.includes('stiletto') || lower.includes('fang') || lower.includes('knife') || lower.includes('talon') || lower.includes('ripper')) {
     return 'twin_daggers';

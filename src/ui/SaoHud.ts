@@ -2,13 +2,14 @@ import type Phaser from 'phaser';
 import { AudioManager } from '../audio/AudioManager';
 import { SHRINE_CONFIG, xpRequiredForLevel } from '../config/arpgConfig';
 import { BALANCE } from '../config/balance';
+import { DAMAGE_CATEGORY_META, ELEMENT_META } from '../config/elementConfig';
 import { RARITY_META } from '../config/itemsConfig';
 import { SKILLS_BY_ID, getSkillRankCdMult, type SkillSlotKey } from '../config/skillsConfig';
 import { getWeaponEvoStage, WEAPON_ARCHETYPES, WEAPON_EVO_META } from '../config/weaponsConfig';
 import type { BossStatsPayload, ComboHitPayload, PlayerStatsPayload } from '../core/EventBus';
 import { I18n, t } from '../core/I18n';
 import { InventorySystem } from '../items/InventorySystem';
-import { getItemWeaponType } from '../items/StatCalculator';
+import { getItemElement, getItemWeaponType } from '../items/StatCalculator';
 import { getGearIconDataUrl } from '../items/WeaponSpriteRenderer';
 import { BossHud } from './BossHud';
 import { bindClick, escHtml, getUiLayer } from './UiDom';
@@ -126,6 +127,10 @@ export class SaoHud {
       this.wpnBox.style.display = 'flex';
       const wt = getItemWeaponType(main);
       const arch = WEAPON_ARCHETYPES[wt];
+      const elem = getItemElement(main);
+      const eMeta = ELEMENT_META[elem];
+      const cMeta = DAMAGE_CATEGORY_META[arch.damageCategory];
+      const isVi = I18n.getLang() === 'vi';
       const stage = getWeaponEvoStage(main.upgradeLevel);
       const evoMeta = WEAPON_EVO_META[stage];
       const rarCol = RARITY_META[main.rarity].color;
@@ -139,8 +144,8 @@ export class SaoHud {
             ${escHtml(main.name)}${lvl}
             <span class="as-evo-badge" style="color:${evoMeta.badgeCss}">${escHtml(t(`evo.${stage}`))}</span>
           </div>
-          <div style="color:${arch.colors.css};font-weight:700;font-size:11px">
-            ${escHtml(t(`weapon.${wt}`))} • ${escHtml(t(`weapon.trait.${wt}`))}
+          <div style="color:${arch.colors.css};font-weight:700;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">
+            ${escHtml(t(`weapon.${wt}`))} • <span style="color:${eMeta.color}">${escHtml(isVi ? eMeta.nameVi : eMeta.nameEn)}</span> • <span style="color:${cMeta.color}">${escHtml(isVi ? cMeta.nameVi : cMeta.nameEn)}</span>
           </div>
         </div>`;
     }

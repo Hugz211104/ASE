@@ -31,6 +31,7 @@ export class RangedEnemy extends EnemyBase {
         maxHp: Math.round(cfg.maxHp * hpScale),
         hitboxWidth: cfg.hitboxWidth,
         hitboxHeight: cfg.hitboxHeight,
+        monsterTag: 'agile_ranged',
         camp,
       },
       onDeath,

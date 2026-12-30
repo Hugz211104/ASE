@@ -9,6 +9,7 @@ vi.mock('../core/EventBus', () => ({
 }));
 
 import { WorldTileKind } from '../config/constants';
+import { computeCounterMultiplier } from '../config/elementConfig';
 import { capEnemyHitDamage, ENEMY_BALANCE, getEnemyHpScale } from '../config/enemyBalance';
 import { getUpgradeCost, ITEMS_CONFIG } from '../config/itemsConfig';
 import { ALL_ACTIVE_SKILLS, BOSS_DROP_SKILL_IDS } from '../config/skillsConfig';
@@ -149,13 +150,17 @@ describe('InventorySystem & Economy Logic', () => {
     expect(inferWeaponType('Gale Halberd')).toBe('spear');
     expect(inferWeaponType('Venom Kukri')).toBe('twin_daggers');
 
-    InventorySystem.stashedMaterials.iron_ore = 30;
+    InventorySystem.stashedMaterials.iron_ore = 60;
     for (const wt of ALL_WEAPON_TYPES) {
       const res = InventorySystem.forgeBasicWeapon(wt);
       expect(res.ok).toBe(true);
       expect(res.item?.weaponType).toBe(wt);
     }
-    expect(InventorySystem.bag).toHaveLength(ALL_WEAPON_TYPES.length);
+    expect(ALL_WEAPON_TYPES).toHaveLength(12);
+    expect(InventorySystem.bag).toHaveLength(12);
+
+    const scythe = InventorySystem.bag.find((i) => i.weaponType === 'scythe')!;
+    expect(computePlayerStats({ mainHand: scythe, offHand: null, armor: null }).lifesteal).toBeGreaterThanOrEqual(0.05);
 
     const daggers = InventorySystem.bag.find((i) => i.weaponType === 'twin_daggers')!;
     daggers.upgradeLevel = 9;
@@ -204,11 +209,63 @@ describe('InventorySystem & Economy Logic', () => {
     expect(InventorySystem.exaltedPromote('mainHand').newRarity).toBe('legendary');
     expect(InventorySystem.equipped.mainHand?.aspectId).toBeTruthy();
 
-    const lv = InventorySystem.addXp(250);
-    expect(lv.levelsGained).toBeGreaterThanOrEqual(1);
-    expect(InventorySystem.talentPoints).toBeGreaterThanOrEqual(1);
+    const lv = InventorySystem.addXp(500);
+    expect(lv.levelsGained).toBeGreaterThanOrEqual(2);
+    expect(InventorySystem.talentPoints).toBeGreaterThanOrEqual(2);
+    // Skill Tree prerequisites: brutal_might is locked until origin_core has >= 1 rank!
+    expect(InventorySystem.spendTalent('brutal_might')).toBe(false);
+    expect(InventorySystem.spendTalent('origin_core')).toBe(true);
     expect(InventorySystem.spendTalent('brutal_might')).toBe(true);
     expect(InventorySystem.resetTalents()).toBe(true);
+  });
+
+  it('supports bulk salvage by max rarity & batch selection while refunding socketed runes', () => {
+    const c1: GearItem = { id: 'c1', name: 'Iron Blade', slot: 'mainHand', rarity: 'common', floor: 1, upgradeLevel: 0, oreSpent: 0, stats: { atk: 8 } };
+    const r1: GearItem = { id: 'r1', name: 'Azure Edge', slot: 'mainHand', rarity: 'rare', floor: 1, upgradeLevel: 2, oreSpent: 10, hasSocket: true, socketRune: 'ruby', stats: { atk: 14 } };
+    const e1: GearItem = { id: 'e1', name: 'Void Scythe', slot: 'mainHand', rarity: 'epic', floor: 2, upgradeLevel: 0, oreSpent: 0, stats: { atk: 20 } };
+    const l1: GearItem = { id: 'l1', name: 'Dawnbreaker', slot: 'mainHand', rarity: 'legendary', floor: 3, upgradeLevel: 0, oreSpent: 0, stats: { atk: 30 } };
+    InventorySystem.addGearToBag(c1);
+    InventorySystem.addGearToBag(r1);
+    InventorySystem.addGearToBag(e1);
+    InventorySystem.addGearToBag(l1);
+
+    const sweep = InventorySystem.salvageByMaxRarity('rare');
+    expect(sweep.count).toBe(2);
+    expect(sweep.runesReturned).toBe(1);
+    expect(InventorySystem.runes.ruby).toBe(1);
+    expect(InventorySystem.bag.map((i) => i.id)).toEqual(['e1', 'l1']);
+
+    const batch = InventorySystem.salvageBatch(['e1']);
+    expect(batch.count).toBe(1);
+    expect(InventorySystem.bag.map((i) => i.id)).toEqual(['l1']);
+  });
+
+  it('computes Elemental & Weapon-Type counter multipliers and PoE2 maze wall density', () => {
+    // Double counter: lightning + blunt (Warhammer) vs Armored Shield
+    const dbl = computeCounterMultiplier('lightning', 'blunt', 'armored_shield');
+    expect(dbl.verdict).toBe('super');
+    expect(dbl.mult).toBe(1.45);
+    // Double counter: holy + pierce (Rapier/Bow) vs Abyssal Boss
+    const bossWeak = computeCounterMultiplier('holy', 'pierce', 'boss_abyssal', 0.2);
+    expect(bossWeak.verdict).toBe('super');
+    expect(bossWeak.mult).toBeCloseTo(1.65, 2);
+    // Resist: shadow + slash vs Abyssal Boss (shadow resist = -1)
+    const resist = computeCounterMultiplier('shadow', 'slash', 'boss_abyssal');
+    expect(resist.verdict).toBe('resist');
+    expect(resist.mult).toBe(0.76);
+
+    // PoE2 Maze verification: meaningful interior wall corridors (>=22% solid walls inside interior)
+    const maze = generateWorldMap('FIELD', 2, 'shadow_cavern', 424242);
+    let solidInterior = 0;
+    let totalInterior = 0;
+    for (let y = 4; y < maze.rows - 4; y += 1) {
+      for (let x = 4; x < maze.cols - 4; x += 1) {
+        totalInterior += 1;
+        if (maze.solidGrid[y][x]) solidInterior += 1;
+      }
+    }
+    expect(solidInterior / totalInterior).toBeGreaterThan(0.22);
+    expect(solidInterior / totalInterior).toBeLessThan(0.8);
   });
 
   it('generates randomized organic road networks with 5 camps, shrines, chests, and reachable portals', () => {

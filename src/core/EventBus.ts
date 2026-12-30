@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import type { ShrineKind } from '../config/arpgConfig';
 import type { TileCoord, ZoneId } from '../config/constants';
+import type { MonsterTag } from '../config/elementConfig';
 import type { EnvironmentState } from '../config/environmentConfig';
 
 export interface PlayerStatsPayload {
@@ -39,6 +40,7 @@ export interface BossStatsPayload {
   hp: number;
   maxHp: number;
   phase2: boolean;
+  monsterTag?: MonsterTag;
 }
 
 export interface MinimapCampDot {
@@ -63,6 +65,7 @@ export interface MinimapUpdatePayload {
   bossGate?: TileCoord;
   exploredGrid?: Uint8Array;
   exploredPct?: number;
+  solidGrid?: readonly (readonly boolean[])[];
   biomeFloorColor?: number;
   biomePathColor?: number;
 }

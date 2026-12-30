@@ -1,6 +1,7 @@
 import type Phaser from 'phaser';
+import { formatWeaknessHint } from '../config/elementConfig';
 import type { BossStatsPayload } from '../core/EventBus';
-import { t } from '../core/I18n';
+import { I18n, t } from '../core/I18n';
 import { escHtml, getUiLayer } from './UiDom';
 
 export class BossHud {
@@ -42,6 +43,7 @@ export class BossHud {
     const fgBar = hpPct > 0.5 ? '#2ec4b6' : hpPct <= 0.25 ? '#ef4444' : '#f4c542';
     const fgWidth = Math.round((hpPct > 0.5 ? (hpPct - 0.5) * 2 : hpPct * 2) * 100);
     const suffix = boss.phase2 ? ` ${t('boss.phase2')}` : '';
+    const weakTxt = boss.monsterTag ? formatWeaknessHint(boss.monsterTag, I18n.getLang()) : '';
 
     this.barEl.innerHTML = `
       <div class="as-boss-head">
@@ -49,7 +51,10 @@ export class BossHud {
           <img class="as-inline-px" src="assets/icons/raven/boss_skull.png" alt="" />
           ${escHtml(boss.name)}${escHtml(suffix)}
         </span>
-        <span style="color:${layerCol}">${layerTag}</span>
+        <span style="display:inline-flex;align-items:center;gap:8px">
+          ${weakTxt ? `<span style="font-size:10.5px;color:#7dd3fc;font-weight:700">${escHtml(weakTxt)}</span>` : ''}
+          <span style="color:${layerCol}">${layerTag}</span>
+        </span>
       </div>
       <div class="as-bar-track" style="background:${bgBar};height:14px">
         <div class="as-bar-fill" style="width:${fgWidth}%;background:${fgBar}"></div>
