@@ -22,7 +22,21 @@ export type VfxSpriteKey =
   | 'vfx_mist_wisp'
   | 'vfx_pixel_fire'
   | 'vfx_constellation'
-  | 'vfx_sun_pillar';
+  | 'vfx_sun_pillar'
+  | 'vfx_magic_fireball'
+  | 'vfx_magic_molten_spear'
+  | 'vfx_magic_explosion'
+  | 'vfx_magic_earth_spike'
+  | 'vfx_magic_rocks'
+  | 'vfx_magic_portal'
+  | 'vfx_magic_roots'
+  | 'vfx_magic_aura_ring'
+  | 'vfx_magic_laser'
+  | 'vfx_magic_starfall'
+  | 'vfx_magic_starfall_hit'
+  | 'vfx_magic_petrify'
+  | 'vfx_magic_heal'
+  | 'vfx_magic_blink';
 
 export interface VfxSheetSpec {
   readonly key: VfxSpriteKey;
@@ -58,6 +72,21 @@ export const VFX_SPRITE_SHEETS: readonly VfxSheetSpec[] = [
   { key: 'vfx_pixel_fire', path: 'assets/vfx/vfx_pixel_fire.png', frameWidth: 64, frameHeight: 64, frames: 12, fps: 16, loop: true },
   { key: 'vfx_constellation', path: 'assets/vfx/vfx_constellation.png', frameWidth: 96, frameHeight: 96, frames: 14, fps: 16 },
   { key: 'vfx_sun_pillar', path: 'assets/vfx/vfx_sun_pillar.png', frameWidth: 96, frameHeight: 96, frames: 14, fps: 15 },
+  // Pixel Magic Spell Effects (Foozle CC0 + Free Game Assets — 14 sheets)
+  { key: 'vfx_magic_fireball', path: 'assets/vfx/vfx_magic_fireball.png', frameWidth: 64, frameHeight: 64, frames: 10, fps: 20 },
+  { key: 'vfx_magic_molten_spear', path: 'assets/vfx/vfx_magic_molten_spear.png', frameWidth: 64, frameHeight: 64, frames: 12, fps: 24 },
+  { key: 'vfx_magic_explosion', path: 'assets/vfx/vfx_magic_explosion.png', frameWidth: 64, frameHeight: 64, frames: 7, fps: 20 },
+  { key: 'vfx_magic_earth_spike', path: 'assets/vfx/vfx_magic_earth_spike.png', frameWidth: 64, frameHeight: 64, frames: 9, fps: 20 },
+  { key: 'vfx_magic_rocks', path: 'assets/vfx/vfx_magic_rocks.png', frameWidth: 64, frameHeight: 64, frames: 10, fps: 20 },
+  { key: 'vfx_magic_portal', path: 'assets/vfx/vfx_magic_portal.png', frameWidth: 64, frameHeight: 64, frames: 10, fps: 16 },
+  { key: 'vfx_magic_roots', path: 'assets/vfx/vfx_magic_roots.png', frameWidth: 72, frameHeight: 72, frames: 8, fps: 18 },
+  { key: 'vfx_magic_aura_ring', path: 'assets/vfx/vfx_magic_aura_ring.png', frameWidth: 72, frameHeight: 72, frames: 8, fps: 20 },
+  { key: 'vfx_magic_laser', path: 'assets/vfx/vfx_magic_laser.png', frameWidth: 72, frameHeight: 72, frames: 8, fps: 22 },
+  { key: 'vfx_magic_starfall', path: 'assets/vfx/vfx_magic_starfall.png', frameWidth: 72, frameHeight: 72, frames: 4, fps: 16 },
+  { key: 'vfx_magic_starfall_hit', path: 'assets/vfx/vfx_magic_starfall_hit.png', frameWidth: 72, frameHeight: 72, frames: 4, fps: 18 },
+  { key: 'vfx_magic_petrify', path: 'assets/vfx/vfx_magic_petrify.png', frameWidth: 72, frameHeight: 72, frames: 8, fps: 18 },
+  { key: 'vfx_magic_heal', path: 'assets/vfx/vfx_magic_heal.png', frameWidth: 72, frameHeight: 72, frames: 8, fps: 16 },
+  { key: 'vfx_magic_blink', path: 'assets/vfx/vfx_magic_blink.png', frameWidth: 72, frameHeight: 72, frames: 6, fps: 22 },
 ];
 
 export function preloadVfxSprites(scene: Phaser.Scene): void {

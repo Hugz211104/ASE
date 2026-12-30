@@ -10,6 +10,7 @@ vi.mock('../core/EventBus', () => ({
 
 import { WorldTileKind } from '../config/constants';
 import { getUpgradeCost } from '../config/itemsConfig';
+import { ALL_ACTIVE_SKILLS, BOSS_DROP_SKILL_IDS } from '../config/skillsConfig';
 import { ALL_WEAPON_TYPES, getWeaponEvoStage, inferWeaponType } from '../config/weaponsConfig';
 import { WORLD_CONFIG } from '../config/worldConfig';
 import { generateWorldMap } from '../world/WorldMapGenerator';
@@ -237,39 +238,52 @@ describe('InventorySystem & Economy Logic', () => {
     expect(diffPaths).toBeGreaterThan(80);
   });
 
-  it('learns, auto-equips, ranks up, swaps, and persists Boss Skill Scrolls', () => {
+  it('learns, auto-equips, ranks up, swaps, and persists all 15 Boss Magic Skills with pixel icons', () => {
+    expect(ALL_ACTIVE_SKILLS).toHaveLength(15);
+    expect(BOSS_DROP_SKILL_IDS).toHaveLength(12);
+    for (const s of ALL_ACTIVE_SKILLS) {
+      expect(s.iconUrl).toBe(`assets/skills/${s.id}.png`);
+    }
+
     expect(InventorySystem.equippedSkills).toEqual({
       q: 'gale_dash',
       e: 'quad_nova',
       r: 'crimson_tempest',
     });
-    expect(InventorySystem.equipActiveSkill('thunder_blink')).toBe(false);
+    expect(InventorySystem.equipActiveSkill('fireball_volley')).toBe(false);
 
-    InventorySystem.addSkillScroll('thunder_blink', 2);
-    InventorySystem.addSkillScroll('meteor_cataclysm', 1);
-    expect(InventorySystem.getTotalScrollCount()).toBe(3);
+    InventorySystem.addSkillScroll('fireball_volley', 2);
+    InventorySystem.addSkillScroll('healing_sanctuary', 1);
+    InventorySystem.addSkillScroll('solar_laser_beam', 1);
+    expect(InventorySystem.getTotalScrollCount()).toBe(4);
 
     // First scroll learns & auto-equips to Q
-    const learnRes = InventorySystem.useSkillScroll('thunder_blink');
+    const learnRes = InventorySystem.useSkillScroll('fireball_volley');
     expect(learnRes).toEqual({ ok: true, learned: true, newRank: 1 });
-    expect(InventorySystem.equippedSkills.q).toBe('thunder_blink');
-    expect(InventorySystem.getSkillRank('thunder_blink')).toBe(1);
+    expect(InventorySystem.equippedSkills.q).toBe('fireball_volley');
+    expect(InventorySystem.getSkillRank('fireball_volley')).toBe(1);
 
     // Second scroll upgrades rank 1 -> 2
-    const upRes = InventorySystem.useSkillScroll('thunder_blink');
+    const upRes = InventorySystem.useSkillScroll('fireball_volley');
     expect(upRes).toEqual({ ok: true, learned: false, newRank: 2 });
-    expect(InventorySystem.getSkillRank('thunder_blink')).toBe(2);
-    expect(InventorySystem.getTotalScrollCount()).toBe(1);
+    expect(InventorySystem.getSkillRank('fireball_volley')).toBe(2);
+    expect(InventorySystem.getTotalScrollCount()).toBe(2);
+
+    // Learn E & R magic scrolls too
+    expect(InventorySystem.useSkillScroll('healing_sanctuary').learned).toBe(true);
+    expect(InventorySystem.equippedSkills.e).toBe('healing_sanctuary');
 
     // Can swap back to starter & persist via SaveSnapshot
     expect(InventorySystem.equipActiveSkill('gale_dash')).toBe(true);
     const snap = InventorySystem.toSnapshot();
     InventorySystem.initNewGame();
-    expect(InventorySystem.learnedSkills.has('thunder_blink')).toBe(false);
+    expect(InventorySystem.learnedSkills.has('fireball_volley')).toBe(false);
     expect(InventorySystem.loadSnapshot(snap)).toBe(false);
-    expect(InventorySystem.learnedSkills.has('thunder_blink')).toBe(true);
-    expect(InventorySystem.getSkillRank('thunder_blink')).toBe(2);
+    expect(InventorySystem.learnedSkills.has('fireball_volley')).toBe(true);
+    expect(InventorySystem.learnedSkills.has('healing_sanctuary')).toBe(true);
+    expect(InventorySystem.getSkillRank('fireball_volley')).toBe(2);
     expect(InventorySystem.equippedSkills.q).toBe('gale_dash');
-    expect(InventorySystem.skillScrolls.meteor_cataclysm).toBe(1);
+    expect(InventorySystem.equippedSkills.e).toBe('healing_sanctuary');
+    expect(InventorySystem.skillScrolls.solar_laser_beam).toBe(1);
   });
 });

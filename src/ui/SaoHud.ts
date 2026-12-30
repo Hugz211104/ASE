@@ -30,7 +30,7 @@ export class SaoHud {
   private readonly atkSpan: HTMLElement;
   private readonly wpnBox: HTMLElement;
   private readonly xpRow: HTMLElement;
-  private readonly skEls: Array<{ lbl: HTMLElement; fill: HTMLElement }> = [];
+  private readonly skEls: Array<{ lbl: HTMLElement; fill: HTMLElement; icon?: HTMLImageElement }> = [];
   private lastStats?: PlayerStatsPayload;
   private comboPopTimer?: number;
 
@@ -59,10 +59,10 @@ export class SaoHud {
       </div>
       <div class="as-hud-weapon" data-el="wpn"></div>
       <div class="as-skills">
-        <div class="as-skill"><div class="as-skill-lbl" data-sk="0"></div><div class="as-skill-bar"><div class="as-skill-fill" data-sf="0"></div></div></div>
-        <div class="as-skill"><div class="as-skill-lbl" data-sk="1"></div><div class="as-skill-bar"><div class="as-skill-fill" data-sf="1"></div></div></div>
-        <div class="as-skill"><div class="as-skill-lbl" data-sk="2"></div><div class="as-skill-bar"><div class="as-skill-fill" data-sf="2"></div></div></div>
-        <div class="as-skill"><div class="as-skill-lbl" data-sk="3"></div><div class="as-skill-bar"><div class="as-skill-fill" data-sf="3"></div></div></div>
+        <div class="as-skill"><div class="as-skill-top"><img class="as-hud-sk-icon" data-si="0" alt="" /><div class="as-skill-lbl" data-sk="0"></div></div><div class="as-skill-bar"><div class="as-skill-fill" data-sf="0"></div></div></div>
+        <div class="as-skill"><div class="as-skill-top"><img class="as-hud-sk-icon" data-si="1" alt="" /><div class="as-skill-lbl" data-sk="1"></div></div><div class="as-skill-bar"><div class="as-skill-fill" data-sf="1"></div></div></div>
+        <div class="as-skill"><div class="as-skill-top"><img class="as-hud-sk-icon" data-si="2" alt="" /><div class="as-skill-lbl" data-sk="2"></div></div><div class="as-skill-bar"><div class="as-skill-fill" data-sf="2"></div></div></div>
+        <div class="as-skill"><div class="as-skill-top"><div class="as-skill-lbl" data-sk="3"></div></div><div class="as-skill-bar"><div class="as-skill-fill" data-sf="3"></div></div></div>
       </div>
       <div class="as-xp-row" data-el="xprow"></div>`;
 
@@ -90,6 +90,7 @@ export class SaoHud {
       this.skEls.push({
         lbl: this.hudEl.querySelector(`[data-sk="${i}"]`)!,
         fill: this.hudEl.querySelector(`[data-sf="${i}"]`)!,
+        icon: this.hudEl.querySelector<HTMLImageElement>(`[data-si="${i}"]`) ?? undefined,
       });
     }
 
@@ -230,6 +231,11 @@ export class SaoHud {
       }
       const rankTag = rank > 1 ? `★${rank}` : '';
       const el = this.skEls[idx];
+      if (el.icon) {
+        if (el.icon.getAttribute('src') !== cfg.iconUrl) el.icon.setAttribute('src', cfg.iconUrl);
+        el.icon.style.borderColor = ready ? color : '#475569';
+        el.icon.classList.toggle('cd', !ready);
+      }
       el.lbl.textContent = ready ? `${readyLbl}${rankTag}` : `${slot.toUpperCase()} ${cdSec.toFixed(1)}s`;
       el.lbl.style.color = ready ? color : '#94a3b8';
       el.fill.style.width = `${Math.round((1 - ratio) * 100)}%`;

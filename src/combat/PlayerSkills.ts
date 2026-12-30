@@ -85,6 +85,24 @@ export class PlayerSkillController {
       return;
     }
 
+    if (id === 'fireball_volley') {
+      this.stateTimerMs = 100;
+      host.visual.setTint(0xfb923c);
+      this.vfx.spawnSonicLeapAura(host.body.center.x, host.body.center.y, 0xfb923c);
+      this.vfx.spawnTextPopup(host.body.center.x, host.y - 24, `🔥 ${this.labelFor(id)}!`, '#fb923c');
+      AudioManager.playSonicLeapWindup();
+      return;
+    }
+
+    if (id === 'molten_spear') {
+      this.stateTimerMs = 120;
+      host.visual.setTint(0xf97316);
+      this.vfx.spawnSonicLeapAura(host.body.center.x, host.body.center.y, 0xf97316);
+      this.vfx.spawnTextPopup(host.body.center.x, host.y - 24, `☄️ ${this.labelFor(id)}!`, '#f97316');
+      AudioManager.playSonicLeapWindup();
+      return;
+    }
+
     // Default: Gale Dash
     const cfg = BALANCE.swordSkill;
     const arch = WEAPON_ARCHETYPES[host.getMainWeaponType()];
@@ -100,6 +118,8 @@ export class PlayerSkillController {
   updateSonicLeap(host: PlayerActionHost, dt: number): void {
     if (this.activeSkillId === 'thunder_blink') { this.updateThunderBlink(host, dt); return; }
     if (this.activeSkillId === 'whirlwind_tempest') { this.updateWhirlwindTempest(host, dt); return; }
+    if (this.activeSkillId === 'fireball_volley') { this.updateFireballVolley(host, dt); return; }
+    if (this.activeSkillId === 'molten_spear') { this.updateMoltenSpear(host, dt); return; }
 
     const cfg = BALANCE.swordSkill;
     const arch = WEAPON_ARCHETYPES[host.getMainWeaponType()];
@@ -166,6 +186,7 @@ export class PlayerSkillController {
         const wb = host.body.world.bounds;
         const destX = Phaser.Math.Clamp(this.startX + Math.cos(this.lockedAngle) * 145, wb.left + 40, wb.right - 40);
         const destY = Phaser.Math.Clamp(this.startY + Math.sin(this.lockedAngle) * 145, wb.top + 40, wb.bottom - 40);
+        this.vfx.playSprite({ key: 'vfx_magic_blink', x: this.startX, y: this.startY, scale: 1.15, additive: true });
         this.vfx.playSprite({ key: 'vfx_sky_lightning', x: this.startX, y: this.startY - 12, scale: 1.05, additive: true });
         this.combat.drawLightningBolt(this.startX, this.startY, destX, destY, 0x38bdf8);
 
@@ -173,6 +194,7 @@ export class PlayerSkillController {
         host.body.reset(destX, destY);
         host.x = destX;
         host.y = destY;
+        this.vfx.playSprite({ key: 'vfx_magic_blink', x: destX, y: destY, scale: 1.25, additive: true });
         this.vfx.playSprite({ key: 'vfx_sky_lightning', x: destX, y: destY - 12, scale: 1.25, additive: true });
         this.vfx.spawnGroundCrack(destX, destY + 6, 34, 0x38bdf8);
         this.vfx.flashScreen(0x38bdf8, 0.22, 160);
@@ -240,7 +262,102 @@ export class PlayerSkillController {
     }
   }
 
-  // ==================== SLOT E (Quad Nova / Inferno Cataclysm / Glacial Lotus) ====================
+  private updateFireballVolley(host: PlayerActionHost, dt: number): void {
+    this.stateTimerMs -= dt;
+    if (this.phase === 'WINDUP') {
+      if (this.stateTimerMs <= 0) {
+        this.phase = 'ACTIVE';
+        this.startX = host.body.center.x;
+        this.startY = host.body.center.y;
+        this.stateTimerMs = 0;
+        AudioManager.playSonicLeapDash();
+      }
+      return;
+    }
+    if (this.phase === 'ACTIVE') {
+      if (this.stateTimerMs <= 0) {
+        const dist = 56 + this.stepIdx * 48;
+        const angles = [this.lockedAngle - 0.3, this.lockedAngle, this.lockedAngle + 0.3];
+        const isExplode = this.stepIdx === 2;
+        this.hitIds.clear();
+        for (const a of angles) {
+          const fx = this.startX + Math.cos(a) * dist;
+          const fy = this.startY + Math.sin(a) * dist;
+          this.vfx.playSprite({
+            key: isExplode ? 'vfx_magic_explosion' : 'vfx_magic_fireball',
+            x: fx,
+            y: fy,
+            scale: isExplode ? 1.2 : 1.05,
+            rotation: isExplode ? 0 : a,
+            additive: true,
+            depth: DEPTH.vfx + 3,
+          });
+          this.combat.performCircleHit(
+            fx, fy, isExplode ? 44 : 34,
+            host.getAttackDamage() * 1.15 * this.activeRankMult, 150, true, this.hitIds, host.getEnemies(), true, isExplode,
+            { isHeavy: isExplode, impactColor: 0xfb923c, impactCss: '#fb923c', hitstopMs: isExplode ? 52 : 20 },
+          );
+        }
+        if (isExplode) {
+          this.vfx.shakeCamera(160, 0.0085);
+          AudioManager.playHeavySlam();
+          this.phase = 'RECOVER';
+          this.stateTimerMs = 110;
+        } else {
+          this.stepIdx += 1;
+          this.stateTimerMs = 80;
+        }
+      }
+      return;
+    }
+    if (this.stateTimerMs <= 0) host.finishAction();
+  }
+
+  private updateMoltenSpear(host: PlayerActionHost, dt: number): void {
+    this.stateTimerMs -= dt;
+    if (this.phase === 'WINDUP') {
+      if (this.stateTimerMs <= 0) {
+        const ox = host.body.center.x;
+        const oy = host.body.center.y;
+        const dmg = host.getAttackDamage() * 3.0 * this.activeRankMult;
+        this.vfx.shakeCamera(210, 0.01);
+        this.vfx.flashScreen(0xf97316, 0.18, 160);
+        AudioManager.playVorpalThrust();
+        AudioManager.playHeavySlam();
+
+        // Pierce along 210px line with Molten Spear + Explosion bursts
+        for (let i = 1; i <= 5; i += 1) {
+          const dist = i * 42;
+          const px = ox + Math.cos(this.lockedAngle) * dist;
+          const py = oy + Math.sin(this.lockedAngle) * dist;
+          this.vfx.playSprite({
+            key: 'vfx_magic_molten_spear',
+            x: px,
+            y: py,
+            scale: 1.15,
+            rotation: this.lockedAngle + Math.PI / 2,
+            additive: true,
+            depth: DEPTH.vfx + 3,
+          });
+          if (i === 5) {
+            this.vfx.playSprite({ key: 'vfx_magic_explosion', x: px, y: py, scale: 1.35, additive: true, depth: DEPTH.vfx + 4 });
+            this.vfx.spawnGroundCrack(px, py + 4, 38, 0xf97316);
+          }
+          this.combat.performCircleHit(
+            px, py, 38,
+            dmg, 230, true, this.hitIds, host.getEnemies(), true, true,
+            { isHeavy: true, impactColor: 0xf97316, impactCss: '#fb923c', hitstopMs: 65 },
+          );
+        }
+        this.phase = 'RECOVER';
+        this.stateTimerMs = 130;
+      }
+      return;
+    }
+    if (this.stateTimerMs <= 0) host.finishAction();
+  }
+
+  // ==================== SLOT E (Quad Nova / Meteor / Glacial / Earth Spikes / Healing) ====================
   enterHorizontalSquare(host: PlayerActionHost): void {
     const id = InventorySystem.equippedSkills.e;
     this.activeSkillId = id;
@@ -278,6 +395,30 @@ export class PlayerSkillController {
       return;
     }
 
+    if (id === 'earth_spikes') {
+      const cur = host.getCursorWorldPos();
+      const dx = cur.x - host.body.center.x;
+      const dy = cur.y - host.body.center.y;
+      this.lockedAngle = Math.atan2(dy, dx);
+      this.startX = host.body.center.x;
+      this.startY = host.body.center.y;
+      this.stateTimerMs = 120;
+      host.visual.setTint(0xd97706);
+      this.vfx.spawnSonicLeapAura(this.startX, this.startY, 0xd97706);
+      this.vfx.spawnTextPopup(this.startX, host.y - 24, `🪨 ${this.labelFor(id)}!`, '#f59e0b');
+      AudioManager.playSonicLeapWindup();
+      return;
+    }
+
+    if (id === 'healing_sanctuary') {
+      this.stateTimerMs = 125;
+      host.visual.setTint(0x4ade80);
+      this.vfx.spawnSonicLeapAura(host.body.center.x, host.body.center.y, 0x4ade80);
+      this.vfx.spawnTextPopup(host.body.center.x, host.y - 24, `💚 ${this.labelFor(id)}!`, '#4ade80');
+      AudioManager.playParrySuccess();
+      return;
+    }
+
     // Default: Quad Nova
     const cfg = BALANCE.swordSkill2;
     const arch = WEAPON_ARCHETYPES[host.getMainWeaponType()];
@@ -292,6 +433,8 @@ export class PlayerSkillController {
   updateHorizontalSquare(host: PlayerActionHost, dt: number): void {
     if (this.activeSkillId === 'meteor_cataclysm') { this.updateMeteorCataclysm(host, dt); return; }
     if (this.activeSkillId === 'glacial_lotus') { this.updateGlacialLotus(host, dt); return; }
+    if (this.activeSkillId === 'earth_spikes') { this.updateEarthSpikes(host, dt); return; }
+    if (this.activeSkillId === 'healing_sanctuary') { this.updateHealingSanctuary(host, dt); return; }
 
     const cfg = BALANCE.swordSkill2;
     const arch = WEAPON_ARCHETYPES[host.getMainWeaponType()];
@@ -307,7 +450,10 @@ export class PlayerSkillController {
         this.vfx.spawnSquareEdge(this.sqCenterX, this.sqCenterY, this.lockedAngle, cfg.squareSize, this.stepIdx, arch.colors.slash);
         this.vfx.shakeCamera(isLast ? 170 : 75, isLast ? 0.0085 : 0.0045);
         AudioManager.playWeaponSlash(host.getMainWeaponType(), this.stepIdx, isLast);
-        if (isLast) AudioManager.playHeavySlam();
+        if (isLast) {
+          this.vfx.playSprite({ key: 'vfx_magic_aura_ring', x: this.sqCenterX, y: this.sqCenterY, scale: 1.35, additive: true, depth: DEPTH.vfx + 3 });
+          AudioManager.playHeavySlam();
+        }
         this.combat.performCircleHit(
           this.sqCenterX, this.sqCenterY, cfg.hitRadius + (isLast ? 8 : 0),
           host.getAttackDamage() * cfg.damagePerHitMult * (isLast ? 1.35 : 1) * this.activeRankMult, cfg.knockback, true, this.hitIds, host.getEnemies(), isLast, isLast,
@@ -329,7 +475,8 @@ export class PlayerSkillController {
         const tx = this.targetX;
         const ty = this.targetY;
         this.vfx.playSprite({ key: 'vfx_lava_pillar', x: tx, y: ty - 14, scale: 1.4, additive: true, depth: DEPTH.vfx + 3 });
-        this.vfx.playSprite({ key: 'vfx_boss_explosion', x: tx, y: ty, scale: 1.35, tint: 0xf97316, additive: true, depth: DEPTH.vfx + 2 });
+        this.vfx.playSprite({ key: 'vfx_magic_explosion', x: tx, y: ty, scale: 1.65, additive: true, depth: DEPTH.vfx + 3 });
+        this.vfx.playSprite({ key: 'vfx_magic_rocks', x: tx, y: ty + 4, scale: 1.35, depth: DEPTH.vfx + 2 });
         this.vfx.playSprite({ key: 'vfx_golden_quake', x: tx, y: ty + 6, scale: 1.25, depth: DEPTH.vfx + 1 });
         this.vfx.spawnGroundCrack(tx, ty + 6, 54, 0xf97316);
         this.vfx.spawnHeavyDebris(tx, ty, 0, 16, 0xfde047);
@@ -358,6 +505,7 @@ export class PlayerSkillController {
         const cx = host.body.center.x;
         const cy = host.body.center.y;
         this.vfx.playSprite({ key: 'vfx_frost_vortex', x: cx, y: cy, scale: 1.55, additive: true, depth: DEPTH.vfx + 2 });
+        this.vfx.playSprite({ key: 'vfx_magic_petrify', x: cx, y: cy, scale: 1.65, tint: 0x67e8f9, depth: DEPTH.vfx + 3 });
         this.vfx.playSprite({ key: 'vfx_constellation', x: cx, y: cy, scale: 1.35, tint: 0x67e8f9, additive: true, depth: DEPTH.vfx + 3 });
         this.vfx.spawnShockwave(cx, cy, 4.4, 0x67e8f9, 340, 16);
         this.vfx.flashScreen(0x67e8f9, 0.2, 180);
@@ -387,7 +535,77 @@ export class PlayerSkillController {
     if (this.stateTimerMs <= 0) host.finishAction();
   }
 
-  // ==================== SLOT R (Crimson/Flurry / Judgement of Heaven / Abyssal Cut) ====================
+  private updateEarthSpikes(host: PlayerActionHost, dt: number): void {
+    this.stateTimerMs -= dt;
+    if (this.phase === 'WINDUP') {
+      if (this.stateTimerMs <= 0) { this.phase = 'ACTIVE'; this.stateTimerMs = 0; }
+      return;
+    }
+    if (this.phase === 'ACTIVE') {
+      if (this.stateTimerMs <= 0) {
+        const dist = 36 + this.stepIdx * 36;
+        const px = this.startX + Math.cos(this.lockedAngle) * dist;
+        const py = this.startY + Math.sin(this.lockedAngle) * dist;
+        this.vfx.playSprite({ key: 'vfx_magic_earth_spike', x: px, y: py, scale: 1.25, depth: DEPTH.vfx + 3 });
+        this.vfx.playSprite({ key: 'vfx_magic_roots', x: px, y: py + 4, scale: 1.1, depth: DEPTH.vfx + 2 });
+        this.vfx.spawnGroundCrack(px, py + 6, 26, 0xd97706);
+        this.vfx.shakeCamera(110, 0.007);
+        AudioManager.playHeavySlam();
+
+        const enemies = host.getEnemies();
+        const prevCount = this.hitIds.size;
+        this.combat.performCircleHit(
+          px, py, 44,
+          host.getAttackDamage() * 2.95 * this.activeRankMult, 140, true, this.hitIds, enemies, true, true,
+          { isHeavy: true, impactColor: 0xd97706, impactCss: '#f59e0b', hitstopMs: 42 },
+        );
+        if (this.hitIds.size > prevCount) {
+          for (const e of enemies) {
+            if (e.alive && this.hitIds.has(e.enemyId)) {
+              e.applyStagger(1500);
+              this.vfx.spawnTextPopup(e.hitboxCenterX, e.y - 24, '🌿 TRÓI CHÂN!', '#f59e0b');
+            }
+          }
+        }
+        this.stepIdx += 1;
+        if (this.stepIdx >= 5) { this.phase = 'RECOVER'; this.stateTimerMs = 130; }
+        else this.stateTimerMs = 70;
+      }
+      return;
+    }
+    if (this.stateTimerMs <= 0) host.finishAction();
+  }
+
+  private updateHealingSanctuary(host: PlayerActionHost, dt: number): void {
+    this.stateTimerMs -= dt;
+    if (this.phase === 'WINDUP') {
+      if (this.stateTimerMs <= 0) {
+        const cx = host.body.center.x;
+        const cy = host.body.center.y;
+        const healAmt = Math.round(host.getMaxHp() * 0.3);
+        host.healFlat(healAmt);
+        host.refillGuardFull();
+        this.vfx.playSprite({ key: 'vfx_magic_heal', x: cx, y: cy - 4, scale: 1.55, additive: true, depth: DEPTH.vfx + 3 });
+        this.vfx.playSprite({ key: 'vfx_water_geyser', x: cx, y: cy - 8, scale: 1.25, tint: 0x86efac, additive: true, depth: DEPTH.vfx + 2 });
+        this.vfx.spawnShockwave(cx, cy, 3.8, 0x4ade80, 320, 14);
+        this.vfx.flashScreen(0x4ade80, 0.16, 170);
+        this.vfx.spawnTextPopup(cx, host.y - 26, `+${healAmt} HP & ĐẦY THỦ!`, '#4ade80');
+        AudioManager.playLevelUp();
+
+        this.combat.performCircleHit(
+          cx, cy, 86,
+          host.getAttackDamage() * 2.2 * this.activeRankMult, 310, true, this.hitIds, host.getEnemies(), true, true,
+          { isHeavy: true, impactColor: 0x4ade80, impactCss: '#4ade80', hitstopMs: 45 },
+        );
+        this.phase = 'RECOVER';
+        this.stateTimerMs = 120;
+      }
+      return;
+    }
+    if (this.stateTimerMs <= 0) host.finishAction();
+  }
+
+  // ==================== SLOT R (Crimson / Judgement / Abyssal / Solar Laser / Tidal) ====================
   enterUltimate(host: PlayerActionHost): void {
     const id = InventorySystem.equippedSkills.r;
     this.activeSkillId = id;
@@ -421,6 +639,28 @@ export class PlayerSkillController {
       return;
     }
 
+    if (id === 'solar_laser_beam') {
+      this.stateTimerMs = 190;
+      host.visual.setTint(0xfef08a);
+      this.vfx.spawnSonicLeapAura(host.body.center.x, host.body.center.y, 0xfef08a);
+      this.vfx.spawnTextPopup(host.body.center.x, host.y - 26, `☀️ ${this.labelFor(id)}!`, '#fef08a');
+      this.vfx.flashScreen(0xfef08a, 0.22, 200);
+      this.vfx.punchZoom(1.06, 220);
+      AudioManager.playUltimateCharge(false);
+      return;
+    }
+
+    if (id === 'tidal_cataclysm') {
+      this.stateTimerMs = 180;
+      host.visual.setTint(0x38bdf8);
+      this.vfx.spawnSonicLeapAura(host.body.center.x, host.body.center.y, 0x38bdf8);
+      this.vfx.spawnTextPopup(host.body.center.x, host.y - 26, `🌊 ${this.labelFor(id)}!`, '#38bdf8');
+      this.vfx.flashScreen(0x38bdf8, 0.2, 200);
+      this.vfx.punchZoom(1.06, 220);
+      AudioManager.playUltimateCharge(true);
+      return;
+    }
+
     // Default: Crimson Pierce / Tempest Flurry
     this.ultIsStarburst = host.hasDualBlades();
     if (this.ultIsStarburst) {
@@ -445,6 +685,8 @@ export class PlayerSkillController {
   updateUltimate(host: PlayerActionHost, dt: number): void {
     if (this.activeSkillId === 'judgement_of_heaven') { this.updateJudgement(host, dt); return; }
     if (this.activeSkillId === 'abyssal_void_slash') { this.updateAbyssalVoid(host, dt); return; }
+    if (this.activeSkillId === 'solar_laser_beam') { this.updateSolarLaser(host, dt); return; }
+    if (this.activeSkillId === 'tidal_cataclysm') { this.updateTidalCataclysm(host, dt); return; }
     if (this.ultIsStarburst) this.updateStarburst(host, dt);
     else this.updateVorpal(host, dt);
   }
@@ -476,8 +718,9 @@ export class PlayerSkillController {
           py = host.body.center.y + Math.sin(ang) * 72;
         }
         this.hitIds.clear();
-        this.vfx.playSprite({ key: 'vfx_sun_pillar', x: px, y: py - 18, scale: 1.35, additive: true, depth: DEPTH.vfx + 3 });
-        this.vfx.playSprite({ key: 'vfx_sky_lightning', x: px, y: py - 14, scale: 1.15, tint: 0xfacc15, additive: true, depth: DEPTH.vfx + 3 });
+        this.vfx.playSprite({ key: 'vfx_magic_starfall', x: px, y: py - 24, scale: 1.5, additive: true, depth: DEPTH.vfx + 4 });
+        this.vfx.playSprite({ key: 'vfx_magic_starfall_hit', x: px, y: py, scale: 1.55, additive: true, depth: DEPTH.vfx + 4 });
+        this.vfx.playSprite({ key: 'vfx_sun_pillar', x: px, y: py - 18, scale: 1.3, additive: true, depth: DEPTH.vfx + 3 });
         this.vfx.playSprite({ key: 'vfx_golden_quake', x: px, y: py + 6, scale: 1.0, depth: DEPTH.vfx + 1 });
         this.vfx.shakeCamera(160, 0.009);
         AudioManager.playThunder();
@@ -505,6 +748,7 @@ export class PlayerSkillController {
       if (this.stateTimerMs <= 0) {
         this.phase = 'ACTIVE';
         this.stateTimerMs = 0;
+        this.vfx.playSprite({ key: 'vfx_magic_portal', x: host.body.center.x, y: host.body.center.y, scale: 2.1, additive: true, depth: DEPTH.vfx + 2 });
       }
       return;
     }
@@ -540,6 +784,107 @@ export class PlayerSkillController {
         } else {
           this.stateTimerMs = 115;
         }
+      }
+      return;
+    }
+    if (this.stateTimerMs <= 0) host.finishAction();
+  }
+
+  private updateSolarLaser(host: PlayerActionHost, dt: number): void {
+    this.stateTimerMs -= dt;
+    if (this.phase === 'WINDUP') {
+      if (this.stateTimerMs <= 0) {
+        this.phase = 'ACTIVE';
+        this.stateTimerMs = 0;
+      }
+      return;
+    }
+    if (this.phase === 'ACTIVE') {
+      if (this.stateTimerMs <= 0) {
+        this.lockedAngle = host.getAimAngle();
+        host.visual.setFlipX(Math.cos(this.lockedAngle) < 0);
+        const ox = host.body.center.x;
+        const oy = host.body.center.y - 2;
+        const isLast = this.stepIdx === 3;
+        this.hitIds.clear();
+        this.vfx.shakeCamera(145, isLast ? 0.012 : 0.008);
+        if (isLast) this.vfx.flashScreen(0xfef08a, 0.24, 190);
+        AudioManager.playLightningZap();
+        if (isLast) AudioManager.playHeavySlam();
+
+        // Fire 5 segmented solar laser sprites stretching 280px along aim angle
+        for (let seg = 1; seg <= 5; seg += 1) {
+          const d = seg * 56 - 20;
+          const bx = ox + Math.cos(this.lockedAngle) * d;
+          const by = oy + Math.sin(this.lockedAngle) * d;
+          this.vfx.playSprite({
+            key: 'vfx_magic_laser',
+            x: bx,
+            y: by,
+            scaleX: 1.15,
+            scaleY: isLast ? 1.45 : 1.15,
+            rotation: this.lockedAngle,
+            tint: isLast ? 0xfacc15 : 0xfef08a,
+            additive: true,
+            depth: DEPTH.vfx + 4,
+          });
+          this.combat.performCircleHit(
+            bx, by, 42,
+            host.getAttackDamage() * 1.35 * this.activeRankMult, isLast ? 260 : 120, true, this.hitIds, host.getEnemies(), true, true,
+            { isHeavy: isLast, impactColor: 0xfef08a, impactCss: '#fef08a', hitstopMs: isLast ? 75 : 22 },
+          );
+        }
+        this.stepIdx += 1;
+        if (this.stepIdx >= 4) { this.phase = 'RECOVER'; this.stateTimerMs = 170; }
+        else this.stateTimerMs = 155;
+      }
+      return;
+    }
+    if (this.stateTimerMs <= 0) host.finishAction();
+  }
+
+  private updateTidalCataclysm(host: PlayerActionHost, dt: number): void {
+    this.stateTimerMs -= dt;
+    if (this.phase === 'WINDUP') {
+      if (this.stateTimerMs <= 0) {
+        this.phase = 'ACTIVE';
+        this.stateTimerMs = 0;
+      }
+      return;
+    }
+    if (this.phase === 'ACTIVE') {
+      if (this.stateTimerMs <= 0) {
+        const enemies = host.getEnemies().filter((e) => e.alive && Math.hypot(e.hitboxCenterX - host.body.center.x, e.hitboxCenterY - host.body.center.y) < 230);
+        let px: number;
+        let py: number;
+        if (enemies.length > 0) {
+          const tgt = enemies[this.stepIdx % enemies.length];
+          px = tgt.hitboxCenterX;
+          py = tgt.hitboxCenterY;
+        } else {
+          const ang = (Math.PI * 2 * this.stepIdx) / 6;
+          px = host.body.center.x + Math.cos(ang) * 78;
+          py = host.body.center.y + Math.sin(ang) * 78;
+        }
+        this.hitIds.clear();
+        this.vfx.playSprite({ key: 'vfx_water_geyser', x: px, y: py - 12, scale: 1.55, additive: true, depth: DEPTH.vfx + 4 });
+        this.vfx.playSprite({ key: 'vfx_water_splash', x: px, y: py + 4, scale: 1.35, additive: true, depth: DEPTH.vfx + 3 });
+        this.vfx.playSprite({ key: 'vfx_magic_rocks', x: px, y: py + 6, scale: 1.15, depth: DEPTH.vfx + 2 });
+        this.vfx.shakeCamera(140, 0.0085);
+        AudioManager.playHeavySlam();
+
+        const allEnemies = host.getEnemies();
+        this.combat.performCircleHit(
+          px, py, 66,
+          host.getAttackDamage() * 1.0 * this.activeRankMult, 175, true, this.hitIds, allEnemies, true, true,
+          { isHeavy: this.stepIdx === 5, impactColor: 0x38bdf8, impactCss: '#38bdf8', hitstopMs: 36 },
+        );
+        for (const e of allEnemies) {
+          if (e.alive && this.hitIds.has(e.enemyId)) e.applyStagger(1400);
+        }
+        this.stepIdx += 1;
+        if (this.stepIdx >= 6) { this.phase = 'RECOVER'; this.stateTimerMs = 160; }
+        else this.stateTimerMs = 120;
       }
       return;
     }

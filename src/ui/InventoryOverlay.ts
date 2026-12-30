@@ -313,7 +313,7 @@ export class InventoryOverlay {
       const cdSec = ((cfg.cooldownMs * getSkillRankCdMult(rank) * cdrMult) / 1000).toFixed(1);
       return `
         <div class="as-loadout-chip" style="border-color:${cfg.color}">
-          <span style="font-size:22px;line-height:1">${cfg.icon}</span>
+          <div class="as-skill-icon-box lg" style="border-color:${cfg.color}"><img src="${cfg.iconUrl}" alt="" /></div>
           <div style="flex:1;min-width:0">
             <div style="font-size:10.5px;font-weight:800;color:#94a3b8">${isVi ? `ĐANG GẮN Ô [${key.toUpperCase()}]` : `ACTIVE [${key.toUpperCase()}]`} • CD ${cdSec}s</div>
             <div style="font-size:13px;font-weight:800;color:${cfg.color};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">
@@ -339,7 +339,7 @@ export class InventoryOverlay {
                  ? (isVi ? 'TỐI ĐA' : 'MAXED')
                  : (isVi ? `NÂNG ★${rank + 1}` : `RANK ★${rank + 1}`);
              return `<button class="as-btn ${maxed ? 'disabled' : 'purple'}" style="padding:3px 9px;font-size:11.5px" data-learn-skill="${sid}">
-               ${cfg.icon} ${escHtml(isVi ? cfg.nameVi : cfg.nameEn)} (×${qty}) — ${btnLbl}
+               <img class="as-scroll-icon-sm" src="${cfg.iconUrl}" alt="" />${escHtml(isVi ? cfg.nameVi : cfg.nameEn)} (×${qty}) — ${btnLbl}
              </button>`;
            }).join('')}
          </div>`
@@ -387,8 +387,13 @@ export class InventoryOverlay {
         return `
           <div class="${cls}" style="border-color:${learned ? `${s.color}99` : '#334155'}">
             <div class="as-skill-hdr">
-              <div style="font-weight:800;font-size:13px;color:${s.color};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">
-                ${s.icon} ${escHtml(isVi ? s.nameVi : s.nameEn)}
+              <div style="display:flex;align-items:center;gap:8px;min-width:0;flex:1">
+                <div class="as-skill-icon-box" style="border-color:${learned ? s.color : '#475569'}">
+                  <img src="${s.iconUrl}" alt="" style="${learned ? '' : 'filter:grayscale(0.55) brightness(0.82)'}" />
+                </div>
+                <div style="font-weight:800;font-size:12.5px;color:${s.color};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">
+                  ${escHtml(isVi ? s.nameVi : s.nameEn)}
+                </div>
               </div>
               ${statusBadge}
             </div>
