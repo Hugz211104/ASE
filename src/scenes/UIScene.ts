@@ -3,22 +3,26 @@ import { AudioManager } from '../audio/AudioManager';
 import { BgmSynth } from '../audio/BgmSynth';
 import { GAME_HEIGHT, GAME_WIDTH, SCENE_KEYS, type ZoneId } from '../config/constants';
 import { EventBus, type BossStatsPayload, type MinimapUpdatePayload, type PlayerStatsPayload } from '../core/EventBus';
+import { t } from '../core/I18n';
 import { BlacksmithOverlay } from '../ui/BlacksmithOverlay';
 import { FloorSelectOverlay } from '../ui/FloorSelectOverlay';
 import { InventoryOverlay } from '../ui/InventoryOverlay';
 import { SaoHud } from '../ui/SaoHud';
 import { SaoOverlays } from '../ui/SaoOverlays';
+import { UI_FONT } from '../ui/UiHelpers';
 import { WorldMinimap } from '../ui/WorldMinimap';
 
 export class UIScene extends Phaser.Scene {
   private minimap!: WorldMinimap;
   private toastText!: Phaser.GameObjects.Text;
+  private controlsText!: Phaser.GameObjects.Text;
   private saoHud!: SaoHud;
   private overlays!: SaoOverlays;
   private inventoryOverlay!: InventoryOverlay;
   private blacksmithOverlay!: BlacksmithOverlay;
   private floorSelectOverlay!: FloorSelectOverlay;
   private toastTween?: Phaser.Tweens.Tween;
+  private lastZonePayload?: { zone: ZoneId; floor: number; biomeName: string };
 
   private readonly onTabPrevent = (e: KeyboardEvent): void => {
     if (e.key === 'Tab') { e.preventDefault(); this.toggleModal('inventory'); }
@@ -40,17 +44,38 @@ export class UIScene extends Phaser.Scene {
       () => { this.overlays.hideGameOver(); EventBus.emit('world:respawn_town', {}); },
     );
 
-    this.add
-      .text(8, GAME_HEIGHT - 17, 'WASD | LMB/J:Atk | RMB:Parry | M4/C:Block | Q/E/R | 1:Pot | Space:Dash | F:Use | I/Tab:Bag | T:Town | ESC', {
-        fontFamily: 'monospace', fontSize: '8px', color: '#cbd5e1', backgroundColor: '#0d121fcc', padding: { x: 4, y: 2 },
+    this.controlsText = this.add
+      .text(GAME_WIDTH / 2, GAME_HEIGHT - 12, t('hud.controls'), {
+        fontFamily: UI_FONT,
+        fontSize: '8.5px',
+        fontStyle: 'bold',
+        color: '#e2e8f0',
+        stroke: '#050811',
+        strokeThickness: 2,
+        backgroundColor: '#0b1224dd',
+        padding: { x: 6, y: 2 },
       })
-      .setScrollFactor(0).setDepth(20);
+      .setResolution(2)
+      .setOrigin(0.5, 0.5)
+      .setScrollFactor(0)
+      .setDepth(20);
 
     this.toastText = this.add
-      .text(GAME_WIDTH / 2, 48, '', {
-        fontFamily: 'monospace', fontSize: '10px', color: '#f8fafc', backgroundColor: '#0d121fe6', padding: { x: 10, y: 4 },
+      .text(GAME_WIDTH / 2, 46, '', {
+        fontFamily: UI_FONT,
+        fontSize: '10.5px',
+        fontStyle: 'bold',
+        color: '#f8fafc',
+        stroke: '#050811',
+        strokeThickness: 3,
+        backgroundColor: '#0b1224ee',
+        padding: { x: 10, y: 4 },
       })
-      .setOrigin(0.5, 0).setAlpha(0).setScrollFactor(0).setDepth(85);
+      .setResolution(2)
+      .setOrigin(0.5, 0)
+      .setAlpha(0)
+      .setScrollFactor(0)
+      .setDepth(85);
 
     window.addEventListener('keydown', this.onTabPrevent);
     this.input.keyboard?.on('keydown-ESC', this.handleEscKey, this);
@@ -69,6 +94,7 @@ export class UIScene extends Phaser.Scene {
     EventBus.on('ui:open_blacksmith', this.handleOpenSmith, this);
     EventBus.on('ui:open_floor_select', this.handleOpenFloor, this);
     EventBus.on('inventory:changed', this.handleInventoryChanged, this);
+    EventBus.on('lang:changed', this.handleLangChanged, this);
     EventBus.on('ui:toast', this.handleToastEvent, this);
 
     const z = EventBus.getLastZone(); if (z) this.handleZoneChanged(z);
@@ -90,6 +116,17 @@ export class UIScene extends Phaser.Scene {
     this.blacksmithOverlay.refreshIfOpen();
   }
 
+  private handleLangChanged(): void {
+    this.controlsText.setText(t('hud.controls'));
+    this.saoHud.refreshLang();
+    this.minimap.refreshLang();
+    this.overlays.refreshLang();
+    this.inventoryOverlay.refreshIfOpen();
+    this.blacksmithOverlay.refreshIfOpen();
+    this.floorSelectOverlay.refreshIfOpen();
+    if (this.lastZonePayload) this.updateZoneLabel(this.lastZonePayload);
+  }
+
   private anyModalOpen(): boolean {
     return this.inventoryOverlay.isOpen || this.blacksmithOverlay.isOpen || this.floorSelectOverlay.isOpen;
   }
@@ -102,11 +139,7 @@ export class UIScene extends Phaser.Scene {
 
   private handleEscKey(): void {
     if (this.overlays.isGameOver) return;
-    if (this.anyModalOpen()) {
-      this.closeAllModals();
-      this.setGamePaused(false);
-      return;
-    }
+    if (this.anyModalOpen()) { this.closeAllModals(); this.setGamePaused(false); return; }
     this.togglePause(!this.overlays.isPaused);
   }
 
@@ -146,9 +179,15 @@ export class UIScene extends Phaser.Scene {
     }
   }
 
+  private updateZoneLabel(p: { zone: ZoneId; floor: number; biomeName: string }): void {
+    const biomeTxt = p.zone === 'TOWN' ? t('biome.safe') : p.zone === 'BOSS_ARENA' ? t('biome.boss', { floor: p.floor }) : t(`biome.${(p.floor - 1) % 3}`);
+    this.saoHud.setZoneLabel(`${t(`zone.${p.zone}`)} • T${p.floor} • ${biomeTxt}`);
+  }
+
   private handleZoneChanged(payload: { zone: ZoneId; floor: number; biomeName: string }): void {
+    this.lastZonePayload = payload;
     this.overlays.hideGameOver(); this.overlays.hidePause(); this.closeAllModals();
-    this.saoHud.setZoneLabel(`${payload.zone} • F${payload.floor} • ${payload.biomeName}`);
+    this.updateZoneLabel(payload);
   }
   private handleMinimapUpdate(p: MinimapUpdatePayload): void { this.minimap.draw(p); }
   private handlePlayerStats(s: PlayerStatsPayload): void { this.saoHud.drawPlayerHud(s); }
@@ -161,7 +200,7 @@ export class UIScene extends Phaser.Scene {
   private handleToastEvent(p: { message: string; color: string }): void {
     this.toastTween?.stop();
     this.toastText.setText(p.message).setColor(p.color).setAlpha(1);
-    this.toastTween = this.tweens.add({ targets: this.toastText, alpha: 0, delay: 1600, duration: 500 });
+    this.toastTween = this.tweens.add({ targets: this.toastText, alpha: 0, delay: 1700, duration: 500 });
   }
 
   private cleanup(): void {
@@ -182,6 +221,7 @@ export class UIScene extends Phaser.Scene {
     EventBus.off('ui:open_blacksmith', this.handleOpenSmith, this);
     EventBus.off('ui:open_floor_select', this.handleOpenFloor, this);
     EventBus.off('inventory:changed', this.handleInventoryChanged, this);
+    EventBus.off('lang:changed', this.handleLangChanged, this);
     EventBus.off('ui:toast', this.handleToastEvent, this);
     this.toastTween?.stop();
     this.inventoryOverlay.destroy(); this.blacksmithOverlay.destroy(); this.floorSelectOverlay.destroy();

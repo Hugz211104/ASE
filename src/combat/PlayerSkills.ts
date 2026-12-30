@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { AudioManager } from '../audio/AudioManager';
 import { BALANCE } from '../config/balance';
 import { TEXTURE_KEYS } from '../config/constants';
+import { t } from '../core/I18n';
 import type { CombatSystem } from './CombatSystem';
 import type { PlayerActionHost } from './PlayerActions';
 import type { VfxManager } from './VfxManager';
@@ -55,6 +56,7 @@ export class PlayerSkillController {
         this.startY = host.body.center.y;
         host.body.setVelocity(Math.cos(this.lockedAngle) * cfg.dashSpeed, Math.sin(this.lockedAngle) * cfg.dashSpeed);
         this.vfx.shakeCamera(BALANCE.vfx.skillShakeMs, BALANCE.vfx.skillShakeIntensity);
+        this.vfx.spawnDustPuff(this.startX, this.startY + 4, 6);
         this.vfx.spawnSlashArc(this.startX, this.startY - 4, this.lockedAngle, 52, 130, false, true);
         AudioManager.playSonicLeapDash();
       }
@@ -137,14 +139,14 @@ export class PlayerSkillController {
       this.stateTimerMs = BALANCE.ultimate.starburst.windupMs;
       host.visual.setTint(0x90e0ef);
       this.vfx.spawnSonicLeapAura(host.body.center.x, host.body.center.y, 0xe0fbfc);
-      this.vfx.spawnTextPopup(host.body.center.x, host.y - 24, 'TEMPEST FLURRY!', '#4cc9f0');
+      this.vfx.spawnTextPopup(host.body.center.x, host.y - 24, t('combat.flurry'), '#4cc9f0');
     } else {
       this.stateTimerMs = BALANCE.ultimate.vorpal.windupMs;
       host.visual.setTint(0xff4d6d);
       host.sword.setTint(0xffccd5);
       this.placeBlade(host.sword, host.visual.flipX ? -4 : 4, 2, this.lockedAngle, 8, 1.38);
       this.vfx.spawnSonicLeapAura(host.body.center.x, host.body.center.y, 0xe63946);
-      this.vfx.spawnTextPopup(host.body.center.x, host.y - 24, 'CRIMSON PIERCE!', '#ff4d6d');
+      this.vfx.spawnTextPopup(host.body.center.x, host.y - 24, t('combat.pierce'), '#ff4d6d');
     }
     AudioManager.playUltimateCharge(this.ultIsStarburst);
   }

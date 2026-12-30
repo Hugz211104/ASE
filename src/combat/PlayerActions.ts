@@ -153,9 +153,9 @@ export class PlayerActionController {
     const cy = host.body.center.y - 4;
     if (!this.slashFired && this.stateElapsedMs >= activeStart) {
       this.slashFired = true;
-      this.vfx.spawnSlashArc(cx, cy, this.lockedAngle, step.range, step.arcDeg, step.flipArc, isFinisher || host.getUpgradeGlowTier() >= 2, this.getSlashColor(host, useOff));
+      this.vfx.spawnSlashArc(cx, cy, this.lockedAngle, step.range, step.arcDeg, step.flipArc, isFinisher || host.getUpgradeGlowTier() >= 2, this.getSlashColor(host, useOff), host.getUpgradeGlowTier());
       if (host.hasDualBlades() && isFinisher) {
-        this.vfx.spawnSlashArc(cx, cy, this.lockedAngle, step.range, step.arcDeg, !step.flipArc, true, this.getSlashColor(host, true));
+        this.vfx.spawnSlashArc(cx, cy, this.lockedAngle, step.range, step.arcDeg, !step.flipArc, true, this.getSlashColor(host, true), host.getUpgradeGlowTier());
       }
     }
 
@@ -185,6 +185,7 @@ export class PlayerActionController {
     host.animator.setActionPose(Math.cos(this.lockedAngle) < 0 ? -15 : 15, 0.96);
     host.body.setVelocity(Math.cos(this.lockedAngle) * cfg.speed, Math.sin(this.lockedAngle) * cfg.speed);
     host.visual.setAlpha(0.75);
+    this.vfx.spawnDustPuff(host.body.center.x, host.body.center.y + 4, 5);
     AudioManager.playDash();
   }
 

@@ -5,6 +5,7 @@ import type { VfxManager } from '../combat/VfxManager';
 import { TEXTURE_KEYS, type Boss2State } from '../config/constants';
 import { ENEMY_BALANCE } from '../config/enemyBalance';
 import { EventBus } from '../core/EventBus';
+import { t } from '../core/I18n';
 import { StateMachine } from '../core/StateMachine';
 import { EnemyBase } from './EnemyBase';
 import type { Player } from './Player';
@@ -256,7 +257,8 @@ export class BossFloor2 extends EnemyBase {
       if (p && Math.hypot(p.hitboxCenterX - this.hitboxCenterX, p.hitboxCenterY - this.hitboxCenterY) <= ENEMY_BALANCE.bossFloor2.eruptions.roarRadius) {
         p.takeDamage(this.dmg(10), this.hitboxCenterX, this.hitboxCenterY, this);
       }
-      EventBus.emit('ui:toast', { message: 'AZURATH ENRAGED — PHASE 2!', color: '#60a5fa' });
+      this.activeVfx?.spawnShockwave(this.hitboxCenterX, this.hitboxCenterY, 4.2, 0x38bdf8, 360, 16);
+      EventBus.emit('ui:toast', { message: t('boss.enraged', { name: ENEMY_BALANCE.bossFloor2.name }), color: '#60a5fa' });
     }
     this.emitBossStats(this.isAlive);
   }

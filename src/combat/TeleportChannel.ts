@@ -3,6 +3,7 @@ import { AudioManager } from '../audio/AudioManager';
 import { BALANCE } from '../config/balance';
 import { DEPTH } from '../config/constants';
 import { EventBus } from '../core/EventBus';
+import { t } from '../core/I18n';
 import type { Player } from '../entities/Player';
 
 export class TeleportChannel {
@@ -29,7 +30,7 @@ export class TeleportChannel {
     this.startHp = player.currentHp;
     this.g.setVisible(true);
     AudioManager.playSonicLeapWindup();
-    EventBus.emit('ui:toast', { message: 'Channeling Teleport Crystal (1.5s)...', color: '#4cc9f0' });
+    EventBus.emit('ui:toast', { message: t('toast.tp_channel'), color: '#4cc9f0' });
   }
 
   cancel(notify = true): void {
@@ -37,7 +38,7 @@ export class TeleportChannel {
     this.active = false;
     this.elapsedMs = 0;
     this.g.clear().setVisible(false);
-    if (notify) EventBus.emit('ui:toast', { message: 'Teleport Interrupted!', color: '#f87171' });
+    if (notify) EventBus.emit('ui:toast', { message: t('toast.tp_cancel'), color: '#f87171' });
   }
 
   update(deltaMs: number, player: Player): void {

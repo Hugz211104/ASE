@@ -3,7 +3,25 @@ import { AudioManager } from '../audio/AudioManager';
 import { BALANCE } from '../config/balance';
 import { TEXTURE_KEYS } from '../config/constants';
 import type { BossStatsPayload, PlayerStatsPayload } from '../core/EventBus';
+import { t } from '../core/I18n';
 import { BossHud } from './BossHud';
+import { UI_FONT } from './UiHelpers';
+
+function hudText(scene: Phaser.Scene, x: number, y: number, text: string, size: string, color: string, bold = false): Phaser.GameObjects.Text {
+  return scene.add
+    .text(x, y, text, {
+      fontFamily: UI_FONT,
+      fontSize: size,
+      fontStyle: bold ? 'bold' : 'normal',
+      color,
+      stroke: '#050811',
+      strokeThickness: 2,
+      padding: { top: 2, bottom: 2 },
+    })
+    .setResolution(2)
+    .setScrollFactor(0)
+    .setDepth(21);
+}
 
 export class SaoHud {
   private readonly hudGraphics: Phaser.GameObjects.Graphics;
@@ -21,6 +39,7 @@ export class SaoHud {
   private readonly bossHud: BossHud;
 
   private lastPlayerStats?: PlayerStatsPayload;
+  private hpTrailRatio = 1;
   private blinkClock = 0;
   private blinkRedDim = false;
 
@@ -28,36 +47,32 @@ export class SaoHud {
     this.hudGraphics = scene.add.graphics().setScrollFactor(0).setDepth(20);
     this.bossHud = new BossHud(scene);
 
-    this.nameFloorText = scene.add
-      .text(18, 10, 'KAEL • F1', { fontFamily: 'monospace', fontSize: '9.5px', fontStyle: 'bold', color: '#e0fbfc' })
-      .setScrollFactor(0).setDepth(21);
-    this.hpText = scene.add
-      .text(18, 40, '100/100', { fontFamily: 'monospace', fontSize: '8px', color: '#cbd5e1' })
-      .setScrollFactor(0).setDepth(21);
-    this.statsText = scene.add
-      .text(118, 40, 'ATK:18 CRIT:5%', { fontFamily: 'monospace', fontSize: '8px', color: '#f4c542' })
-      .setScrollFactor(0).setDepth(21);
+    this.nameFloorText = hudText(scene, 18, 9, 'KAEL • T1', '10px', '#e0fbfc', true);
+    this.hpText = hudText(scene, 18, 41, '100/100', '8.5px', '#f1f5f9', true);
+    this.statsText = hudText(scene, 118, 41, '', '8.5px', '#fde047', true);
 
     this.skillIcon = scene.add
-      .image(25, 62, TEXTURE_KEYS.iconSonicLeap)
+      .image(25, 65, TEXTURE_KEYS.iconSonicLeap)
       .setDisplaySize(16, 16)
-      .setScrollFactor(0).setDepth(21);
+      .setScrollFactor(0)
+      .setDepth(21);
 
-    this.skill1Text = scene.add.text(36, 52, 'Q:GALE', { fontFamily: 'monospace', fontSize: '8px', color: '#4cc9f0' }).setScrollFactor(0).setDepth(21);
-    this.skill2Text = scene.add.text(88, 52, 'E:NOVA', { fontFamily: 'monospace', fontSize: '8px', color: '#2ec4b6' }).setScrollFactor(0).setDepth(21);
-    this.skill3Text = scene.add.text(140, 52, 'R:PRCE', { fontFamily: 'monospace', fontSize: '8px', color: '#ff4d6d' }).setScrollFactor(0).setDepth(21);
-    this.potText = scene.add.text(196, 52, '1:P(2)', { fontFamily: 'monospace', fontSize: '8px', color: '#86efac' }).setScrollFactor(0).setDepth(21);
+    this.skill1Text = hudText(scene, 37, 54, '', '8px', '#4cc9f0', true);
+    this.skill2Text = hudText(scene, 95, 54, '', '8px', '#2ec4b6', true);
+    this.skill3Text = hudText(scene, 155, 54, '', '8px', '#ff4d6d', true);
+    this.potText = hudText(scene, 217, 54, '', '8px', '#86efac', true);
 
-    this.zoneLabelText = scene.add
-      .text(10, 82, 'TOWN • SAFE ZONE', { fontFamily: 'monospace', fontSize: '8px', color: '#94a3b8', backgroundColor: '#0d121fcc', padding: { x: 5, y: 2 } })
-      .setScrollFactor(0).setDepth(21);
+    this.zoneLabelText = hudText(scene, 10, 86, '', '8.5px', '#cbd5e1', true)
+      .setBackgroundColor('#0b1224dd')
+      .setPadding(6, 2, 6, 2);
 
     this.muteBg = scene.add
-      .rectangle(224, 17, 36, 14, 0x111a2e, 0.9)
-      .setStrokeStyle(1, 0x4cc9f0, 0.65)
-      .setScrollFactor(0).setDepth(21)
+      .rectangle(246, 17, 36, 15, 0x132038, 0.95)
+      .setStrokeStyle(1.2, 0x4cc9f0, 0.85)
+      .setScrollFactor(0)
+      .setDepth(21)
       .setInteractive({ useHandCursor: true });
-    this.muteText = scene.add.text(224, 17, 'SFX', { fontFamily: 'monospace', fontSize: '8px', color: '#4cc9f0' }).setOrigin(0.5).setScrollFactor(0).setDepth(22);
+    this.muteText = hudText(scene, 246, 17, 'ÂM', '8px', '#4cc9f0', true).setOrigin(0.5).setDepth(22);
 
     this.muteBg.on('pointerdown', () => {
       AudioManager.unlock();
@@ -69,24 +84,39 @@ export class SaoHud {
 
   refreshMuteBadge(): void {
     const muted = AudioManager.isMuted;
-    this.muteText.setText(muted ? 'MUTE' : 'SFX').setColor(muted ? '#f87171' : '#4cc9f0');
-    this.muteBg.setStrokeStyle(1, muted ? 0xf87171 : 0x4cc9f0, 0.75);
+    this.muteText.setText(muted ? t('hud.mute') : t('hud.sfx')).setColor(muted ? '#f87171' : '#4cc9f0');
+    this.muteBg.setStrokeStyle(1.2, muted ? 0xf87171 : 0x4cc9f0, 0.85);
+  }
+
+  refreshLang(): void {
+    this.refreshMuteBadge();
+    if (this.lastPlayerStats) this.drawPlayerHud(this.lastPlayerStats);
+    this.bossHud.refreshLang();
   }
 
   update(deltaMs: number): void {
     if (!this.lastPlayerStats) return;
-    const ratio = this.lastPlayerStats.hp / Math.max(1, this.lastPlayerStats.maxHp);
+    const ratio = Math.max(0, Math.min(1, this.lastPlayerStats.hp / Math.max(1, this.lastPlayerStats.maxHp)));
+    let dirty = false;
+    if (this.hpTrailRatio > ratio) {
+      this.hpTrailRatio = Math.max(ratio, this.hpTrailRatio - (deltaMs / 1000) * 0.45);
+      dirty = true;
+    } else if (this.hpTrailRatio < ratio) {
+      this.hpTrailRatio = ratio;
+    }
+
     if (ratio > 0 && ratio < BALANCE.hud.hpLowPct) {
       this.blinkClock += deltaMs;
       if (this.blinkClock >= BALANCE.hud.lowHpBlinkMs) {
         this.blinkClock = 0;
         this.blinkRedDim = !this.blinkRedDim;
-        this.drawPlayerHud(this.lastPlayerStats);
+        dirty = true;
       }
     } else if (this.blinkRedDim) {
       this.blinkRedDim = false;
-      this.drawPlayerHud(this.lastPlayerStats);
+      dirty = true;
     }
+    if (dirty) this.drawPlayerHud(this.lastPlayerStats);
   }
 
   setZoneLabel(text: string): void { this.zoneLabelText.setText(text); }
@@ -96,49 +126,61 @@ export class SaoHud {
     const g = this.hudGraphics;
     g.clear();
 
-    const x = 10; const y = 8; const w = 242; const h = 71; const cut = 10;
-    g.fillStyle(0x0b1020, 0.87).beginPath();
-    g.moveTo(x, y).lineTo(x + w - cut, y).lineTo(x + w, y + cut).lineTo(x + w, y + h).lineTo(x + cut, y + h).lineTo(x, y + h - cut);
-    g.closePath().fillPath();
-    g.lineStyle(1.5, 0x4cc9f0, 0.8).strokePath();
-    g.lineStyle(1, 0x4cc9f0, 0.35).lineBetween(18, 24, x + w - 12, 24);
+    const x = 10; const y = 7; const w = 264; const h = 75; const cut = 10;
+    // Drop shadow + glass panel
+    g.fillStyle(0x02040a, 0.55).beginPath()
+      .moveTo(x + 2, y + 2).lineTo(x + w - cut + 2, y + 2).lineTo(x + w + 2, y + cut + 2)
+      .lineTo(x + w + 2, y + h + 2).lineTo(x + cut + 2, y + h + 2).lineTo(x + 2, y + h - cut + 2)
+      .closePath().fillPath();
 
-    const dualTag = stats.dualBlades ? ' [DUAL]' : '';
+    g.fillStyle(0x0b1224, 0.92).beginPath()
+      .moveTo(x, y).lineTo(x + w - cut, y).lineTo(x + w, y + cut)
+      .lineTo(x + w, y + h).lineTo(x + cut, y + h).lineTo(x, y + h - cut)
+      .closePath().fillPath();
+    g.lineStyle(1.5, 0x4cc9f0, 0.88).strokePath();
+    g.lineStyle(1, 0x4cc9f0, 0.35).lineBetween(18, 25, x + w - 12, 25);
+
+    const dualTag = stats.dualBlades ? ` ${t('hud.dual')}` : '';
     this.nameFloorText.setText(`${stats.playerName} • F${stats.floor}${dualTag}`);
 
     const hpRatio = Math.max(0, Math.min(1, stats.hp / Math.max(1, stats.maxHp)));
-    let hpColor = 0x52b788;
+    let hpColor = 0x22c55e;
     if (hpRatio < BALANCE.hud.hpLowPct) hpColor = this.blinkRedDim ? 0x9b2226 : 0xff2a54;
-    else if (hpRatio <= BALANCE.hud.hpHighPct) hpColor = 0xf4c542;
-    this.fillBeveledBar(g, 18, 26, 222, 7, 1, 0x1e293b, 0.95);
-    if (hpRatio > 0) this.fillBeveledBar(g, 18, 26, 222, 7, hpRatio, hpColor, 1);
+    else if (hpRatio <= BALANCE.hud.hpHighPct) hpColor = 0xfacc15;
+
+    this.fillBeveledBar(g, 18, 28, 244, 8, 1, 0x1e293b, 0.98);
+    if (this.hpTrailRatio > hpRatio) this.fillBeveledBar(g, 18, 28, 244, 8, this.hpTrailRatio, 0xf8fafc, 0.78);
+    if (hpRatio > 0) {
+      this.fillBeveledBar(g, 18, 28, 244, 8, hpRatio, hpColor, 1);
+      this.fillBeveledBar(g, 18, 28, 244, 2, hpRatio, 0xffffff, 0.25);
+    }
 
     const guardRatio = Math.max(0, Math.min(1, stats.guard / Math.max(1, stats.maxGuard)));
-    this.fillBeveledBar(g, 18, 35, 222, 3, 1, 0x1e293b, 0.95);
-    this.fillBeveledBar(g, 18, 35, 222, 3, guardRatio, stats.guardBroken ? 0xe63946 : 0x7dd3fc, 1);
+    this.fillBeveledBar(g, 18, 38, 244, 3, 1, 0x1e293b, 0.95);
+    this.fillBeveledBar(g, 18, 38, 244, 3, guardRatio, stats.guardBroken ? 0xe63946 : 0x38bdf8, 1);
 
-    const guardNote = stats.guardBroken ? ' BRK!' : '';
-    this.hpText.setText(`${stats.hp}/${stats.maxHp}${guardNote}`).setColor(stats.guardBroken ? '#ff6b6b' : '#cbd5e1');
-    this.statsText.setText(`ATK:${stats.atk} CRIT:${Math.round(stats.critChance * 100)}%`);
+    const guardNote = stats.guardBroken ? ` ${t('hud.break')}` : '';
+    this.hpText.setText(`${stats.hp}/${stats.maxHp}${guardNote}`).setColor(stats.guardBroken ? '#ff6b6b' : '#f1f5f9');
+    this.statsText.setText(`${t('hud.atk')}:${stats.atk}  ${t('hud.crit')}:${Math.round(stats.critChance * 100)}%`);
 
-    this.drawSkillSlot(g, 36, 65, 46, stats.skillCooldownRatio, stats.skillReady, 0x4cc9f0);
+    this.drawSkillSlot(g, 37, 70, 52, stats.skillCooldownRatio, stats.skillReady, 0x4cc9f0);
     this.skillIcon.setAlpha(stats.skillReady ? 1 : 0.45);
-    this.skill1Text.setText(stats.skillReady ? 'Q:GALE' : `Q ${(stats.skillCooldownRatio * BALANCE.swordSkill.cooldownMs / 1000).toFixed(1)}s`).setColor(stats.skillReady ? '#4cc9f0' : '#94a3b8');
+    this.skill1Text.setText(stats.skillReady ? t('hud.q') : `Q ${(stats.skillCooldownRatio * BALANCE.swordSkill.cooldownMs / 1000).toFixed(1)}s`).setColor(stats.skillReady ? '#4cc9f0' : '#94a3b8');
 
-    this.drawSkillSlot(g, 88, 65, 46, stats.skill2CooldownRatio, stats.skill2Ready, 0x2ec4b6);
-    this.skill2Text.setText(stats.skill2Ready ? 'E:NOVA' : `E ${(stats.skill2CooldownRatio * BALANCE.swordSkill2.cooldownMs / 1000).toFixed(1)}s`).setColor(stats.skill2Ready ? '#2ec4b6' : '#94a3b8');
+    this.drawSkillSlot(g, 95, 70, 54, stats.skill2CooldownRatio, stats.skill2Ready, 0x2ec4b6);
+    this.skill2Text.setText(stats.skill2Ready ? t('hud.e') : `E ${(stats.skill2CooldownRatio * BALANCE.swordSkill2.cooldownMs / 1000).toFixed(1)}s`).setColor(stats.skill2Ready ? '#2ec4b6' : '#94a3b8');
 
     const ultColor = stats.dualBlades ? 0x4cc9f0 : 0xff4d6d;
-    this.drawSkillSlot(g, 140, 65, 50, stats.ultCooldownRatio, stats.ultReady, ultColor);
-    this.skill3Text.setText(stats.ultReady ? (stats.dualBlades ? 'R:FLRY' : 'R:PRCE') : `R ${(stats.ultCooldownRatio * BALANCE.ultimate.cooldownMs / 1000).toFixed(1)}s`).setColor(stats.ultReady ? (stats.dualBlades ? '#90e0ef' : '#ff4d6d') : '#94a3b8');
+    this.drawSkillSlot(g, 155, 70, 56, stats.ultCooldownRatio, stats.ultReady, ultColor);
+    this.skill3Text.setText(stats.ultReady ? (stats.dualBlades ? t('hud.r_dual') : t('hud.r_single')) : `R ${(stats.ultCooldownRatio * BALANCE.ultimate.cooldownMs / 1000).toFixed(1)}s`).setColor(stats.ultReady ? (stats.dualBlades ? '#90e0ef' : '#ff4d6d') : '#94a3b8');
 
-    this.drawSkillSlot(g, 196, 65, 44, stats.potionCooldownRatio, stats.potionReady, 0x52b788);
-    this.potText.setText(`1:P(${stats.potions})`).setColor(stats.potionReady ? '#86efac' : '#94a3b8');
+    this.drawSkillSlot(g, 217, 70, 48, stats.potionCooldownRatio, stats.potionReady, 0x22c55e);
+    this.potText.setText(t('hud.pot', { n: stats.potions })).setColor(stats.potionReady ? '#86efac' : '#94a3b8');
   }
 
   private drawSkillSlot(g: Phaser.GameObjects.Graphics, x: number, y: number, w: number, cdRatio: number, ready: boolean, color: number): void {
     this.fillBeveledBar(g, x, y, w, 4, 1, 0x1e293b, 0.95);
-    this.fillBeveledBar(g, x, y, w, 4, 1 - cdRatio, ready ? color : 0x4c566a, 1);
+    this.fillBeveledBar(g, x, y, w, 4, 1 - cdRatio, ready ? color : 0x475569, 1);
   }
 
   drawBossHud(boss: BossStatsPayload): void { this.bossHud.drawBossHud(boss); }

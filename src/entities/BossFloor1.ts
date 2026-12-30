@@ -5,6 +5,7 @@ import type { VfxManager } from '../combat/VfxManager';
 import { ENEMY_BALANCE } from '../config/enemyBalance';
 import { TEXTURE_KEYS, type BossState } from '../config/constants';
 import { EventBus } from '../core/EventBus';
+import { t } from '../core/I18n';
 import { StateMachine } from '../core/StateMachine';
 import { EnemyBase } from './EnemyBase';
 import type { Player } from './Player';
@@ -241,7 +242,8 @@ export class BossFloor1 extends EnemyBase {
       }
       this.phase2Aura.setVisible(true);
       this.activeVfx?.shakeCamera(200, 0.008);
-      EventBus.emit('ui:toast', { message: 'GORGATH ENRAGED — PHASE 2!', color: '#ff4d6d' });
+      this.activeVfx?.spawnShockwave(this.hitboxCenterX, this.hitboxCenterY, 3.8, 0xff2a54, 340, 16);
+      EventBus.emit('ui:toast', { message: t('boss.enraged', { name: ENEMY_BALANCE.bossFloor1.name }), color: '#ff4d6d' });
     }
     this.emitBossStats(this.isAlive);
   }

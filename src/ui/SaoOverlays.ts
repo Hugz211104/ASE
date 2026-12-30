@@ -2,6 +2,8 @@ import Phaser from 'phaser';
 import { AudioManager } from '../audio/AudioManager';
 import { GAME_HEIGHT, GAME_WIDTH } from '../config/constants';
 import { EventBus, type PlayerStatsPayload } from '../core/EventBus';
+import { I18n, t } from '../core/I18n';
+import { makeSaoButton, makeSaoLabel, makeSaoPanel, UI_FONT } from './UiHelpers';
 
 export class SaoOverlays {
   private readonly pauseContainer: Phaser.GameObjects.Container;
@@ -11,9 +13,15 @@ export class SaoOverlays {
   private readonly sfxValText: Phaser.GameObjects.Text;
   private readonly bgmValText: Phaser.GameObjects.Text;
   private readonly fsValText: Phaser.GameObjects.Text;
+  private readonly langValText: Phaser.GameObjects.Text;
   private readonly pauseDim: Phaser.GameObjects.Rectangle;
   private readonly gameOverContainer: Phaser.GameObjects.Container;
   private readonly gameOverStatsText: Phaser.GameObjects.Text;
+  private readonly deadTitleText: Phaser.GameObjects.Text;
+  private readonly menuHeader: Phaser.GameObjects.Text;
+  private readonly setHeader: Phaser.GameObjects.Text;
+  private readonly menuBtns: Phaser.GameObjects.Text[] = [];
+  private readonly respawnLabel: Phaser.GameObjects.Text;
 
   private pauseVisible = false;
   private sidePanel: 'none' | 'status' | 'settings' = 'none';
@@ -28,66 +36,84 @@ export class SaoOverlays {
     private readonly onRespawnTownClick: () => void,
   ) {
     this.pauseDim = scene.add
-      .rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x050811, 0.45)
+      .rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x050811, 0.52)
       .setScrollFactor(0).setVisible(false).setDepth(60);
 
-    const header = scene.add
-      .text(0, -88, 'SYSTEM MENU', { fontFamily: 'monospace', fontSize: '11px', fontStyle: 'bold', color: '#4cc9f0' })
-      .setOrigin(0.5);
+    const menuPanel = makeSaoPanel(scene, 0, -10, 184, 194, 0x4cc9f0, 0.96);
+    this.menuHeader = makeSaoLabel(scene, 0, -90, t('menu.title'), '11px', '#4cc9f0', true).setOrigin(0.5);
 
-    const btnResume = this.createButton(0, -60, 148, 'RESUME', 0x4cc9f0, () => this.onResumeClick());
-    const btnInv = this.createButton(0, -32, 148, 'INVENTORY [I]', 0x2ec4b6, () => this.onInventoryClick());
-    const btnStatus = this.createButton(0, -4, 148, 'STATUS', 0x90e0ef, () => this.toggleSide('status'));
-    const btnSettings = this.createButton(0, 24, 148, 'SETTINGS', 0x38bdf8, () => this.toggleSide('settings'));
-    const btnTitle = this.createButton(0, 52, 148, 'SAVE & TITLE', 0xf4c542, () => this.onSaveTitleClick());
+    const mkMenuBtn = (y: number, key: string, accent: number, cb: () => void): Phaser.GameObjects.Container => {
+      const c = makeSaoButton(scene, 0, y, 158, 24, t(key), accent, cb, '9.5px');
+      this.menuBtns.push(c.getAt(2) as Phaser.GameObjects.Text);
+      return c;
+    };
+    const btnResume = mkMenuBtn(-60, 'menu.resume', 0x4cc9f0, () => this.onResumeClick());
+    const btnInv = mkMenuBtn(-31, 'menu.inventory', 0x2ec4b6, () => this.onInventoryClick());
+    const btnStatus = mkMenuBtn(-2, 'menu.status', 0x90e0ef, () => this.toggleSide('status'));
+    const btnSettings = mkMenuBtn(27, 'menu.settings', 0x38bdf8, () => this.toggleSide('settings'));
+    const btnTitle = mkMenuBtn(56, 'menu.save_title', 0xf4c542, () => this.onSaveTitleClick());
 
-    // Status side card
-    this.statusBodyText = scene.add
-      .text(-70, -44, '', { fontFamily: 'monospace', fontSize: '8.5px', color: '#e2e8f0', lineSpacing: 5 })
-      .setOrigin(0, 0);
-    const statusBg = scene.add.rectangle(0, 0, 162, 114, 0x0d121f, 0.94).setStrokeStyle(1.5, 0x4cc9f0, 0.9);
-    this.statusCard = scene.add.container(176, 0, [statusBg, this.statusBodyText]).setVisible(false);
+    // Status card
+    const statusBg = makeSaoPanel(scene, 0, 0, 174, 134, 0x4cc9f0, 0.96);
+    this.statusBodyText = makeSaoLabel(scene, -76, -54, '', '9px', '#e2e8f0').setLineSpacing(4);
+    this.statusCard = scene.add.container(190, 0, [statusBg, this.statusBodyText]).setVisible(false);
 
-    // Settings side card (SFX vol, BGM vol, Fullscreen)
-    const setBg = scene.add.rectangle(0, 0, 176, 134, 0x0d121f, 0.94).setStrokeStyle(1.5, 0x38bdf8, 0.9);
-    const setHdr = scene.add.text(0, -52, 'SETTINGS', { fontFamily: 'monospace', fontSize: '9px', fontStyle: 'bold', color: '#38bdf8' }).setOrigin(0.5);
-    this.sfxValText = scene.add.text(0, -24, '', { fontFamily: 'monospace', fontSize: '8.5px', color: '#e2e8f0' }).setOrigin(0.5);
-    const sfxDec = this.createButton(-58, -24, 24, '-', 0x4cc9f0, () => { AudioManager.setSfxVolume(AudioManager.sfxVolume - 0.1); this.refreshSettings(); });
-    const sfxInc = this.createButton(58, -24, 24, '+', 0x4cc9f0, () => { AudioManager.setSfxVolume(AudioManager.sfxVolume + 0.1); this.refreshSettings(); });
-    this.bgmValText = scene.add.text(0, 8, '', { fontFamily: 'monospace', fontSize: '8.5px', color: '#e2e8f0' }).setOrigin(0.5);
-    const bgmDec = this.createButton(-58, 8, 24, '-', 0x2ec4b6, () => { AudioManager.setBgmVolume(AudioManager.bgmVolume - 0.1); this.refreshSettings(); });
-    const bgmInc = this.createButton(58, 8, 24, '+', 0x2ec4b6, () => { AudioManager.setBgmVolume(AudioManager.bgmVolume + 0.1); this.refreshSettings(); });
-    this.fsValText = scene.add.text(0, 40, 'FULLSCREEN', { fontFamily: 'monospace', fontSize: '8.5px', fontStyle: 'bold', color: '#f8fafc' }).setOrigin(0.5);
-    const fsBg = scene.add.rectangle(0, 40, 144, 22, 0x141d33, 0.95).setStrokeStyle(1, 0xf4c542, 0.85).setInteractive({ useHandCursor: true });
-    fsBg.on('pointerdown', () => { AudioManager.playUiClick(); this.scene.scale.toggleFullscreen(); this.scene.time.delayedCall(120, () => this.refreshSettings()); });
-    this.settingsCard = scene.add.container(184, 0, [setBg, setHdr, this.sfxValText, sfxDec, sfxInc, this.bgmValText, bgmDec, bgmInc, fsBg, this.fsValText]).setVisible(false);
+    // Settings card (SFX, BGM, Fullscreen, Language VI/EN)
+    const setBg = makeSaoPanel(scene, 0, 0, 196, 168, 0x38bdf8, 0.96);
+    this.setHeader = makeSaoLabel(scene, 0, -68, t('settings.title'), '10px', '#38bdf8', true).setOrigin(0.5);
+    this.sfxValText = makeSaoLabel(scene, 0, -38, '', '9px', '#e2e8f0', true).setOrigin(0.5);
+    const sfxDec = makeSaoButton(scene, -68, -38, 24, 22, '-', 0x4cc9f0, () => { AudioManager.setSfxVolume(AudioManager.sfxVolume - 0.1); this.refreshSettings(); }, '10px');
+    const sfxInc = makeSaoButton(scene, 68, -38, 24, 22, '+', 0x4cc9f0, () => { AudioManager.setSfxVolume(AudioManager.sfxVolume + 0.1); this.refreshSettings(); }, '10px');
+    this.bgmValText = makeSaoLabel(scene, 0, -6, '', '9px', '#e2e8f0', true).setOrigin(0.5);
+    const bgmDec = makeSaoButton(scene, -68, -6, 24, 22, '-', 0x2ec4b6, () => { AudioManager.setBgmVolume(AudioManager.bgmVolume - 0.1); this.refreshSettings(); }, '10px');
+    const bgmInc = makeSaoButton(scene, 68, -6, 24, 22, '+', 0x2ec4b6, () => { AudioManager.setBgmVolume(AudioManager.bgmVolume + 0.1); this.refreshSettings(); }, '10px');
 
-    const menuBg = scene.add.rectangle(0, -10, 174, 186, 0x0b1020, 0.92).setStrokeStyle(1.5, 0x4cc9f0, 0.85);
+    const fsBtn = makeSaoButton(scene, 0, 26, 166, 24, '', 0xf4c542, () => {
+      this.scene.scale.toggleFullscreen();
+      this.scene.time.delayedCall(120, () => this.refreshSettings());
+    }, '9px');
+    this.fsValText = fsBtn.getAt(2) as Phaser.GameObjects.Text;
+
+    const langBtn = makeSaoButton(scene, 0, 56, 166, 24, '', 0xc084fc, () => {
+      I18n.toggleLang();
+      this.refreshLang();
+    }, '9px');
+    this.langValText = langBtn.getAt(2) as Phaser.GameObjects.Text;
+
+    this.settingsCard = scene.add.container(200, 0, [setBg, this.setHeader, this.sfxValText, sfxDec, sfxInc, this.bgmValText, bgmDec, bgmInc, fsBtn, langBtn]).setVisible(false);
+
     this.pauseContainer = scene.add
-      .container(GAME_WIDTH / 2, -130, [menuBg, header, btnResume, btnInv, btnStatus, btnSettings, btnTitle, this.statusCard, this.settingsCard])
+      .container(GAME_WIDTH / 2, -130, [menuPanel, this.menuHeader, btnResume, btnInv, btnStatus, btnSettings, btnTitle, this.statusCard, this.settingsCard])
       .setScrollFactor(0).setVisible(false).setDepth(65);
 
-    const overDim = scene.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, 0x0b0509, 0.82);
-    const overPanel = scene.add.rectangle(0, 0, 340, 184, 0x160a10, 0.95).setStrokeStyle(2, 0xe63946, 0.95);
-    const deadTitle = scene.add.text(0, -52, 'YOU ARE DEAD', { fontFamily: 'monospace', fontSize: '22px', fontStyle: 'bold', color: '#ff4d6d' }).setOrigin(0.5);
-    this.gameOverStatsText = scene.add.text(0, -2, '', { fontFamily: 'monospace', fontSize: '9.5px', color: '#e2e8f0', align: 'center', lineSpacing: 5 }).setOrigin(0.5);
-    const respawnBtn = this.createButton(0, 56, 160, 'RESPAWN IN TOWN', 0x4cc9f0, () => { this.hideGameOver(); this.onRespawnTownClick(); });
+    const overDim = scene.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, 0x0b0509, 0.84);
+    const overPanel = makeSaoPanel(scene, 0, 0, 360, 192, 0xe63946, 0.96);
+    this.deadTitleText = scene.add
+      .text(0, -54, t('gameover.title'), { fontFamily: UI_FONT, fontSize: '20px', fontStyle: 'bold', color: '#ff4d6d', stroke: '#050811', strokeThickness: 3, padding: { top: 2, bottom: 2 } })
+      .setResolution(2).setOrigin(0.5);
+    this.gameOverStatsText = scene.add
+      .text(0, -2, '', { fontFamily: UI_FONT, fontSize: '10px', color: '#e2e8f0', align: 'center', lineSpacing: 5, stroke: '#050811', strokeThickness: 2 })
+      .setResolution(2).setOrigin(0.5);
+    const respawnBtn = makeSaoButton(scene, 0, 58, 178, 26, t('gameover.respawn'), 0x4cc9f0, () => { this.hideGameOver(); this.onRespawnTownClick(); }, '10px');
+    this.respawnLabel = respawnBtn.getAt(2) as Phaser.GameObjects.Text;
 
     this.gameOverContainer = scene.add
-      .container(GAME_WIDTH / 2, GAME_HEIGHT / 2, [overDim, overPanel, deadTitle, this.gameOverStatsText, respawnBtn])
+      .container(GAME_WIDTH / 2, GAME_HEIGHT / 2, [overDim, overPanel, this.deadTitleText, this.gameOverStatsText, respawnBtn])
       .setScrollFactor(0).setVisible(false).setDepth(80);
   }
 
   get isGameOver(): boolean { return this.gameOverVisible; }
   get isPaused(): boolean { return this.pauseVisible; }
 
-  private createButton(x: number, y: number, w: number, label: string, accent: number, onClick: () => void): Phaser.GameObjects.Container {
-    const bg = this.scene.add.rectangle(0, 0, w, 22, 0x141d33, 0.95).setStrokeStyle(1, accent, 0.8).setInteractive({ useHandCursor: true });
-    const text = this.scene.add.text(0, 0, label, { fontFamily: 'monospace', fontSize: '9px', fontStyle: 'bold', color: '#f8fafc' }).setOrigin(0.5);
-    bg.on('pointerover', () => { bg.setFillStyle(accent, 0.28); text.setColor('#ffffff'); });
-    bg.on('pointerout', () => { bg.setFillStyle(0x141d33, 0.95); text.setColor('#f8fafc'); });
-    bg.on('pointerdown', () => { AudioManager.unlock(); AudioManager.playUiClick(); onClick(); });
-    return this.scene.add.container(x, y, [bg, text]);
+  refreshLang(): void {
+    this.menuHeader.setText(t('menu.title'));
+    this.setHeader.setText(t('settings.title'));
+    const keys = ['menu.resume', 'menu.inventory', 'menu.status', 'menu.settings', 'menu.save_title'];
+    this.menuBtns.forEach((b, i) => b.setText(t(keys[i])));
+    this.deadTitleText.setText(t('gameover.title'));
+    this.respawnLabel.setText(t('gameover.respawn'));
+    this.refreshSettings();
+    this.refreshStatusText();
   }
 
   showPause(): void {
@@ -96,8 +122,7 @@ export class SaoOverlays {
     this.sidePanel = 'none';
     this.statusCard.setVisible(false);
     this.settingsCard.setVisible(false);
-    this.refreshStatusText();
-    this.refreshSettings();
+    this.refreshLang();
     this.pauseDim.setVisible(true);
     this.pauseContainer.setVisible(true).setY(-110);
     this.slideTween?.stop();
@@ -123,30 +148,31 @@ export class SaoOverlays {
   }
 
   private refreshSettings(): void {
-    this.sfxValText.setText(`SFX ${Math.round(AudioManager.sfxVolume * 100)}%`);
-    this.bgmValText.setText(`BGM ${Math.round(AudioManager.bgmVolume * 100)}%`);
-    this.fsValText.setText(`FULLSCREEN: ${this.scene.scale.isFullscreen ? 'ON' : 'OFF'}`);
+    this.sfxValText.setText(t('settings.sfx', { pct: Math.round(AudioManager.sfxVolume * 100) }));
+    this.bgmValText.setText(t('settings.bgm', { pct: Math.round(AudioManager.bgmVolume * 100) }));
+    this.fsValText.setText(t('settings.fs', { state: this.scene.scale.isFullscreen ? t('settings.on') : t('settings.off') }));
+    this.langValText.setText(t('settings.lang'));
   }
 
   private refreshStatusText(): void {
     const s: PlayerStatsPayload | undefined = EventBus.getLastPlayerStats();
-    if (!s) { this.statusBodyText.setText('NO DATA'); return; }
+    if (!s) { this.statusBodyText.setText('—'); return; }
     this.statusBodyText.setText([
-      `PLAYER: ${s.playerName}`,
-      `ZONE  : ${s.zone} (F${s.floor})`,
-      `HP    : ${s.hp}/${s.maxHp}`,
-      `ATK   : ${s.atk}`,
-      `CRIT  : ${Math.round(s.critChance * 100)}%`,
-      `GUARD : ${s.maxGuard}`,
-      `CDR   : ${Math.round(s.cdr * 100)}%`,
-      `KILLS : ${s.totalKills}`,
+      `${s.playerName} • F${s.floor} (${t(`zone.${s.zone}`)})`,
+      `HP   : ${s.hp} / ${s.maxHp}`,
+      `${t('hud.atk')} : ${s.atk}`,
+      `${t('hud.crit')}   : ${Math.round(s.critChance * 100)}%`,
+      `GUARD: ${s.maxGuard}`,
+      `CDR  : ${Math.round(s.cdr * 100)}%`,
+      `KILLS: ${s.totalKills}`,
     ].join('\n'));
   }
 
   showGameOver(floor: number, zone: string, totalKills: number, lostSummary: string): void {
     this.hidePause();
     this.gameOverVisible = true;
-    this.gameOverStatsText.setText(`FLOOR: F${floor} (${zone})\nTOTAL KILLS: ${totalKills}\n${lostSummary || 'Gear & Stash are safe!'}`);
+    this.refreshLang();
+    this.gameOverStatsText.setText(`T${floor} (${t(`zone.${zone}`)})  •  KILLS: ${totalKills}\n${lostSummary || t('gameover.safe')}`);
     this.gameOverContainer.setVisible(true).setAlpha(0);
     this.slideTween?.stop();
     this.slideTween = this.scene.tweens.add({ targets: this.gameOverContainer, alpha: 1, duration: 300, ease: 'Quad.Out' });

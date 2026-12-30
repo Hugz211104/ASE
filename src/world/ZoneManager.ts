@@ -7,6 +7,7 @@ import { DEPTH, TEXTURE_KEYS, TILE_SIZE, type EnemyKind, type ZoneId } from '../
 import { ENEMY_BALANCE } from '../config/enemyBalance';
 import { WORLD_CONFIG } from '../config/worldConfig';
 import { EventBus, type TravelPayload } from '../core/EventBus';
+import { t } from '../core/I18n';
 import { BossFloor1 } from '../entities/BossFloor1';
 import { BossFloor2 } from '../entities/BossFloor2';
 import type { EnemyBase } from '../entities/EnemyBase';
@@ -105,14 +106,14 @@ export class ZoneManager {
 
     let spawnX = worldW / 2; let spawnY = worldH / 2; let biomeName = 'SAFE TOWN';
     if (zone === 'TOWN') {
-      const t = WORLD_CONFIG.town;
-      const sp = spawnKey === 'north' ? t.spawnFromNorth : t.spawnCenter;
+      const town = WORLD_CONFIG.town;
+      const sp = spawnKey === 'north' ? town.spawnFromNorth : town.spawnCenter;
       spawnX = (sp.tx + 0.5) * TILE_SIZE; spawnY = (sp.ty + 0.5) * TILE_SIZE;
       this.interactables.push(
-        new HealingFountain(this.scene, t.fountain.tx, t.fountain.ty),
-        new BlacksmithNpc(this.scene, t.blacksmith.tx, t.blacksmith.ty, t.blacksmith.anvilTx, t.blacksmith.anvilTy, () => EventBus.emit('ui:open_blacksmith', {})),
-        new WorldPortal(this.scene, t.teleportGate.tx, t.teleportGate.ty, 'Floor Select', 0x38bdf8, () => EventBus.emit('ui:open_floor_select', {})),
-        new WorldPortal(this.scene, 15, t.northExit.ty, `To Field F${this.floor}`, 0x86efac, () => this.loadZone('FIELD', this.floor, 'south'), true, true),
+        new HealingFountain(this.scene, town.fountain.tx, town.fountain.ty),
+        new BlacksmithNpc(this.scene, town.blacksmith.tx, town.blacksmith.ty, town.blacksmith.anvilTx, town.blacksmith.anvilTy, () => EventBus.emit('ui:open_blacksmith', {})),
+        new WorldPortal(this.scene, town.teleportGate.tx, town.teleportGate.ty, t('portal.floor_select'), 0x38bdf8, () => EventBus.emit('ui:open_floor_select', {})),
+        new WorldPortal(this.scene, 15, town.northExit.ty, t('portal.to_field', { floor: this.floor }), 0x86efac, () => this.loadZone('FIELD', this.floor, 'south'), true, true),
       );
       BgmSynth.setMode('DUNGEON');
       this.callbacks?.onEnterTown();
@@ -128,8 +129,8 @@ export class ZoneManager {
         (tx, ty) => this.callbacks?.isChestOpened(this.floor, tx, ty) ?? false,
       );
       this.interactables.push(
-        new WorldPortal(this.scene, f.southGate.tx, f.southGate.ty, 'Return to Town', 0x22d3ee, () => { AudioManager.playPortalEnter(); this.loadZone('TOWN', this.floor, 'north'); }, false, true),
-        new WorldPortal(this.scene, f.northBossGate.tx, f.northBossGate.ty, `Boss Gate F${this.floor}`, 0xe63946, () => { AudioManager.playPortalEnter(); this.loadZone('BOSS_ARENA', this.floor, 'south'); }, false, true),
+        new WorldPortal(this.scene, f.southGate.tx, f.southGate.ty, t('portal.to_town'), 0x22d3ee, () => { AudioManager.playPortalEnter(); this.loadZone('TOWN', this.floor, 'north'); }, false, true),
+        new WorldPortal(this.scene, f.northBossGate.tx, f.northBossGate.ty, t('portal.boss_gate', { floor: this.floor }), 0xe63946, () => { AudioManager.playPortalEnter(); this.loadZone('BOSS_ARENA', this.floor, 'south'); }, false, true),
       );
       BgmSynth.setMode('DUNGEON');
     } else {
@@ -137,7 +138,7 @@ export class ZoneManager {
       biomeName = `FLOOR ${this.floor} BOSS`;
       spawnX = (b.playerSpawn.tx + 0.5) * TILE_SIZE; spawnY = (b.playerSpawn.ty + 0.5) * TILE_SIZE;
       this.arenaSigil = this.scene.add.image((b.bossSpawn.tx + 0.5) * TILE_SIZE, (b.bossSpawn.ty + 0.5) * TILE_SIZE, TEXTURE_KEYS.bossSigil).setDepth(DEPTH.landmark);
-      this.interactables.push(new WorldPortal(this.scene, 12, b.rows - 2, 'Leave Arena', 0x94a3b8, () => this.loadZone('FIELD', this.floor, 'north'), false, true));
+      this.interactables.push(new WorldPortal(this.scene, 12, b.rows - 2, t('portal.leave_arena'), 0x94a3b8, () => this.loadZone('FIELD', this.floor, 'north'), false, true));
     }
 
     if (this.player) {
@@ -190,15 +191,15 @@ export class ZoneManager {
       if (this.floor === 1 && !this.dualBladesUnlocked) {
         this.dualBladesUnlocked = true;
         EventBus.emit('dual_blades:unlocked', {});
-        EventBus.emit('ui:toast', { message: 'DUAL BLADES SLOT UNLOCKED!', color: '#4cc9f0' });
+        EventBus.emit('ui:toast', { message: t('toast.dual_unlocked'), color: '#4cc9f0' });
       }
       EventBus.emit('boss:stats', { visible: false, name: bossName, hp: 0, maxHp: 1, phase2: false });
       EventBus.emit('floor:cleared', { floor: this.floor, bossName });
       this.callbacks?.onBossKilled(dead, this.floor);
       dead.destroy(); this.boss = undefined; BgmSynth.setMode('DUNGEON');
       this.interactables.push(
-        new WorldPortal(this.scene, b.townPortal.tx, b.townPortal.ty, 'Return to Town', 0xf8fafc, () => { AudioManager.playPortalEnter(); this.loadZone('TOWN', this.floor + 1, 'center'); }, false, true),
-        new WorldPortal(this.scene, b.nextFloorPortal.tx, b.nextFloorPortal.ty, `Advance to F${this.floor + 1}`, 0x38bdf8, () => { AudioManager.playPortalEnter(); this.loadZone('FIELD', this.floor + 1, 'south'); }, false, true),
+        new WorldPortal(this.scene, b.townPortal.tx, b.townPortal.ty, t('portal.to_town'), 0xf8fafc, () => { AudioManager.playPortalEnter(); this.loadZone('TOWN', this.floor + 1, 'center'); }, false, true),
+        new WorldPortal(this.scene, b.nextFloorPortal.tx, b.nextFloorPortal.ty, t('portal.advance', { floor: this.floor + 1 }), 0x38bdf8, () => { AudioManager.playPortalEnter(); this.loadZone('FIELD', this.floor + 1, 'south'); }, false, true),
       );
     };
 

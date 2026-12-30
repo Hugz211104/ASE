@@ -1,7 +1,9 @@
 import Phaser from 'phaser';
 import { DEPTH, TEXTURE_KEYS, TILE_SIZE } from '../config/constants';
 import { WORLD_CONFIG } from '../config/worldConfig';
+import { t } from '../core/I18n';
 import type { Player } from '../entities/Player';
+import { UI_FONT } from '../ui/UiHelpers';
 
 export interface WorldInteractable {
   readonly x: number;
@@ -16,13 +18,16 @@ export interface WorldInteractable {
 function makePrompt(scene: Phaser.Scene, x: number, y: number, label: string, color = '#f8fafc'): Phaser.GameObjects.Text {
   return scene.add
     .text(x, y - 28, label, {
-      fontFamily: 'monospace',
-      fontSize: '8px',
+      fontFamily: UI_FONT,
+      fontSize: '9px',
       fontStyle: 'bold',
       color,
-      backgroundColor: '#0b1020dd',
-      padding: { x: 4, y: 2 },
+      stroke: '#050811',
+      strokeThickness: 2,
+      backgroundColor: '#0b1224e6',
+      padding: { x: 5, y: 2 },
     })
+    .setResolution(2)
     .setOrigin(0.5)
     .setDepth(DEPTH.popup)
     .setVisible(false);
@@ -54,16 +59,19 @@ export class BlacksmithNpc implements WorldInteractable {
       .sprite((anvilTx + 0.5) * TILE_SIZE, (anvilTy + 0.5) * TILE_SIZE, TEXTURE_KEYS.anvil)
       .setDepth(DEPTH.landmark);
     const nameTag = scene.add
-      .text(this.x, this.y - 18, 'BLACKSMITH', {
-        fontFamily: 'monospace',
-        fontSize: '6.5px',
+      .text(this.x, this.y - 19, t('npc.blacksmith'), {
+        fontFamily: UI_FONT,
+        fontSize: '8px',
+        fontStyle: 'bold',
         color: '#f9a8d4',
-        stroke: '#0b1020',
+        stroke: '#050811',
         strokeThickness: 2,
+        padding: { top: 2, bottom: 2 },
       })
+      .setResolution(2)
       .setOrigin(0.5)
       .setDepth(DEPTH.popup);
-    this.prompt = makePrompt(scene, this.x, this.y - 6, '[F] Blacksmith', '#f4c542');
+    this.prompt = makePrompt(scene, this.x, this.y - 6, t('npc.blacksmith_prompt'), '#f4c542');
     this.objects.push(this.sprite, anvil, nameTag, this.prompt);
   }
 
@@ -104,13 +112,16 @@ export class HealingFountain implements WorldInteractable {
 
     const sprite = scene.add.sprite(this.x, this.y, TEXTURE_KEYS.fountain).setDepth(DEPTH.landmark);
     const label = scene.add
-      .text(this.x, this.y + 24, 'HEALING FOUNTAIN', {
-        fontFamily: 'monospace',
-        fontSize: '6.5px',
+      .text(this.x, this.y + 25, t('npc.fountain'), {
+        fontFamily: UI_FONT,
+        fontSize: '8px',
+        fontStyle: 'bold',
         color: '#86efac',
-        stroke: '#0b1020',
+        stroke: '#050811',
         strokeThickness: 2,
+        padding: { top: 2, bottom: 2 },
       })
+      .setResolution(2)
       .setOrigin(0.5)
       .setDepth(DEPTH.popup);
     this.objects.push(ring, sprite, label);

@@ -1,6 +1,7 @@
 import { AudioManager } from '../audio/AudioManager';
 import type { VfxManager } from '../combat/VfxManager';
 import { BALANCE } from '../config/balance';
+import { t } from '../core/I18n';
 import type { EnemyBase } from './EnemyBase';
 
 export class PlayerDefense {
@@ -48,11 +49,11 @@ export class PlayerDefense {
     AudioManager.playParrySuccess();
     vfx.triggerHitstop(BALANCE.parry.hitstopMs);
     vfx.spawnParryBurst(hitX, hitY);
-    vfx.spawnTextPopup(playerCenterX, playerY - 22, 'PARRY!', '#f4c542');
+    vfx.spawnTextPopup(playerCenterX, playerY - 22, t('combat.parry'), '#f4c542');
     vfx.shakeCamera(95, 0.005);
     if (attacker && attacker.alive) {
       attacker.applyStagger(BALANCE.parry.staggerMs);
-      vfx.spawnTextPopup(attacker.hitboxCenterX, attacker.y - 26, 'STAGGER!', '#ffe066');
+      vfx.spawnTextPopup(attacker.hitboxCenterX, attacker.y - 26, t('combat.stagger'), '#ffe066');
     }
   }
 
@@ -76,7 +77,7 @@ export class PlayerDefense {
     if (this.guard <= 0) {
       this.lockMs = BALANCE.block.breakLockMs;
       AudioManager.playGuardBreak();
-      vfx.spawnTextPopup(playerCenterX, playerY - 26, 'GUARD BREAK!', '#ff4d6d');
+      vfx.spawnTextPopup(playerCenterX, playerY - 26, t('combat.guard_break'), '#ff4d6d');
       vfx.shakeCamera(170, 0.009);
       const dx = playerCenterX - fromX;
       const dy = playerCenterY - fromY;

@@ -4,7 +4,9 @@ import type { VfxManager } from '../combat/VfxManager';
 import { DEPTH, GAME_WIDTH } from '../config/constants';
 import { ITEMS_CONFIG, MATERIAL_META, RARITY_META } from '../config/itemsConfig';
 import { EventBus } from '../core/EventBus';
+import { t } from '../core/I18n';
 import type { Player } from '../entities/Player';
+import { UI_FONT } from '../ui/UiHelpers';
 import { InventorySystem } from './InventorySystem';
 import type { GearItem, MaterialId } from './ItemTypes';
 import { formatGearStats, getEffectiveGearStats } from './StatCalculator';
@@ -40,19 +42,24 @@ export class LootDropManager {
 
   constructor(private readonly scene: Phaser.Scene, private readonly vfx: VfxManager) {
     this.compareBg = scene.add
-      .rectangle(GAME_WIDTH / 2, 290, 296, 62, 0x0b1020, 0.94)
-      .setStrokeStyle(1.5, 0x4cc9f0, 0.9)
+      .rectangle(GAME_WIDTH / 2, 286, 336, 68, 0x0b1224, 0.96)
+      .setStrokeStyle(1.5, 0x4cc9f0, 0.92)
       .setScrollFactor(0)
       .setDepth(45)
       .setVisible(false);
     this.compareText = scene.add
-      .text(GAME_WIDTH / 2, 290, '', {
-        fontFamily: 'monospace',
-        fontSize: '7.5px',
+      .text(GAME_WIDTH / 2, 286, '', {
+        fontFamily: UI_FONT,
+        fontSize: '8.5px',
+        fontStyle: 'bold',
         color: '#f8fafc',
         align: 'center',
         lineSpacing: 3,
+        stroke: '#050811',
+        strokeThickness: 2,
+        padding: { top: 2, bottom: 2 },
       })
+      .setResolution(2)
       .setOrigin(0.5)
       .setScrollFactor(0)
       .setDepth(46)
@@ -121,7 +128,7 @@ export class LootDropManager {
           InventorySystem.addTripMaterial(d.id, d.qty);
           AudioManager.playCoinPickup();
           const m = MATERIAL_META[d.id];
-          this.vfx.spawnTextPopup(player.hitboxCenterX, player.y - 24, `+${d.qty} ${m.label}`, m.color);
+          this.vfx.spawnTextPopup(player.hitboxCenterX, player.y - 24, `+${d.qty} ${t(`mat.${d.id}`)}`, m.color);
           this.removeDropAt(i);
           continue;
         }
@@ -172,13 +179,12 @@ export class LootDropManager {
       deltaTag(eff.cdr, curEff.cdr, 'CDR', true),
     ].filter(Boolean);
 
-    const slotTag = item.slot === 'mainHand' ? 'MAIN' : item.slot === 'offHand' ? 'OFF' : 'ARMOR';
     this.compareBg.setStrokeStyle(1.5, meta.tint, 0.95).setVisible(true);
     this.compareText
       .setText([
-        `[${meta.label} ${slotTag}] ${item.name} (F${item.floor})`,
+        `[${t(`rarity.${item.rarity}`)} • ${t(`slot.${item.slot}`)}] ${item.name} (T${item.floor})`,
         parts.join('  ') || formatGearStats(eff),
-        '[F] Pick Up',
+        t('loot.pickup'),
       ].join('\n'))
       .setColor(meta.color)
       .setVisible(true);
@@ -190,11 +196,11 @@ export class LootDropManager {
     if (idx === -1) return false;
     const item = this.nearestGear.item;
     if (!InventorySystem.addGearToBag(item)) {
-      EventBus.emit('ui:toast', { message: 'Bag Full (24/24)! Salvage gear first.', color: '#f87171' });
+      EventBus.emit('ui:toast', { message: t('loot.bag_full'), color: '#f87171' });
       return true;
     }
     AudioManager.playChestOpen();
-    this.vfx.spawnTextPopup(player.hitboxCenterX, player.y - 26, `Picked ${item.name}`, RARITY_META[item.rarity].color);
+    this.vfx.spawnTextPopup(player.hitboxCenterX, player.y - 26, t('loot.picked', { name: item.name }), RARITY_META[item.rarity].color);
     this.removeDropAt(idx);
     this.nearestGear = undefined;
     this.compareBg.setVisible(false);

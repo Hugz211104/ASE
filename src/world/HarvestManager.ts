@@ -3,7 +3,9 @@ import { AudioManager } from '../audio/AudioManager';
 import type { VfxManager } from '../combat/VfxManager';
 import { DEPTH, TEXTURE_KEYS, TILE_SIZE, type TileCoord } from '../config/constants';
 import { WORLD_CONFIG } from '../config/worldConfig';
+import { t } from '../core/I18n';
 import type { Player } from '../entities/Player';
+import { UI_FONT } from '../ui/UiHelpers';
 import type { WorldMapData } from './WorldMapGenerator';
 
 export type HarvestKind = 'ore' | 'herb' | 'chest';
@@ -42,11 +44,11 @@ export class HarvestManager {
       this.createNode('ore', p.x, p.y, TEXTURE_KEYS.oreNode, hCfg.oreHits);
     }
     for (const p of map.herbSpots) {
-      this.createNode('herb', p.x, p.y, TEXTURE_KEYS.herbNode, hCfg.herbHits, '[F] Herb');
+      this.createNode('herb', p.x, p.y, TEXTURE_KEYS.herbNode, hCfg.herbHits, t('harvest.herb'));
     }
     for (const p of map.chestSpots) {
       const opened = isChestOpened?.(p.x, p.y) ?? false;
-      this.createNode('chest', p.x, p.y, opened ? TEXTURE_KEYS.chestOpen : TEXTURE_KEYS.chest, 1, '[F] Open Chest', !opened);
+      this.createNode('chest', p.x, p.y, opened ? TEXTURE_KEYS.chestOpen : TEXTURE_KEYS.chest, 1, t('harvest.chest'), !opened);
     }
   }
 
@@ -66,13 +68,16 @@ export class HarvestManager {
     if (promptText) {
       prompt = this.scene.add
         .text(x, y - 24, promptText, {
-          fontFamily: 'monospace',
-          fontSize: '7.5px',
+          fontFamily: UI_FONT,
+          fontSize: '8.5px',
           fontStyle: 'bold',
           color: kind === 'chest' ? '#facc15' : '#86efac',
-          backgroundColor: '#0b1020dd',
-          padding: { x: 4, y: 2 },
+          stroke: '#050811',
+          strokeThickness: 2,
+          backgroundColor: '#0b1224e6',
+          padding: { x: 5, y: 2 },
         })
+        .setResolution(2)
         .setOrigin(0.5)
         .setDepth(DEPTH.popup)
         .setVisible(false);

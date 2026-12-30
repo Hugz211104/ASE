@@ -2,10 +2,12 @@ import Phaser from 'phaser';
 import { BgmSynth } from '../audio/BgmSynth';
 import { CombatSystem } from '../combat/CombatSystem';
 import { TeleportChannel } from '../combat/TeleportChannel';
+import { AmbientAtmosphere } from '../combat/VfxEffects';
 import { VfxManager } from '../combat/VfxManager';
 import { BALANCE } from '../config/balance';
 import { SCENE_KEYS } from '../config/constants';
 import { EventBus, type TravelPayload } from '../core/EventBus';
+import { t } from '../core/I18n';
 import { SaveSystem } from '../core/SaveSystem';
 import { Player } from '../entities/Player';
 import { InventorySystem } from '../items/InventorySystem';
@@ -20,6 +22,7 @@ export class GameScene extends Phaser.Scene {
   private loot!: LootDropManager;
   private zones!: ZoneManager;
   private teleport!: TeleportChannel;
+  private atmosphere!: AmbientAtmosphere;
   private hitstopPaused = false;
 
   private readonly onTravel = (payload: TravelPayload): void => {
@@ -69,6 +72,7 @@ export class GameScene extends Phaser.Scene {
     this.teleport = new TeleportChannel(this, () => {
       this.zones.loadZone('TOWN', this.zones.floor, 'center');
     });
+    this.atmosphere = new AmbientAtmosphere(this);
     this.zones.maxUnlockedFloor = InventorySystem.maxUnlockedFloor;
     this.zones.dualBladesUnlocked = InventorySystem.dualBladesUnlocked;
     this.zones.totalKills = InventorySystem.totalKills;
@@ -90,7 +94,7 @@ export class GameScene extends Phaser.Scene {
       },
       onTeleportRequest: () => {
         if (this.zones.zone !== 'FIELD') {
-          EventBus.emit('ui:toast', { message: 'Teleport Crystal only works in FIELD!', color: '#facc15' });
+          EventBus.emit('ui:toast', { message: t('toast.tp_field_only'), color: '#facc15' });
         } else {
           this.teleport.start(this.player);
         }
@@ -100,8 +104,14 @@ export class GameScene extends Phaser.Scene {
 
     this.zones.attach(this.player, {
       onZoneClear: () => { this.loot.clear(); },
-      onZoneChanged: (_zone, floor) => {
+      onZoneChanged: (zone, floor) => {
         InventorySystem.currentFloor = floor;
+        if (zone === 'TOWN') this.atmosphere.setPalette(0x90e0ef, 0x86efac);
+        else if (zone === 'BOSS_ARENA') this.atmosphere.setPalette(0xff4d6d, 0xfacc15);
+        else {
+          const b = (floor - 1) % 3;
+          this.atmosphere.setPalette(b === 0 ? 0xa7f3d0 : b === 1 ? 0x67e8f9 : 0xfca5a5, 0xfef08a);
+        }
         SaveSystem.saveSnapshot(InventorySystem.toSnapshot());
         this.syncPlayerFromInventory(false);
       },
@@ -112,7 +122,7 @@ export class GameScene extends Phaser.Scene {
         const drop = rollEnemyDrops(isElite ? 'elite' : kind, this.zones.floor, allowCore);
         for (const m of drop.materials) this.loot.spawnMaterial(enemy.hitboxCenterX, enemy.hitboxCenterY, m.id, m.qty);
         if (drop.gear) this.loot.spawnGear(enemy.hitboxCenterX, enemy.hitboxCenterY, drop.gear);
-        if (isElite) EventBus.emit('ui:toast', { message: 'ELITE MONSTER DEFEATED!', color: '#c084fc' });
+        if (isElite) EventBus.emit('ui:toast', { message: t('toast.elite_down'), color: '#c084fc' });
         this.syncPlayerFromInventory(false);
       },
       onBossKilled: (boss, floor) => {
@@ -144,7 +154,7 @@ export class GameScene extends Phaser.Scene {
       onEnterTown: () => {
         InventorySystem.currentFloor = this.zones.floor;
         if (InventorySystem.stashTripMaterials()) {
-          EventBus.emit('ui:toast', { message: 'Trip materials stashed safely!', color: '#86efac' });
+          EventBus.emit('ui:toast', { message: t('toast.stashed'), color: '#86efac' });
         }
         SaveSystem.saveSnapshot(InventorySystem.toSnapshot());
         this.syncPlayerFromInventory(false);
@@ -179,6 +189,7 @@ export class GameScene extends Phaser.Scene {
     this.teleport.update(dt, this.player);
     this.zones.update(dt, this.player);
     this.loot.update(dt, this.player);
+    this.atmosphere.update(dt);
   }
 
   private cleanup(): void {
@@ -188,6 +199,7 @@ export class GameScene extends Phaser.Scene {
     EventBus.off('inventory:changed', this.onInventoryChanged);
     BgmSynth.stop();
     this.physics.world.resume();
+    this.atmosphere.destroy();
     this.teleport.destroy();
     this.loot.destroy();
     this.zones.destroy();

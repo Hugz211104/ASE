@@ -224,6 +224,7 @@ export class CombatSystem {
     const rawAmount = isCrit ? baseDamage * BALANCE.player.critDamageMult : baseDamage;
     const ex = enemy.hitboxCenterX;
     const ey = enemy.y;
+    const cy = enemy.hitboxCenterY;
     const res = enemy.takeHit(
       rawAmount,
       (dx / dist) * knockback,
@@ -234,8 +235,10 @@ export class CombatSystem {
       breaksShield,
     );
     if (!res.blocked && res.appliedDamage > 0) {
-      const color = isCrit ? '#ffbe0b' : enemy.isStaggered ? '#f4c542' : isSkill ? '#4cc9f0' : '#ffffff';
-      this.vfx.spawnDamagePopup(ex, ey, res.appliedDamage, color, isCrit ? '13px' : '10px');
+      this.vfx.spawnHitImpact(ex, cy, Math.atan2(dy, dx), isCrit, isSkill);
+      if (isCrit) this.vfx.shakeCamera(70, 0.004);
+      const color = isCrit ? '#ffd166' : enemy.isStaggered ? '#f4c542' : isSkill ? '#4cc9f0' : '#ffffff';
+      this.vfx.spawnDamagePopup(ex, ey, res.appliedDamage, color, isCrit ? '13.5px' : '10.5px', isCrit);
     }
   }
 

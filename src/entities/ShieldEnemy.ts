@@ -4,6 +4,7 @@ import type { CombatSystem } from '../combat/CombatSystem';
 import type { VfxManager } from '../combat/VfxManager';
 import { ENEMY_BALANCE } from '../config/enemyBalance';
 import { TEXTURE_KEYS } from '../config/constants';
+import { t } from '../core/I18n';
 import { EnemyBase, type CampHomeConfig } from './EnemyBase';
 import type { Player } from './Player';
 
@@ -61,7 +62,7 @@ export class ShieldEnemy extends EnemyBase {
     if (breaksShield && !this.isStaggered) {
       this.shieldBrokenMs = ENEMY_BALANCE.shield.shieldBreakMs;
       this.animator.setBaseTint(0x94a3b8);
-      this.vfxRef?.spawnTextPopup(this.hitboxCenterX, this.y - 26, 'SHIELD BREAK!', '#38bdf8');
+      this.vfxRef?.spawnTextPopup(this.hitboxCenterX, this.y - 26, t('combat.shield_break'), '#38bdf8');
       this.vfxRef?.spawnDeflectSparks(this.hitboxCenterX, this.hitboxCenterY);
     }
 
@@ -76,7 +77,7 @@ export class ShieldEnemy extends EnemyBase {
           this.hitboxCenterX + Math.cos(this.facingAngle) * 10,
           this.hitboxCenterY + Math.sin(this.facingAngle) * 10,
         );
-        this.vfxRef?.spawnTextPopup(this.hitboxCenterX, this.y - 22, 'BLOCKED', '#94a3b8');
+        this.vfxRef?.spawnTextPopup(this.hitboxCenterX, this.y - 22, t('combat.blocked'), '#94a3b8');
         this.takeDamage(reduced, 0, 0);
         return { appliedDamage: reduced, blocked: true };
       }
