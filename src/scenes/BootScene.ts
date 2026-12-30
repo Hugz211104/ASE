@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { preloadVfxSprites, registerVfxAnimations } from '../combat/VfxSprites';
 import { SCENE_KEYS, TEXTURE_KEYS } from '../config/constants';
 import {
   generateFallbackByKey,
@@ -45,6 +46,7 @@ export class BootScene extends Phaser.Scene {
     for (const asset of GENERATED_ASSETS) {
       this.load.image(asset.key, asset.path);
     }
+    preloadVfxSprites(this);
   }
 
   create(): void {
@@ -54,6 +56,7 @@ export class BootScene extends Phaser.Scene {
       }
     }
     generateProceduralAlwaysTextures(this);
+    registerVfxAnimations(this);
 
     this.scene.start(SCENE_KEYS.title);
   }

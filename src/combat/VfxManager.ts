@@ -9,6 +9,7 @@ import {
   spawnDustPuff,
   spawnShockwave,
 } from './VfxEffects';
+import { playVfxSprite, type PlayVfxSpriteOpts } from './VfxSprites';
 import {
   spawnBladeAuraMote,
   spawnGroundCrack,
@@ -61,6 +62,10 @@ export class VfxManager {
     this.scene.cameras.main.shake(durationMs, intensity);
   }
 
+  playSprite(opts: PlayVfxSpriteOpts): void {
+    playVfxSprite(this.scene, this.activeObjects, opts);
+  }
+
   punchZoom(peakZoom = 1.055, durationMs = 210): void {
     const cam = this.scene.cameras.main;
     if (this.zoomTween) this.zoomTween.stop();
@@ -106,15 +111,18 @@ export class VfxManager {
       customColor,
     );
     if (isCrit) {
+      this.playSprite({ key: 'vfx_crit_star', x, y, scale: 0.72, additive: true, depth: DEPTH.vfx + 3 });
       this.flashScreen(0xfacc15, 0.14, 120);
       this.punchZoom(1.035, 150);
     } else if (isHeavy) {
+      this.playSprite({ key: 'vfx_crit_star', x, y, scale: 0.48, tint: customColor ?? 0x38bdf8, additive: true, depth: DEPTH.vfx + 2 });
       this.punchZoom(1.028, 130);
     }
   }
 
   spawnPhantomAfterSlash(x: number, y: number, color = 0xe879f9): void {
     spawnPhantomAfterSlash(this.scene, (o, p) => this.trackAndTween(o, p), x, y, color);
+    this.playSprite({ key: 'vfx_void_claw', x, y, scale: 0.68, tint: color, additive: true, depth: DEPTH.vfx + 3 });
     this.spawnShockwave(x, y, 2.0, color, 200, 9);
   }
 
@@ -157,17 +165,28 @@ export class VfxManager {
     if (opts.weaponType === 'spear') {
       spawnSpearThrust(this.scene, track, opts.x, opts.y, opts.angleRad, opts.range, primary, core, opts.evoStage, opts.isFinisher);
       if (opts.isFinisher) {
-        this.spawnShockwave(
-          opts.x + Math.cos(opts.angleRad) * (opts.range * 0.8),
-          opts.y + Math.sin(opts.angleRad) * (opts.range * 0.8),
-          2.6,
-          primary,
-          240,
-          12,
-        );
+        const fx = opts.x + Math.cos(opts.angleRad) * (opts.range * 0.85);
+        const fy = opts.y + Math.sin(opts.angleRad) * (opts.range * 0.85);
+        this.playSprite({ key: 'vfx_pixel_explosion', x: fx, y: fy, scale: 0.9, tint: primary, additive: true });
+        this.spawnShockwave(fx, fy, 2.6, primary, 240, 12);
       }
       return;
     }
+
+    // Crisp 16-bit pixel sword slash sprite layered over our additive tapered trail!
+    const slashDist = opts.range * 0.42;
+    this.playSprite({
+      key: 'vfx_sword_slash',
+      x: opts.x + Math.cos(opts.angleRad) * slashDist,
+      y: opts.y + Math.sin(opts.angleRad) * slashDist,
+      rotation: opts.angleRad,
+      flipY: opts.flip,
+      scale: (opts.range / 44) * (opts.isFinisher ? 1.25 : 1.05),
+      tint: primary,
+      additive: true,
+      alpha: 0.92,
+      depth: DEPTH.vfx + 2,
+    });
 
     if (opts.weaponType === 'katana') {
       spawnKatanaIaido(this.scene, track, opts.x, opts.y, opts.angleRad, opts.range, opts.arcDeg, opts.flip, primary, core, opts.evoStage, opts.isFinisher);
@@ -176,6 +195,7 @@ export class VfxManager {
 
     if (opts.weaponType === 'battleaxe' && opts.isFinisher) {
       spawnWhirlwindCleave(this.scene, track, opts.x, opts.y, opts.range * 1.08, primary, core, opts.evoStage);
+      this.playSprite({ key: 'vfx_seismic_slam', x: opts.x, y: opts.y + 4, scale: 1.12, tint: 0xfb923c, depth: DEPTH.vfx + 1 });
       this.shakeCamera(180, 0.0085);
       this.punchZoom(1.045, 200);
       this.flashScreen(primary, 0.16, 150);
@@ -185,6 +205,16 @@ export class VfxManager {
     if (opts.weaponType === 'twin_daggers') {
       spawnTaperedSlash(this.scene, track, opts.x, opts.y, opts.angleRad, opts.range, opts.arcDeg, opts.flip, primary, core, 0.78, opts.evoStage, opts.isFinisher);
       spawnTwinCrossSlash(this.scene, track, opts.x, opts.y, opts.angleRad, opts.range, primary, core, opts.evoStage, opts.isFinisher);
+      if (opts.isFinisher) {
+        this.playSprite({
+          key: 'vfx_void_claw',
+          x: opts.x + Math.cos(opts.angleRad) * (opts.range * 0.65),
+          y: opts.y + Math.sin(opts.angleRad) * (opts.range * 0.65),
+          scale: 0.72,
+          tint: primary,
+          additive: true,
+        });
+      }
       return;
     }
 
@@ -193,6 +223,7 @@ export class VfxManager {
       const impactX = opts.x + Math.cos(opts.angleRad) * (opts.range * 0.74);
       const impactY = opts.y + Math.sin(opts.angleRad) * (opts.range * 0.74);
       if (opts.isFinisher) {
+        this.playSprite({ key: 'vfx_golden_quake', x: impactX, y: impactY + 4, scale: 1.05 + opts.evoStage * 0.08, depth: DEPTH.vfx + 1 });
         this.spawnGroundCrack(impactX, impactY + 6, 36 + opts.evoStage * 4, primary);
         this.spawnHeavyDebris(impactX, impactY, opts.angleRad, 12 + opts.evoStage * 3, core);
         this.spawnShockwave(impactX, impactY, 3.2, primary, 290, 14);
@@ -200,6 +231,7 @@ export class VfxManager {
         this.punchZoom(1.05, 210);
         this.flashScreen(primary, 0.18, 150);
       } else {
+        this.playSprite({ key: 'vfx_seismic_slam', x: impactX, y: impactY + 4, scale: 0.72, depth: DEPTH.vfx });
         this.spawnHeavyDebris(impactX, impactY, opts.angleRad, 5, primary);
         this.shakeCamera(85, 0.0045);
       }
@@ -212,6 +244,14 @@ export class VfxManager {
     if (opts.isFinisher && opts.evoStage >= 2) {
       const fx = opts.x + Math.cos(opts.angleRad) * (opts.range * 0.7);
       const fy = opts.y + Math.sin(opts.angleRad) * (opts.range * 0.7);
+      this.playSprite({
+        key: opts.evoStage >= 3 ? 'vfx_golden_quake' : 'vfx_seismic_slam',
+        x: fx,
+        y: fy + 4,
+        scale: opts.evoStage >= 3 ? 0.85 : 0.7,
+        tint: opts.evoStage >= 3 ? undefined : primary,
+        depth: DEPTH.vfx + 1,
+      });
       this.spawnShockwave(fx, fy, 2.4, primary, 220, 11);
     }
   }
@@ -265,6 +305,7 @@ export class VfxManager {
   }
 
   spawnSonicLeapAura(x: number, y: number, color: number = BALANCE.colors.slashCyan): void {
+    this.playSprite({ key: 'vfx_electric_shield', x, y, scale: 0.65, tint: color, additive: true, depth: DEPTH.vfx + 1 });
     const g = this.scene.add.graphics().setDepth(DEPTH.vfx + 1).setPosition(x, y).setBlendMode(Phaser.BlendModes.ADD);
     g.lineStyle(4, color, 0.95).strokeCircle(0, 0, 14);
     g.lineStyle(2, BALANCE.colors.slashCore, 0.95).strokeCircle(0, 0, 24);
@@ -282,6 +323,7 @@ export class VfxManager {
     g.lineStyle(12, color, 0.82).lineBetween(x1, y1, x2, y2);
     g.lineStyle(4.5, 0xffffff, 1).lineBetween(x1, y1, x2, y2);
     this.trackAndTween(g, { alpha: 0, duration: 320, ease: 'Cubic.Out' });
+    this.playSprite({ key: 'vfx_seismic_slam', x: x2, y: y2 + 4, scale: 0.95, tint: color, depth: DEPTH.vfx + 1 });
     this.spawnGroundCrack(x2, y2 + 6, 30, color);
     this.spawnShockwave(x2, y2, 3.0, color, 280, 14);
     this.spawnHeavyDebris(x2, y2, Math.atan2(y2 - y1, x2 - x1), 8, color);
@@ -296,6 +338,7 @@ export class VfxManager {
   }
 
   spawnParryBurst(x: number, y: number): void {
+    this.playSprite({ key: 'vfx_parry_cross', x, y, scale: 0.95, additive: true, depth: DEPTH.vfx + 3 });
     spawnParryMandala(this.scene, (o, p) => this.trackAndTween(o, p), x, y);
     this.spawnShockwave(x, y, 3.8, 0xf4c542, 320, 15);
     this.spawnShockwave(x, y, 2.5, 0xffffff, 210, 11);
@@ -304,6 +347,7 @@ export class VfxManager {
   }
 
   spawnBlockFlash(x: number, y: number, angleRad: number): void {
+    this.playSprite({ key: 'vfx_electric_shield', x, y, scale: 0.56, additive: true, depth: DEPTH.vfx + 2 });
     const g = this.scene.add.graphics().setDepth(DEPTH.vfx + 1).setPosition(x, y).setRotation(angleRad).setBlendMode(Phaser.BlendModes.ADD);
     g.lineStyle(7, 0x38bdf8, 0.55).beginPath().arc(0, 0, 19, -1.1, 1.1, false).strokePath();
     g.lineStyle(3.5, 0xe0fbfc, 1).beginPath().arc(0, 0, 20, -0.92, 0.92, false).strokePath();
@@ -316,6 +360,8 @@ export class VfxManager {
     g.lineStyle(18, 0xff4d6d, 0.85).lineBetween(x1, y1, x2, y2);
     g.lineStyle(6, 0xffffff, 1).lineBetween(x1, y1, x2, y2);
     this.trackAndTween(g, { alpha: 0, duration: 460, ease: 'Cubic.Out' });
+    this.playSprite({ key: 'vfx_boss_explosion', x: x2, y: y2, scale: 1.15, tint: 0xff6b81, additive: true, depth: DEPTH.vfx + 3 });
+    this.playSprite({ key: 'vfx_golden_quake', x: x2, y: y2 + 6, scale: 1.05, tint: 0xff4d6d, depth: DEPTH.vfx + 1 });
     spawnCrimsonLanceRings(this.scene, (o, p) => this.trackAndTween(o, p), x1, y1, x2, y2);
     spawnSupernovaDetonation(this.scene, (o, p) => this.trackAndTween(o, p), x2, y2, color, 1.25);
     this.spawnGroundCrack(x2, y2 + 6, 44, color);
@@ -332,6 +378,8 @@ export class VfxManager {
     g.lineStyle(11, colorB, 0.9).lineBetween(-r, r, r, -r);
     g.lineStyle(4.5, 0xffffff, 1).lineBetween(-r * 1.12, -r * 1.12, r * 1.12, r * 1.12).lineBetween(-r * 1.12, r * 1.12, r * 1.12, -r * 1.12);
     this.trackAndTween(g, { scaleX: 1.5, scaleY: 1.5, alpha: 0, duration: 400, ease: 'Cubic.Out' });
+    this.playSprite({ key: 'vfx_void_claw', x, y, scale: 1.25, tint: colorB, additive: true, depth: DEPTH.vfx + 3 });
+    this.playSprite({ key: 'vfx_boss_explosion', x, y, scale: 1.0, tint: colorA, additive: true, depth: DEPTH.vfx + 2 });
     spawnSupernovaDetonation(this.scene, (o, p) => this.trackAndTween(o, p), x, y, colorB, 1.3);
     this.spawnGroundCrack(x, y + 6, 42, colorB);
     this.spawnShockwave(x, y, 4.2, colorA, 380, 16);
@@ -359,6 +407,7 @@ export class VfxManager {
     this.spawnDeflectSparks(x2, y2, 5);
 
     if (edgeIndex === 3) {
+      this.playSprite({ key: 'vfx_crit_star', x: cx, y: cy, scale: 1.05, tint: color, additive: true, depth: DEPTH.vfx + 3 });
       spawnSupernovaDetonation(this.scene, (o, p) => this.trackAndTween(o, p), cx, cy, color, 0.92);
       this.spawnGroundCrack(cx, cy + 4, 30, color);
       this.punchZoom(1.045, 200);
@@ -383,12 +432,20 @@ export class VfxManager {
     const count = customCount ?? Phaser.Math.Between(BALANCE.vfx.shatterMinShards, BALANCE.vfx.shatterMaxShards);
     const big = count >= 24;
     if (big) {
+      this.playSprite({ key: 'vfx_boss_explosion', x, y, scale: 1.6, additive: true, depth: DEPTH.vfx + 3 });
+      this.playSprite({ key: 'vfx_golden_quake', x, y: y + 8, scale: 1.35, depth: DEPTH.vfx + 1 });
+      this.scene.time.delayedCall(120, () => {
+        if (!this.scene?.sys?.isActive()) return;
+        this.playSprite({ key: 'vfx_boss_explosion', x: x - 20, y: y - 10, scale: 1.1, additive: true });
+        this.playSprite({ key: 'vfx_boss_explosion', x: x + 22, y: y + 8, scale: 1.1, additive: true });
+      });
       spawnSupernovaDetonation(this.scene, (o, p) => this.trackAndTween(o, p), x, y, 0x38bdf8, 1.5);
       this.spawnShockwave(x, y, 5.4, 0xfacc15, 620, 16);
       this.spawnGroundCrack(x, y + 8, 52, 0x38bdf8);
       this.punchZoom(1.09, 420);
       this.shakeCamera(380, 0.014);
     } else {
+      this.playSprite({ key: 'vfx_pixel_explosion', x, y, scale: 0.95, depth: DEPTH.vfx + 2 });
       this.spawnShockwave(x, y, 2.3, 0x4cc9f0, 260, 12);
       this.shakeCamera(95, 0.0045);
     }
@@ -433,6 +490,7 @@ export class VfxManager {
   }
 
   spawnHealParticles(x: number, y: number): void {
+    this.playSprite({ key: 'vfx_heal_lotus', x, y: y + 4, scale: 0.72, depth: DEPTH.entity - 1 });
     for (let i = 0; i < 10; i += 1) {
       const px = x + Phaser.Math.Between(-14, 14);
       const py = y + Phaser.Math.Between(-6, 8);
