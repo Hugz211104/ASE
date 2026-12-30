@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="vi">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -10,24 +10,20 @@
     <meta property="og:type" content="website" />
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' fill='%230b0d14'/><rect x='7' y='2' width='2' height='10' fill='%234cc9f0'/><rect x='5' y='10' width='6' height='2' fill='%23f4c542'/></svg>" />
     <style>
-      * {
-        margin: 0;
-        padding: 0;
-        box-sizing: border-box;
-      }
-      html,
-      body {
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body {
         width: 100%;
         height: 100%;
-        background: #0b0d14;
+        background: #070a12;
         overflow: hidden;
+        user-select: none;
+        font-family: "Segoe UI", system-ui, -apple-system, Tahoma, sans-serif;
+        -webkit-font-smoothing: antialiased;
       }
       #game-container {
         width: 100%;
         height: 100%;
-        display: flex;
-        align-items: center;
-        justify-content: center;
+        overflow: hidden;
       }
       canvas {
         image-rendering: -moz-crisp-edges;
@@ -35,10 +31,22 @@
         image-rendering: pixelated;
         image-rendering: crisp-edges;
       }
+      #ui-layer {
+        position: fixed;
+        left: 50%;
+        top: 50%;
+        transform: translate(-50%, -50%);
+        width: min(100vw, 177.7778vh);
+        height: min(100vh, 56.25vw);
+        pointer-events: none;
+        z-index: 20;
+        overflow: hidden;
+      }
     </style>
   </head>
   <body>
     <div id="game-container"></div>
+    <div id="ui-layer"></div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

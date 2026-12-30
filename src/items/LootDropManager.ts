@@ -1,12 +1,12 @@
 import Phaser from 'phaser';
 import { AudioManager } from '../audio/AudioManager';
 import type { VfxManager } from '../combat/VfxManager';
-import { DEPTH, GAME_WIDTH } from '../config/constants';
+import { DEPTH } from '../config/constants';
 import { ITEMS_CONFIG, MATERIAL_META, RARITY_META } from '../config/itemsConfig';
 import { EventBus } from '../core/EventBus';
 import { t } from '../core/I18n';
 import type { Player } from '../entities/Player';
-import { UI_FONT } from '../ui/UiHelpers';
+import { escHtml, getUiLayer } from '../ui/UiDom';
 import { InventorySystem } from './InventorySystem';
 import type { GearItem, MaterialId } from './ItemTypes';
 import { formatGearStats, getEffectiveGearStats } from './StatCalculator';
@@ -36,34 +36,15 @@ type WorldDrop = MaterialDrop | GearDrop;
 
 export class LootDropManager {
   private readonly drops: WorldDrop[] = [];
-  private readonly compareBg: Phaser.GameObjects.Rectangle;
-  private readonly compareText: Phaser.GameObjects.Text;
+  private readonly compareEl: HTMLDivElement;
   private nearestGear?: GearDrop;
+  private lastCompareId = '';
 
   constructor(private readonly scene: Phaser.Scene, private readonly vfx: VfxManager) {
-    this.compareBg = scene.add
-      .rectangle(GAME_WIDTH / 2, 286, 336, 68, 0x0b1224, 0.96)
-      .setStrokeStyle(1.5, 0x4cc9f0, 0.92)
-      .setScrollFactor(0)
-      .setDepth(45)
-      .setVisible(false);
-    this.compareText = scene.add
-      .text(GAME_WIDTH / 2, 286, '', {
-        fontFamily: UI_FONT,
-        fontSize: '8.5px',
-        fontStyle: 'bold',
-        color: '#f8fafc',
-        align: 'center',
-        lineSpacing: 3,
-        stroke: '#050811',
-        strokeThickness: 2,
-        padding: { top: 2, bottom: 2 },
-      })
-      .setResolution(2)
-      .setOrigin(0.5)
-      .setScrollFactor(0)
-      .setDepth(46)
-      .setVisible(false);
+    this.compareEl = document.createElement('div');
+    this.compareEl.className = 'as-loot-popup';
+    this.compareEl.style.display = 'none';
+    getUiLayer().appendChild(this.compareEl);
   }
 
   spawnMaterial(x: number, y: number, id: MaterialId, qty: number): void {
@@ -89,12 +70,7 @@ export class LootDropManager {
   }
 
   private bounceTo(drop: WorldDrop, tx: number, ty: number): void {
-    this.scene.tweens.add({
-      targets: [drop.sprite, drop.beam],
-      x: tx,
-      duration: 300,
-      ease: 'Quad.Out',
-    });
+    this.scene.tweens.add({ targets: [drop.sprite, drop.beam], x: tx, duration: 300, ease: 'Quad.Out' });
     this.scene.tweens.add({
       targets: drop.sprite,
       y: { from: drop.y, to: ty - 14 },
@@ -102,8 +78,7 @@ export class LootDropManager {
       yoyo: true,
       ease: 'Sine.Out',
       onComplete: () => {
-        drop.x = tx;
-        drop.y = ty;
+        drop.x = tx; drop.y = ty;
         drop.sprite.setPosition(tx, ty);
         drop.beam.setPosition(tx, ty - 14);
         drop.landed = true;
@@ -148,46 +123,44 @@ export class LootDropManager {
     this.nearestGear = closestGear;
     if (closestGear && !player.isDead) {
       this.showCompare(closestGear.item);
-    } else {
-      this.compareBg.setVisible(false);
-      this.compareText.setVisible(false);
+    } else if (this.lastCompareId) {
+      this.lastCompareId = '';
+      this.compareEl.style.display = 'none';
     }
   }
 
   private showCompare(item: GearItem): void {
+    if (this.lastCompareId === item.id) return;
+    this.lastCompareId = item.id;
     const meta = RARITY_META[item.rarity];
     const eff = getEffectiveGearStats(item);
     const cur = InventorySystem.equipped[item.slot];
     const curEff = cur ? getEffectiveGearStats(cur) : {};
 
-    const deltaTag = (val: number | undefined, prev: number | undefined, label: string, pct = false): string => {
-      const a = val ?? 0;
-      const b = prev ?? 0;
+    const deltaHtml = (val: number | undefined, prev: number | undefined, label: string, pct = false): string => {
+      const a = val ?? 0; const b = prev ?? 0;
       if (a === 0 && b === 0) return '';
       const diff = pct ? Math.round((a - b) * 100) : a - b;
       const disp = pct ? `${Math.round(a * 100)}%` : `${a}`;
-      if (diff > 0) return `${label}:${disp} ▲+${diff}${pct ? '%' : ''}`;
-      if (diff < 0) return `${label}:${disp} ▼${diff}${pct ? '%' : ''}`;
-      return `${label}:${disp}`;
+      if (diff > 0) return `${label}: <b>${disp}</b> <span class="as-up">▲+${diff}${pct ? '%' : ''}</span>`;
+      if (diff < 0) return `${label}: <b>${disp}</b> <span class="as-down">▼${diff}${pct ? '%' : ''}</span>`;
+      return `${label}: <b>${disp}</b>`;
     };
 
     const parts = [
-      deltaTag(eff.atk, curEff.atk, 'ATK'),
-      deltaTag(eff.maxHp, curEff.maxHp, 'HP'),
-      deltaTag(eff.maxGuard, curEff.maxGuard, 'GRD'),
-      deltaTag(eff.critChance, curEff.critChance, 'CRIT', true),
-      deltaTag(eff.cdr, curEff.cdr, 'CDR', true),
+      deltaHtml(eff.atk, curEff.atk, t('hud.atk')),
+      deltaHtml(eff.maxHp, curEff.maxHp, 'HP'),
+      deltaHtml(eff.maxGuard, curEff.maxGuard, 'GRD'),
+      deltaHtml(eff.critChance, curEff.critChance, t('hud.crit'), true),
+      deltaHtml(eff.cdr, curEff.cdr, 'CDR', true),
     ].filter(Boolean);
 
-    this.compareBg.setStrokeStyle(1.5, meta.tint, 0.95).setVisible(true);
-    this.compareText
-      .setText([
-        `[${t(`rarity.${item.rarity}`)} • ${t(`slot.${item.slot}`)}] ${item.name} (T${item.floor})`,
-        parts.join('  ') || formatGearStats(eff),
-        t('loot.pickup'),
-      ].join('\n'))
-      .setColor(meta.color)
-      .setVisible(true);
+    this.compareEl.style.borderColor = meta.color;
+    this.compareEl.innerHTML = `
+      <div class="title" style="color:${meta.color}">[${escHtml(t(`rarity.${item.rarity}`))} • ${escHtml(t(`slot.${item.slot}`))}] ${escHtml(item.name)} (T${item.floor})</div>
+      <div class="stats">${parts.join(' &nbsp;•&nbsp; ') || escHtml(formatGearStats(eff))}</div>
+      <div class="hint">${escHtml(t('loot.pickup'))}</div>`;
+    this.compareEl.style.display = 'block';
   }
 
   tryPickupNearest(player: Player): boolean {
@@ -203,8 +176,8 @@ export class LootDropManager {
     this.vfx.spawnTextPopup(player.hitboxCenterX, player.y - 26, t('loot.picked', { name: item.name }), RARITY_META[item.rarity].color);
     this.removeDropAt(idx);
     this.nearestGear = undefined;
-    this.compareBg.setVisible(false);
-    this.compareText.setVisible(false);
+    this.lastCompareId = '';
+    this.compareEl.style.display = 'none';
     return true;
   }
 
@@ -225,13 +198,12 @@ export class LootDropManager {
     }
     this.drops.length = 0;
     this.nearestGear = undefined;
-    this.compareBg.setVisible(false);
-    this.compareText.setVisible(false);
+    this.lastCompareId = '';
+    this.compareEl.style.display = 'none';
   }
 
   destroy(): void {
     this.clear();
-    this.compareBg.destroy();
-    this.compareText.destroy();
+    this.compareEl.remove();
   }
 }

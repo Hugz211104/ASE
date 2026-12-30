@@ -24,6 +24,10 @@ const LEGACY_SPECIAL_MAP: Record<string, { id: SpecialItemId; name: string }> = 
   dark_repulser: { id: 'azure_edge', name: 'Azure Edge' },
   blackwyrm_coat: { id: 'shadowscale_coat', name: 'Shadowscale Coat' },
 };
+const LEGACY_NAME_MAP: Record<string, string> = {
+  'Anneal Blade': 'Iron Longsword',
+  'Aincrad Blade': 'Spire Blade',
+};
 
 function sanitizeGearItem(raw: unknown): GearItem | null {
   if (!raw || typeof raw !== 'object') return null;
@@ -33,9 +37,10 @@ function sanitizeGearItem(raw: unknown): GearItem | null {
   if (typeof o.rarity !== 'string' || !VALID_RARITIES.has(o.rarity)) return null;
   if (!o.stats || typeof o.stats !== 'object' || Array.isArray(o.stats)) return null;
   const legacy = typeof o.specialId === 'string' ? LEGACY_SPECIAL_MAP[o.specialId] : undefined;
+  const cleanName = legacy ? legacy.name : (LEGACY_NAME_MAP[o.name] ?? o.name);
   return {
     id: o.id,
-    name: legacy ? legacy.name : o.name,
+    name: cleanName,
     slot: o.slot as EquipSlot,
     rarity: o.rarity as Rarity,
     floor: Math.max(1, Number(o.floor) || 1),

@@ -5,7 +5,7 @@ import { EventBus } from '../core/EventBus';
 import { I18n, t } from '../core/I18n';
 import { SaveSystem } from '../core/SaveSystem';
 import { InventorySystem } from '../items/InventorySystem';
-import { makeSaoButton, UI_FONT } from '../ui/UiHelpers';
+import { bindClick, escHtml, getUiLayer } from '../ui/UiDom';
 
 interface LightMote {
   rect: Phaser.GameObjects.Rectangle;
@@ -14,12 +14,11 @@ interface LightMote {
 
 export class TitleScene extends Phaser.Scene {
   private readonly motes: LightMote[] = [];
+  private uiEl?: HTMLDivElement;
   private starting = false;
   private confirmReset = false;
 
-  constructor() {
-    super(SCENE_KEYS.title);
-  }
+  constructor() { super(SCENE_KEYS.title); }
 
   create(): void {
     this.starting = false;
@@ -37,140 +36,46 @@ export class TitleScene extends Phaser.Scene {
       const rect = this.add.rectangle(
         Phaser.Math.Between(0, GAME_WIDTH),
         Phaser.Math.Between(0, GAME_HEIGHT),
-        size,
-        size * 3,
+        size, size * 3,
         i % 3 === 0 ? 0xe0fbfc : 0x4cc9f0,
         Phaser.Math.FloatBetween(0.24, 0.65),
       );
       this.motes.push({ rect, speed: Phaser.Math.FloatBetween(24, 72) });
     }
 
-    // Top-right language switcher (VI / EN)
-    makeSaoButton(
-      this,
-      GAME_WIDTH - 52,
-      20,
-      80,
-      22,
-      I18n.getLang() === 'vi' ? '🌐 VI / EN' : '🌐 EN / VI',
-      0xc084fc,
-      () => {
-        I18n.toggleLang();
-        this.scene.restart();
-      },
-      '8.5px',
-    );
+    this.uiEl = document.createElement('div');
+    this.uiEl.style.cssText = 'position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:auto;';
+    getUiLayer().appendChild(this.uiEl);
+    this.renderDom();
 
-    this.add
-      .text(GAME_WIDTH / 2, 82, 'AETHER SPIRE', {
-        fontFamily: UI_FONT,
-        fontSize: '28px',
-        fontStyle: 'bold',
-        color: '#e0fbfc',
-        stroke: '#050811',
-        strokeThickness: 5,
-        padding: { top: 4, bottom: 4 },
-      })
-      .setResolution(2)
-      .setOrigin(0.5);
+    this.input.keyboard?.on('keydown-ENTER', this.onKeyStart, this);
+    this.input.keyboard?.on('keydown-SPACE', this.onKeyStart, this);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.cleanup, this);
+  }
 
-    this.add
-      .text(GAME_WIDTH / 2, 114, t('title.subtitle'), {
-        fontFamily: UI_FONT,
-        fontSize: '10px',
-        fontStyle: 'bold',
-        color: '#4cc9f0',
-        stroke: '#050811',
-        strokeThickness: 2,
-        padding: { top: 2, bottom: 2 },
-      })
-      .setResolution(2)
-      .setOrigin(0.5);
+  private readonly onKeyStart = (): void => { this.launchGame(false); };
 
+  private renderDom(): void {
+    if (!this.uiEl) return;
     const hasSave = SaveSystem.hasSave();
+    const rec = SaveSystem.load();
+    const langLabel = I18n.getLang() === 'vi' ? '🌐 VI / EN' : '🌐 EN / VI';
 
-    const btnBg = this.add
-      .rectangle(GAME_WIDTH / 2, 184, 210, 40, 0x0d1b2a, 0.96)
-      .setStrokeStyle(2, 0x4cc9f0, 1)
-      .setInteractive({ useHandCursor: true });
-    const btnText = this.add
-      .text(GAME_WIDTH / 2, 184, t('title.start'), {
-        fontFamily: UI_FONT,
-        fontSize: '15px',
-        fontStyle: 'bold',
-        color: '#ffffff',
-        stroke: '#050811',
-        strokeThickness: 3,
-        padding: { top: 2, bottom: 2 },
-      })
-      .setResolution(2)
-      .setOrigin(0.5);
-    this.tweens.add({ targets: btnBg, alpha: 0.78, scaleX: 1.03, scaleY: 1.04, duration: 850, yoyo: true, repeat: -1 });
-    btnBg.on('pointerover', () => { btnBg.setFillStyle(0x4cc9f0, 0.28); btnText.setColor('#e0fbfc'); });
-    btnBg.on('pointerout', () => { btnBg.setFillStyle(0x0d1b2a, 0.96); btnText.setColor('#ffffff'); });
-    btnBg.on('pointerdown', () => this.launchGame(false));
+    this.uiEl.innerHTML = `
+      <button class="as-btn purple" data-act="lang" style="position:absolute;top:16px;right:18px">${langLabel}</button>
+      <div style="font-size:48px;font-weight:900;color:#e0fbfc;letter-spacing:3px;text-shadow:0 4px 18px rgba(76,201,240,0.45)">AETHER SPIRE</div>
+      <div style="font-size:15px;font-weight:700;color:#4cc9f0;letter-spacing:1.5px;margin:6px 0 38px">${escHtml(t('title.subtitle'))}</div>
+      <button class="as-btn" data-act="start" style="width:280px;padding:13px 0;font-size:20px;border-width:2px;box-shadow:0 0 24px rgba(76,201,240,0.35)">${escHtml(t('title.start'))}</button>
+      <button class="as-btn ${this.confirmReset ? 'red' : 'gold'}" data-act="new" style="width:220px;padding:9px 0;font-size:14px;margin-top:14px">${escHtml(this.confirmReset ? t('title.confirm_reset') : t('title.new'))}</button>
+      <div class="as-card" style="margin-top:34px;padding:10px 26px;font-size:14px;font-weight:700;color:#fde047;border-color:#3b4d70">${escHtml(t('title.records', { floor: rec.bestFloor, kills: rec.bestKills }))}</div>
+      <div style="position:absolute;bottom:18px;font-size:13px;color:#cbd5e1">${escHtml(hasSave ? t('title.hint_save') : t('title.hint_new'))}</div>`;
 
-    const newBg = this.add
-      .rectangle(GAME_WIDTH / 2, 234, 174, 28, 0x131d33, 0.95)
-      .setStrokeStyle(1.2, 0xf4c542, 0.88)
-      .setInteractive({ useHandCursor: true });
-    const newText = this.add
-      .text(GAME_WIDTH / 2, 234, t('title.new'), {
-        fontFamily: UI_FONT,
-        fontSize: '10px',
-        fontStyle: 'bold',
-        color: '#f4c542',
-        stroke: '#050811',
-        strokeThickness: 2,
-        padding: { top: 2, bottom: 2 },
-      })
-      .setResolution(2)
-      .setOrigin(0.5);
-    newBg.on('pointerover', () => newBg.setFillStyle(0xf4c542, 0.24));
-    newBg.on('pointerout', () => newBg.setFillStyle(0x131d33, 0.95));
-    newBg.on('pointerdown', () => {
-      AudioManager.unlock();
-      if (hasSave && !this.confirmReset) {
-        this.confirmReset = true;
-        newText.setText(t('title.confirm_reset')).setColor('#ff4d6d');
-        newBg.setStrokeStyle(1.5, 0xff4d6d, 1);
-        AudioManager.playUiClick();
-        return;
-      }
+    bindClick(this.uiEl.querySelector('[data-act="lang"]'), () => { I18n.toggleLang(); this.renderDom(); });
+    bindClick(this.uiEl.querySelector('[data-act="start"]'), () => this.launchGame(false));
+    bindClick(this.uiEl.querySelector('[data-act="new"]'), () => {
+      if (hasSave && !this.confirmReset) { this.confirmReset = true; this.renderDom(); return; }
       this.launchGame(true);
     });
-
-    const rec = SaveSystem.load();
-    this.add
-      .rectangle(GAME_WIDTH / 2, 290, 290, 34, 0x0b1224, 0.92)
-      .setStrokeStyle(1.2, 0x3b4d70, 0.9);
-    this.add
-      .text(GAME_WIDTH / 2, 290, t('title.records', { floor: rec.bestFloor, kills: rec.bestKills }), {
-        fontFamily: UI_FONT,
-        fontSize: '9.5px',
-        fontStyle: 'bold',
-        color: '#fde047',
-        stroke: '#050811',
-        strokeThickness: 2,
-        padding: { top: 2, bottom: 2 },
-      })
-      .setResolution(2)
-      .setOrigin(0.5);
-
-    this.add
-      .text(GAME_WIDTH / 2, GAME_HEIGHT - 20, hasSave ? t('title.hint_save') : t('title.hint_new'), {
-        fontFamily: UI_FONT,
-        fontSize: '9px',
-        color: '#94a3b8',
-        stroke: '#050811',
-        strokeThickness: 2,
-        padding: { top: 2, bottom: 2 },
-      })
-      .setResolution(2)
-      .setOrigin(0.5);
-
-    this.input.keyboard?.once('keydown-ENTER', () => this.launchGame(false));
-    this.input.keyboard?.once('keydown-SPACE', () => this.launchGame(false));
   }
 
   private launchGame(forceNew: boolean): void {
@@ -201,7 +106,9 @@ export class TitleScene extends Phaser.Scene {
       }
     }
 
-    this.cameras.main.fadeOut(220, 7, 10, 18);
+    this.uiEl?.remove();
+    this.uiEl = undefined;
+    this.cameras.main.fadeOut(200, 7, 10, 18);
     this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
       this.scene.start(SCENE_KEYS.game);
       this.scene.launch(SCENE_KEYS.ui);
@@ -213,10 +120,14 @@ export class TitleScene extends Phaser.Scene {
     const dt = delta / 1000;
     for (const m of this.motes) {
       m.rect.y -= m.speed * dt;
-      if (m.rect.y < -12) {
-        m.rect.y = GAME_HEIGHT + 12;
-        m.rect.x = Phaser.Math.Between(0, GAME_WIDTH);
-      }
+      if (m.rect.y < -12) { m.rect.y = GAME_HEIGHT + 12; m.rect.x = Phaser.Math.Between(0, GAME_WIDTH); }
     }
+  }
+
+  private cleanup(): void {
+    this.input.keyboard?.off('keydown-ENTER', this.onKeyStart, this);
+    this.input.keyboard?.off('keydown-SPACE', this.onKeyStart, this);
+    this.uiEl?.remove();
+    this.uiEl = undefined;
   }
 }

@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { AudioManager } from '../audio/AudioManager';
 import { BgmSynth } from '../audio/BgmSynth';
-import { GAME_HEIGHT, GAME_WIDTH, SCENE_KEYS, type ZoneId } from '../config/constants';
+import { SCENE_KEYS, type ZoneId } from '../config/constants';
 import { EventBus, type BossStatsPayload, type MinimapUpdatePayload, type PlayerStatsPayload } from '../core/EventBus';
 import { t } from '../core/I18n';
 import { BlacksmithOverlay } from '../ui/BlacksmithOverlay';
@@ -9,19 +9,19 @@ import { FloorSelectOverlay } from '../ui/FloorSelectOverlay';
 import { InventoryOverlay } from '../ui/InventoryOverlay';
 import { SaoHud } from '../ui/SaoHud';
 import { SaoOverlays } from '../ui/SaoOverlays';
-import { UI_FONT } from '../ui/UiHelpers';
+import { getUiLayer } from '../ui/UiDom';
 import { WorldMinimap } from '../ui/WorldMinimap';
 
 export class UIScene extends Phaser.Scene {
   private minimap!: WorldMinimap;
-  private toastText!: Phaser.GameObjects.Text;
-  private controlsText!: Phaser.GameObjects.Text;
+  private toastEl!: HTMLDivElement;
+  private controlsEl!: HTMLDivElement;
   private saoHud!: SaoHud;
   private overlays!: SaoOverlays;
   private inventoryOverlay!: InventoryOverlay;
   private blacksmithOverlay!: BlacksmithOverlay;
   private floorSelectOverlay!: FloorSelectOverlay;
-  private toastTween?: Phaser.Tweens.Tween;
+  private toastTimer?: number;
   private lastZonePayload?: { zone: ZoneId; floor: number; biomeName: string };
 
   private readonly onTabPrevent = (e: KeyboardEvent): void => {
@@ -31,6 +31,7 @@ export class UIScene extends Phaser.Scene {
   constructor() { super(SCENE_KEYS.ui); }
 
   create(): void {
+    const layer = getUiLayer();
     this.minimap = new WorldMinimap(this);
     this.saoHud = new SaoHud(this);
     this.inventoryOverlay = new InventoryOverlay(this, () => this.toggleModal('inventory', false));
@@ -44,38 +45,14 @@ export class UIScene extends Phaser.Scene {
       () => { this.overlays.hideGameOver(); EventBus.emit('world:respawn_town', {}); },
     );
 
-    this.controlsText = this.add
-      .text(GAME_WIDTH / 2, GAME_HEIGHT - 12, t('hud.controls'), {
-        fontFamily: UI_FONT,
-        fontSize: '8.5px',
-        fontStyle: 'bold',
-        color: '#e2e8f0',
-        stroke: '#050811',
-        strokeThickness: 2,
-        backgroundColor: '#0b1224dd',
-        padding: { x: 6, y: 2 },
-      })
-      .setResolution(2)
-      .setOrigin(0.5, 0.5)
-      .setScrollFactor(0)
-      .setDepth(20);
+    this.controlsEl = document.createElement('div');
+    this.controlsEl.className = 'as-controls-bar';
+    this.controlsEl.textContent = t('hud.controls');
 
-    this.toastText = this.add
-      .text(GAME_WIDTH / 2, 46, '', {
-        fontFamily: UI_FONT,
-        fontSize: '10.5px',
-        fontStyle: 'bold',
-        color: '#f8fafc',
-        stroke: '#050811',
-        strokeThickness: 3,
-        backgroundColor: '#0b1224ee',
-        padding: { x: 10, y: 4 },
-      })
-      .setResolution(2)
-      .setOrigin(0.5, 0)
-      .setAlpha(0)
-      .setScrollFactor(0)
-      .setDepth(85);
+    this.toastEl = document.createElement('div');
+    this.toastEl.className = 'as-toast';
+    this.toastEl.style.opacity = '0';
+    layer.append(this.controlsEl, this.toastEl);
 
     window.addEventListener('keydown', this.onTabPrevent);
     this.input.keyboard?.on('keydown-ESC', this.handleEscKey, this);
@@ -117,7 +94,7 @@ export class UIScene extends Phaser.Scene {
   }
 
   private handleLangChanged(): void {
-    this.controlsText.setText(t('hud.controls'));
+    this.controlsEl.textContent = t('hud.controls');
     this.saoHud.refreshLang();
     this.minimap.refreshLang();
     this.overlays.refreshLang();
@@ -198,9 +175,11 @@ export class UIScene extends Phaser.Scene {
     this.overlays.showGameOver(p.floor, p.zone, p.totalKills, p.lostSummary);
   }
   private handleToastEvent(p: { message: string; color: string }): void {
-    this.toastTween?.stop();
-    this.toastText.setText(p.message).setColor(p.color).setAlpha(1);
-    this.toastTween = this.tweens.add({ targets: this.toastText, alpha: 0, delay: 1700, duration: 500 });
+    if (this.toastTimer) window.clearTimeout(this.toastTimer);
+    this.toastEl.textContent = p.message;
+    this.toastEl.style.color = p.color;
+    this.toastEl.style.opacity = '1';
+    this.toastTimer = window.setTimeout(() => { this.toastEl.style.opacity = '0'; }, 1900);
   }
 
   private cleanup(): void {
@@ -223,7 +202,9 @@ export class UIScene extends Phaser.Scene {
     EventBus.off('inventory:changed', this.handleInventoryChanged, this);
     EventBus.off('lang:changed', this.handleLangChanged, this);
     EventBus.off('ui:toast', this.handleToastEvent, this);
-    this.toastTween?.stop();
+    if (this.toastTimer) window.clearTimeout(this.toastTimer);
+    this.controlsEl.remove();
+    this.toastEl.remove();
     this.inventoryOverlay.destroy(); this.blacksmithOverlay.destroy(); this.floorSelectOverlay.destroy();
     this.minimap.destroy(); this.saoHud.destroy(); this.overlays.destroy();
   }

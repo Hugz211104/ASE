@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import './ui/hd-ui.css';
 import { BALANCE } from './config/balance';
 import { GAME_HEIGHT, GAME_WIDTH } from './config/constants';
 import { SaveSystem } from './core/SaveSystem';
