@@ -165,6 +165,17 @@ export class FieldEventsManager {
     return this.goblin?.alive ? this.goblin : undefined;
   }
 
+  getInteractHint(player: Player): string | null {
+    if (player.isDead) return null;
+    for (const s of this.shrines) {
+      if (s.used) continue;
+      if (Math.hypot(player.hitboxCenterX - s.x, player.hitboxCenterY - s.y) <= 46) {
+        return I18n.getLang() === 'vi' ? 'KÍCH ĐỀN' : 'SHRINE';
+      }
+    }
+    return null;
+  }
+
   tryInteractF(player: Player): boolean {
     for (const s of this.shrines) {
       if (s.used) continue;

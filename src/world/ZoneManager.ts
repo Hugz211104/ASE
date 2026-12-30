@@ -30,6 +30,7 @@ export interface ZoneCallbacks {
   onZoneChanged?: (zone: ZoneId, floor: number, env: EnvironmentState, worldW: number, worldH: number) => void;
   onZoneClear?: () => void;
   onTryPickupLoot: (player: Player) => boolean;
+  hasNearbyLoot?: () => boolean;
 }
 
 export class ZoneManager {
@@ -63,6 +64,7 @@ export class ZoneManager {
   private callbacks?: ZoneCallbacks;
   private currentWorldW = 960;
   private currentWorldH = 768;
+  private lastInteractLabel = '';
 
   private readonly onScaleResize = (): void => {
     this.fitCameraToWorld(this.currentWorldW, this.currentWorldH);
@@ -305,7 +307,34 @@ export class ZoneManager {
     if (this.zone === 'BOSS_ARENA' && !this.bossTriggered && player.hitboxCenterY <= WORLD_CONFIG.bossArena.triggerRow * TILE_SIZE) this.spawnBoss();
     if (this.boss?.alive) this.boss.update(deltaMs, player, this.combat, this.vfx);
     if (this.zone === 'FIELD') this.revealAroundPlayer(player);
+    this.syncInteractHint(player);
     if ((this.minimapTimerMs += deltaMs) >= WORLD_CONFIG.minimap.updateIntervalMs) { this.minimapTimerMs = 0; this.emitMinimap(); }
+  }
+
+  private syncInteractHint(player: Player): void {
+    let label = '';
+    if (!player.isDead) {
+      if (this.callbacks?.hasNearbyLoot?.()) {
+        label = t('loot.pickup').replace('[F] ', '');
+      } else {
+        const shrineHint = this.fieldEvents?.getInteractHint(player);
+        if (shrineHint) {
+          label = shrineHint;
+        } else {
+          for (const i of this.interactables) {
+            const h = i.getInteractHint?.(player);
+            if (h) { label = h; break; }
+          }
+          if (!label) {
+            label = this.harvest?.getInteractHint(player) ?? '';
+          }
+        }
+      }
+    }
+    if (label !== this.lastInteractLabel) {
+      this.lastInteractLabel = label;
+      EventBus.emit('ui:interact_hint', label ? { label } : null);
+    }
   }
 
   private revealAroundPlayer(player: Player): void {

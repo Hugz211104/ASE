@@ -208,6 +208,7 @@ export class GameScene extends Phaser.Scene {
         this.syncPlayerFromInventory(false);
       },
       onTryPickupLoot: (p) => this.loot.tryPickupNearest(p),
+      hasNearbyLoot: () => this.loot.hasNearbyGear(),
     });
 
     this.zones.loadZone('TOWN', InventorySystem.currentFloor, 'center', false);

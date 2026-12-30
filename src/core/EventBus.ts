@@ -117,6 +117,10 @@ export interface GameEventMap {
     message: string;
     color: string;
   };
+  'ui:interact_hint': {
+    label: string;
+    color?: string;
+  } | null;
 }
 
 class TypedEventBus {

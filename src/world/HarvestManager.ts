@@ -158,6 +158,20 @@ export class HarvestManager {
     this.onHarvest(n.kind, n.x, n.y, n.tx, n.ty);
   }
 
+  getInteractHint(player: Player): string | null {
+    if (player.isDead) return null;
+    const r = WORLD_CONFIG.field.interactRadius;
+    for (const n of this.nodes) {
+      if (!n.active || n.kind === 'ore') continue;
+      if (Math.hypot(player.hitboxCenterX - n.x, player.hitboxCenterY - n.y) <= r) {
+        return n.kind === 'chest'
+          ? t('harvest.chest').replace('[F] ', '')
+          : t('harvest.herb').replace('[F] ', '');
+      }
+    }
+    return null;
+  }
+
   tryInteractF(player: Player): boolean {
     const r = WORLD_CONFIG.field.interactRadius;
     for (const n of this.nodes) {

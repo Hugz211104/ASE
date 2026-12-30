@@ -12,6 +12,7 @@ export interface WorldInteractable {
   readonly objects: Phaser.GameObjects.GameObject[];
   update(deltaMs: number, player: Player): void;
   tryInteract(player: Player): boolean;
+  getInteractHint?(player: Player): string | null;
   destroy(): void;
 }
 
@@ -86,6 +87,13 @@ export class BlacksmithNpc implements WorldInteractable {
     if (Math.hypot(player.hitboxCenterX - this.x, player.hitboxCenterY - this.y) > this.radius) return false;
     this.onOpen();
     return true;
+  }
+
+  getInteractHint(player: Player): string | null {
+    if (player.isDead) return null;
+    return Math.hypot(player.hitboxCenterX - this.x, player.hitboxCenterY - this.y) <= this.radius
+      ? t('npc.blacksmith')
+      : null;
   }
 
   destroy(): void {
@@ -176,6 +184,7 @@ export class WorldPortal implements WorldInteractable {
   readonly objects: Phaser.GameObjects.GameObject[] = [];
   private readonly sprite: Phaser.GameObjects.Sprite;
   private readonly prompt: Phaser.GameObjects.Text;
+  private readonly labelText: string;
   private pulseClock = 0;
   private triggered = false;
 
@@ -192,6 +201,7 @@ export class WorldPortal implements WorldInteractable {
     this.x = (tx + 0.5) * TILE_SIZE;
     this.y = (ty + 0.5) * TILE_SIZE;
     this.radius = WORLD_CONFIG.town.interactRadius;
+    this.labelText = label;
 
     this.sprite = scene.add.sprite(this.x, this.y, TEXTURE_KEYS.portal).setTint(tint).setDepth(DEPTH.landmark);
     this.prompt = makePrompt(scene, this.x, this.y, `[F] ${label}`, '#90e0ef');
@@ -216,6 +226,13 @@ export class WorldPortal implements WorldInteractable {
     if (this.oneShot) this.triggered = true;
     this.onActivate();
     return true;
+  }
+
+  getInteractHint(player: Player): string | null {
+    if (player.isDead || (this.oneShot && this.triggered)) return null;
+    return Math.hypot(player.hitboxCenterX - this.x, player.hitboxCenterY - this.y) <= this.radius
+      ? this.labelText
+      : null;
   }
 
   destroy(): void {

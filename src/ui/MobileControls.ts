@@ -2,7 +2,7 @@ import { AudioManager } from '../audio/AudioManager';
 import { SKILLS_BY_ID, getSkillRankCdMult, type SkillSlotKey } from '../config/skillsConfig';
 import type { PlayerStatsPayload } from '../core/EventBus';
 import { isFullscreen, isStandalonePwa, onFullscreenChange, toggleFullscreen } from '../core/Fullscreen';
-import { I18n, t } from '../core/I18n';
+import { t } from '../core/I18n';
 import { MobileInput, type MobileAction } from '../core/MobileInput';
 import { InventorySystem } from '../items/InventorySystem';
 import { getUiLayer } from './UiDom';
@@ -32,6 +32,8 @@ export class MobileControls {
   private readonly skillsBadge: HTMLSpanElement;
   private readonly potCountEl: HTMLSpanElement;
   private readonly tpBtn: HTMLButtonElement;
+  private readonly useBtn: HTMLButtonElement;
+  private readonly useLbl: HTMLSpanElement;
   private readonly fsBtn: HTMLButtonElement;
   private readonly guardBtn: HTMLButtonElement;
   private readonly atkBtn: HTMLButtonElement;
@@ -74,7 +76,7 @@ export class MobileControls {
         <div class="as-mob-util-row">
           <button class="as-mob-chip" data-act="teleport" data-el="tp" type="button" title="Town"><img class="as-inline-px" src="assets/icons/raven/portal.png" alt="" /></button>
           <button class="as-mob-chip green" data-act="potion" type="button" title="Potion"><img class="as-inline-px" src="assets/icons/raven/potion.png" alt="" /><span data-el="pot-n">3</span></button>
-          <button class="as-mob-chip gold" data-act="interact" type="button" title="Use"><img class="as-inline-px" src="assets/icons/raven/chest.png" alt="" /><span data-el="use-lbl">F</span></button>
+          <button class="as-mob-chip gold as-mob-interact" data-act="interact" data-el="use-btn" type="button" style="display:none"><img class="as-inline-px" src="assets/icons/raven/chest.png" alt="" /><span data-el="use-lbl">DÙNG</span></button>
         </div>
         <div class="as-mob-cluster">
           <button class="as-mob-sk sk-q" data-act="skill1" data-sk="q" type="button"><img alt="" /><div class="sk-cd"></div></button>
@@ -95,6 +97,8 @@ export class MobileControls {
     this.skillsBadge = this.root.querySelector('[data-el="sk-badge"]')!;
     this.potCountEl = this.root.querySelector('[data-el="pot-n"]')!;
     this.tpBtn = this.root.querySelector('[data-el="tp"]')!;
+    this.useBtn = this.root.querySelector('[data-el="use-btn"]')!;
+    this.useLbl = this.root.querySelector('[data-el="use-lbl"]')!;
     this.fsBtn = this.root.querySelector('[data-el="fs"]')!;
     this.guardBtn = this.root.querySelector('[data-el="guard"]')!;
     this.atkBtn = this.root.querySelector('[data-el="atk"]')!;
@@ -289,12 +293,18 @@ export class MobileControls {
     document.body.classList.toggle('as-touch-mode', MobileInput.enabled);
   }
 
+  setInteractHint(label: string | null): void {
+    if (label) {
+      this.useLbl.textContent = label.toUpperCase();
+      this.useBtn.style.display = 'inline-flex';
+    } else {
+      this.useBtn.style.display = 'none';
+    }
+  }
+
   refreshLang(): void {
-    const isVi = I18n.getLang() === 'vi';
     const rotTxt = this.root.querySelector('[data-el="rotate-txt"]');
     if (rotTxt) rotTxt.textContent = t('mob.rotate');
-    const useLbl = this.root.querySelector('[data-el="use-lbl"]');
-    if (useLbl) useLbl.textContent = isVi ? 'DÙNG' : 'USE';
   }
 
   refreshSkills(): void {

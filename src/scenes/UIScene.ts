@@ -83,6 +83,7 @@ export class UIScene extends Phaser.Scene {
     EventBus.on('inventory:changed', this.handleInventoryChanged, this);
     EventBus.on('lang:changed', this.handleLangChanged, this);
     EventBus.on('ui:toast', this.handleToastEvent, this);
+    EventBus.on('ui:interact_hint', this.handleInteractHint, this);
 
     const z = EventBus.getLastZone(); if (z) this.handleZoneChanged(z);
     const m = EventBus.getLastMinimap(); if (m) this.handleMinimapUpdate(m);
@@ -230,6 +231,10 @@ export class UIScene extends Phaser.Scene {
     this.mobileControls.setModalHidden(true);
     this.overlays.showGameOver(p.floor, p.zone, p.totalKills, p.lostSummary);
   }
+  private handleInteractHint(p: { label: string; color?: string } | null): void {
+    this.mobileControls.setInteractHint(p?.label ?? null);
+  }
+
   private handleToastEvent(p: { message: string; color: string }): void {
     if (this.toastTimer) window.clearTimeout(this.toastTimer);
     this.toastEl.textContent = p.message;
@@ -260,6 +265,7 @@ export class UIScene extends Phaser.Scene {
     EventBus.off('inventory:changed', this.handleInventoryChanged, this);
     EventBus.off('lang:changed', this.handleLangChanged, this);
     EventBus.off('ui:toast', this.handleToastEvent, this);
+    EventBus.off('ui:interact_hint', this.handleInteractHint, this);
     if (this.toastTimer) window.clearTimeout(this.toastTimer);
     this.controlsEl.remove();
     this.toastEl.remove();

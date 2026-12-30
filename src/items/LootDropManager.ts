@@ -9,6 +9,7 @@ import { SKILLS_BY_ID, type ActiveSkillId } from '../config/skillsConfig';
 import { WEAPON_ARCHETYPES } from '../config/weaponsConfig';
 import { EventBus } from '../core/EventBus';
 import { I18n, t } from '../core/I18n';
+import { MobileInput } from '../core/MobileInput';
 import type { Player } from '../entities/Player';
 import { escHtml, getUiLayer } from '../ui/UiDom';
 import { InventorySystem } from './InventorySystem';
@@ -67,7 +68,17 @@ export class LootDropManager {
     this.compareEl = document.createElement('div');
     this.compareEl.className = 'as-loot-popup';
     this.compareEl.style.display = 'none';
+    this.compareEl.style.pointerEvents = 'auto';
+    this.compareEl.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      MobileInput.queueAction('interact');
+    });
     getUiLayer().appendChild(this.compareEl);
+  }
+
+  hasNearbyGear(): boolean {
+    return Boolean(this.nearestGear);
   }
 
   private createDropImage(x: number, y: number, texKey: string, scale: number, tintFallback: number): Phaser.GameObjects.Image {
@@ -338,7 +349,7 @@ export class LootDropManager {
           ${aspHtml}
         </div>
       </div>
-      <div class="hint">${escHtml(t('loot.pickup'))}</div>`;
+      <div class="hint">${escHtml(MobileInput.enabled ? (isVi ? 'CHẠM ĐỂ NHẶT TRANG BỊ' : 'TAP TO PICK UP') : t('loot.pickup'))}</div>`;
     this.compareEl.style.display = 'block';
   }
 
