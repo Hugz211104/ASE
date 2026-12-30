@@ -398,8 +398,15 @@ describe('InventorySystem & Economy Logic', () => {
     expect(ITEMS_CONFIG.dropRates.melee.gearChance).toBeLessThanOrEqual(0.12);
     expect(ITEMS_CONFIG.dropRates.elite.gearChance).toBeLessThanOrEqual(0.5);
 
-    // Hedgy 32x32 weapon icon mapping
+    // Hedgy / Raven 32x32 weapon icon mapping + visible model evolution on upgrade (+0 -> +3 -> +6)
     const fang = createSpecialItem('obsidian_fang', 1);
     expect(getWeaponPackIconUrl(fang)).toBe('assets/icons/weapons/h29.png');
+    const rareScythe: GearItem = {
+      id: 'sc1', name: 'Moonlit Crescent', slot: 'mainHand', rarity: 'rare', floor: 1,
+      upgradeLevel: 0, oreSpent: 0, weaponType: 'scythe', stats: { atk: 16 },
+    };
+    expect(getWeaponPackIconUrl(rareScythe, 0)).toBe('assets/icons/weapons/w_scythe_1.png');
+    expect(getWeaponPackIconUrl(rareScythe, 3)).toBe('assets/icons/weapons/w_scythe_2.png');
+    expect(getWeaponPackIconUrl(rareScythe, 6)).toBe('assets/icons/weapons/w_scythe_3.png');
   });
 });

@@ -913,6 +913,27 @@ html, body, #game-container, #ui-layer {
 }
 
 .as-smith-slot-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+.as-evo-roadmap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin: 4px 0 8px;
+}
+.as-evo-step {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 8px;
+  background: #140e24;
+  border: 2px solid #423363;
+  font-size: 10.5px;
+  font-weight: 800;
+  opacity: 0.72;
+}
+.as-evo-step.unlocked { opacity: 1; background: #1e1634; }
+.as-evo-step.next { opacity: 1; background: #332312; box-shadow: 0 0 10px rgba(250, 204, 21, 0.35); }
 .as-orb-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
 .as-orb-card {
   background: #1a142e;

@@ -102,7 +102,24 @@ export class BlacksmithOverlay {
           const afterIcon = getGearIconDataUrl(item, nextLvl);
           const evoBanner = willEvolve
             ? `<div class="as-evo-banner">${escHtml(t('smith.evo_next', { from: t(`evo.${curStage}`), to: t(`evo.${nextStage}`) }))}</div>`
-            : `<div style="font-size:12px;color:#38bdf8;margin-bottom:8px">${escHtml(t('smith.evo_same', { next: nextMilestone }))} • ${escHtml(t('smith.vfx_hint'))}</div>`;
+            : `<div style="font-size:12px;color:#38bdf8;margin-bottom:6px">${escHtml(t('smith.evo_same', { next: nextMilestone }))} • ${escHtml(t('smith.vfx_hint'))}</div>`;
+
+          // 4-Stage Visual Evolution Roadmap (+0 -> +3 -> +6 -> +9) so player previews every evolved silhouette!
+          const roadmapSteps: ReadonlyArray<[number, 0 | 1 | 2 | 3]> = [[0, 0], [3, 1], [6, 2], [9, 3]];
+          const roadmapHtml = `
+            <div class="as-evo-roadmap">
+              ${roadmapSteps.map(([lvlMark, stIdx]) => {
+                const stMeta = WEAPON_EVO_META[stIdx];
+                const unlocked = item.upgradeLevel >= lvlMark;
+                const isNext = nextStage === stIdx && willEvolve;
+                const ico = getGearIconDataUrl(item, lvlMark);
+                return `
+                  <div class="as-evo-step${unlocked ? ' unlocked' : ''}${isNext ? ' next' : ''}" style="border-color:${isNext ? '#facc15' : unlocked ? stMeta.badgeCss : '#423363'}">
+                    <img class="as-wpn-thumb" src="${ico}" style="width:36px;height:36px" alt="" />
+                    <span style="color:${stMeta.badgeCss}">+${lvlMark}</span>
+                  </div>`;
+              }).join('<span style="color:#8c85a6;font-size:12px">▸</span>')}
+            </div>`;
 
           right = `
             <div class="as-card" style="border-color:${willEvolve ? '#facc15' : '#f4c542'};min-height:270px;margin-bottom:0">
@@ -120,6 +137,7 @@ export class BlacksmithOverlay {
                   <img class="as-wpn-thumb" src="${afterIcon}" alt="" />
                 </div>
               </div>
+              ${roadmapHtml}
               ${evoBanner}
               <div class="as-item-stat"><b>${escHtml(t('smith.before'))}:</b> ${escHtml(before)} &nbsp;→&nbsp; <span style="color:#4ade80"><b>${escHtml(t('smith.after'))}:</b> ${escHtml(after)}</span></div>
               <div class="as-sub" style="color:#facc15;margin-top:10px">${escHtml(t('smith.req'))}</div>
