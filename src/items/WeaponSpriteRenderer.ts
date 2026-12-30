@@ -1,5 +1,4 @@
 import type Phaser from 'phaser';
-import { RUNES_CONFIG } from '../config/arpgConfig';
 import { getWeaponEvoStage, WEAPON_ARCHETYPES, type WeaponEvoStage } from '../config/weaponsConfig';
 import type { GearItem, Rarity, RuneId, SpecialItemId, WeaponType } from './ItemTypes';
 import { getItemWeaponType } from './StatCalculator';
@@ -858,33 +857,6 @@ export function getAmuletIconDataUrl(item: GearItem, overrideUpgradeLevel?: numb
   return url;
 }
 
-export function getRuneIconDataUrl(runeId: RuneId): string {
-  const key = `rune_${runeId}`;
-  const cached = iconCache.get(key);
-  if (cached) return cached;
-
-  const col = RUNES_CONFIG[runeId].color;
-  const pc = new PixelCanvas(18, 18);
-  // Cut faceted diamond gem
-  pc.rect(7, 2, 4, 2, '#ffffff');
-  pc.rect(5, 4, 8, 3, col);
-  pc.rect(3, 7, 12, 4, col);
-  pc.rect(5, 11, 8, 3, col);
-  pc.rect(7, 14, 4, 2, col);
-  pc.rect(6, 5, 3, 3, '#ffffff');
-  pc.addOutline('#090d16');
-
-  const out = document.createElement('canvas');
-  out.width = 36;
-  out.height = 36;
-  const ctx = out.getContext('2d')!;
-  ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(pc.canvas, 0, 0, 36, 36);
-  const url = out.toDataURL('image/png');
-  iconCache.set(key, url);
-  return url;
-}
-
 const HEDGY_TIER_MAP: Record<WeaponType, readonly [string, string, string, string]> = {
   longsword: ['h24', 'h01', 'h12', 'h10'],
   greatsword: ['h18', 'h14', 'h07', 'h11'],
@@ -924,24 +896,15 @@ export function getWeaponPackIconUrl(item: GearItem, overrideUpgradeLevel?: numb
   return `assets/icons/weapons/${HEDGY_TIER_MAP[wt][tier]}.png`;
 }
 
+export function getRuneIconDataUrl(runeId: RuneId): string {
+  return `assets/icons/raven/rune_${runeId}.png`;
+}
+
 export function getGearIconDataUrl(item: GearItem, overrideUpgradeLevel?: number): string {
-  if (item.slot === 'armor') {
-    const lvl = overrideUpgradeLevel ?? item.upgradeLevel;
-    if (item.rarity === 'common' && lvl < 3) return 'assets/icons/rpg/tunic.png';
-    if (item.rarity === 'rare' && lvl < 3) return 'assets/icons/rpg/plate.png';
-    return getArmorIconDataUrl(item, overrideUpgradeLevel);
-  }
-  if (item.slot === 'helm') {
-    const lvl = overrideUpgradeLevel ?? item.upgradeLevel;
-    if (item.rarity === 'common' && lvl < 3) return 'assets/icons/rpg/helm.png';
-    return getHelmIconDataUrl(item, overrideUpgradeLevel);
-  }
-  if (item.slot === 'boots') {
-    const lvl = overrideUpgradeLevel ?? item.upgradeLevel;
-    if (item.rarity === 'common' && lvl < 3) return 'assets/icons/rpg/boots.png';
-    return getBootsIconDataUrl(item, overrideUpgradeLevel);
-  }
-  if (item.slot === 'ring') return getRingIconDataUrl(item, overrideUpgradeLevel);
-  if (item.slot === 'amulet') return getAmuletIconDataUrl(item, overrideUpgradeLevel);
+  if (item.slot === 'armor') return `assets/icons/raven/armor_${item.rarity}.png`;
+  if (item.slot === 'helm') return `assets/icons/raven/helm_${item.rarity}.png`;
+  if (item.slot === 'boots') return `assets/icons/raven/boots_${item.rarity}.png`;
+  if (item.slot === 'ring') return `assets/icons/raven/ring_${item.rarity}.png`;
+  if (item.slot === 'amulet') return `assets/icons/raven/amulet_${item.rarity}.png`;
   return getWeaponPackIconUrl(item, overrideUpgradeLevel);
 }

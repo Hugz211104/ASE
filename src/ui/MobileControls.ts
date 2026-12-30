@@ -45,9 +45,9 @@ export class MobileControls {
         <button class="as-rotate-close" data-el="rotate-close" type="button">✕</button>
       </div>
       <div class="as-mob-topbar">
-        <button class="as-mob-topbtn" data-menu="inv" type="button"><img class="as-inline-px" src="assets/icons/rpg/bag.png" alt="" /><span>TÚI</span></button>
-        <button class="as-mob-topbtn purple" data-menu="skills" type="button"><img class="as-inline-px" src="assets/icons/rpg/scroll.png" alt="" /><span>CHIÊU</span><span class="as-mob-badge" data-el="sk-badge" style="display:none"></span></button>
-        <button class="as-mob-topbtn" data-menu="pause" type="button"><img class="as-inline-px" src="assets/ui/shield_steel.png" alt="" /><span>MENU</span></button>
+        <button class="as-mob-topbtn" data-menu="inv" type="button"><img class="as-inline-px" src="assets/icons/raven/bag.png" alt="" /><span>TÚI</span></button>
+        <button class="as-mob-topbtn purple" data-menu="skills" type="button"><img class="as-inline-px" src="assets/icons/raven/grimoire.png" alt="" /><span>CHIÊU</span><span class="as-mob-badge" data-el="sk-badge" style="display:none"></span></button>
+        <button class="as-mob-topbtn" data-menu="pause" type="button"><img class="as-inline-px" src="assets/gui/opt_norm.png" alt="" /><span>MENU</span></button>
       </div>
       <div class="as-mob-joy-zone" data-el="joy-zone">
         <div class="as-mob-joy-base" data-el="joy-base">
@@ -56,9 +56,9 @@ export class MobileControls {
       </div>
       <div class="as-mob-right">
         <div class="as-mob-util-row">
-          <button class="as-mob-util" data-act="teleport" data-el="tp" type="button">🌀<span>LÀNG</span></button>
-          <button class="as-mob-util green" data-act="potion" type="button"><img class="as-inline-px" src="assets/icons/rpg/potion.png" alt="" /><span data-el="pot-n">3</span></button>
-          <button class="as-mob-util gold" data-act="interact" type="button">✋<span>DÙNG</span></button>
+          <button class="as-mob-util" data-act="teleport" data-el="tp" type="button"><img class="as-inline-px" src="assets/icons/raven/portal.png" alt="" /><span>LÀNG</span></button>
+          <button class="as-mob-util green" data-act="potion" type="button"><img class="as-inline-px" src="assets/icons/raven/potion.png" alt="" /><span data-el="pot-n">3</span></button>
+          <button class="as-mob-util gold" data-act="interact" type="button"><img class="as-inline-px" src="assets/icons/raven/chest.png" alt="" /><span>DÙNG</span></button>
         </div>
         <div class="as-mob-cluster">
           <button class="as-mob-sk sk-q" data-act="skill1" data-sk="q" type="button">
@@ -70,10 +70,10 @@ export class MobileControls {
           <button class="as-mob-sk sk-r" data-act="ult" data-sk="r" type="button">
             <img alt="" /><span class="sk-key">R</span><div class="sk-cd"></div>
           </button>
-          <button class="as-mob-sub act-parry" data-act="parry" type="button"><img class="as-mob-px" src="assets/ui/badge_4.png" alt="" /><span>PHẢN</span></button>
-          <button class="as-mob-sub act-block" data-el="block" type="button"><img class="as-mob-px" src="assets/ui/shield_blue.png" alt="" /><span>ĐỠ</span></button>
-          <button class="as-mob-sub act-dash" data-act="dash" type="button"><img class="as-mob-px" src="assets/icons/rpg/boots.png" alt="" /><span>LƯỚT</span></button>
-          <button class="as-mob-atk" data-el="atk" type="button"><img class="as-mob-atk-px" src="assets/ui/reff_battle.png" alt="" /><span>ĐÁNH</span></button>
+          <button class="as-mob-sub act-parry" data-act="parry" type="button"><img class="as-mob-px" src="assets/icons/raven/parry_burst.png" alt="" /><span>PHẢN</span></button>
+          <button class="as-mob-sub act-block" data-el="block" type="button"><img class="as-mob-px" src="assets/icons/raven/shield.png" alt="" /><span>ĐỠ</span></button>
+          <button class="as-mob-sub act-dash" data-act="dash" type="button"><img class="as-mob-px" src="assets/icons/raven/dash_boot.png" alt="" /><span>LƯỚT</span></button>
+          <button class="as-mob-atk" data-el="atk" type="button"><img class="as-mob-atk-px" src="assets/icons/raven/swords.png" alt="" /><span>ĐÁNH</span></button>
         </div>
       </div>`;
 

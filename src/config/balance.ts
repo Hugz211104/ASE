@@ -189,9 +189,9 @@ export const BALANCE = {
     lerp: 0.12,
   },
   colors: {
-    background: 0x0b0d14,
-    minimapBg: 0x0d121f,
-    minimapBorder: 0x4cc9f0,
+    background: 0x0d0917,
+    minimapBg: 0x161028,
+    minimapBorder: 0xd4a34a,
     slashCyan: 0x4cc9f0,
     slashCore: 0xe0fbfc,
     telegraphRed: 0xe63946,

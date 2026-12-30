@@ -46,16 +46,22 @@ export class SaoHud {
     this.hudEl.innerHTML = `
       <div class="as-hud-top">
         <span style="display:flex;align-items:center;gap:6px;min-width:0">
-          <img class="as-hud-crest" src="assets/ui/shield_steel.png" alt="" />
+          <img class="as-hud-crest" src="assets/icons/raven/shield.png" alt="" />
           <span data-el="name">KAEL • T1</span>
         </span>
-        <button class="as-mute-btn" data-el="mute" tabindex="-1">ÂM</button>
+        <button class="as-mute-btn" data-el="mute" tabindex="-1"><img class="as-inline-px" src="assets/icons/raven/sound_note.png" alt="" /><span data-el="mutetxt">ÂM</span></button>
       </div>
-      <div class="as-bar-track">
-        <div class="as-bar-trail" data-el="trail" style="width:100%"></div>
-        <div class="as-bar-fill" data-el="hpfill" style="width:100%"></div>
+      <div class="as-bar-row">
+        <img class="as-bar-icon" src="assets/gui/heart_red.png" alt="" />
+        <div class="as-bar-track">
+          <div class="as-bar-trail" data-el="trail" style="width:100%"></div>
+          <div class="as-bar-fill" data-el="hpfill" style="width:100%"></div>
+        </div>
       </div>
-      <div class="as-guard-track"><div class="as-guard-fill" data-el="guard" style="width:100%"></div></div>
+      <div class="as-bar-row" style="margin-top:4px">
+        <img class="as-bar-icon" src="assets/gui/heart_blue.png" alt="" />
+        <div class="as-guard-track"><div class="as-guard-fill" data-el="guard" style="width:100%"></div></div>
+      </div>
       <div class="as-hud-stats">
         <span data-el="hptxt">100 / 100</span>
         <span class="as-hud-atk" data-el="atktxt"></span>
@@ -65,7 +71,7 @@ export class SaoHud {
         <div class="as-skill"><div class="as-skill-top"><img class="as-hud-sk-icon" data-si="0" alt="" /><div class="as-skill-lbl" data-sk="0"></div></div><div class="as-skill-bar"><div class="as-skill-fill" data-sf="0"></div></div></div>
         <div class="as-skill"><div class="as-skill-top"><img class="as-hud-sk-icon" data-si="1" alt="" /><div class="as-skill-lbl" data-sk="1"></div></div><div class="as-skill-bar"><div class="as-skill-fill" data-sf="1"></div></div></div>
         <div class="as-skill"><div class="as-skill-top"><img class="as-hud-sk-icon" data-si="2" alt="" /><div class="as-skill-lbl" data-sk="2"></div></div><div class="as-skill-bar"><div class="as-skill-fill" data-sf="2"></div></div></div>
-        <div class="as-skill"><div class="as-skill-top"><img class="as-hud-sk-icon" src="assets/icons/rpg/potion.png" alt="" style="border-color:#22c55e" /><div class="as-skill-lbl" data-sk="3"></div></div><div class="as-skill-bar"><div class="as-skill-fill" data-sf="3"></div></div></div>
+        <div class="as-skill"><div class="as-skill-top"><img class="as-hud-sk-icon" src="assets/icons/raven/potion.png" alt="" style="border-color:#4ade80" /><div class="as-skill-lbl" data-sk="3"></div></div><div class="as-skill-bar"><div class="as-skill-fill" data-sf="3"></div></div></div>
       </div>
       <div class="as-xp-row" data-el="xprow"></div>`;
 
@@ -107,7 +113,8 @@ export class SaoHud {
 
   refreshMuteBadge(): void {
     const muted = AudioManager.isMuted;
-    this.muteBtn.textContent = muted ? t('hud.mute') : t('hud.sfx');
+    const span = this.muteBtn.querySelector('[data-el="mutetxt"]');
+    if (span) span.textContent = muted ? t('hud.mute') : t('hud.sfx');
     this.muteBtn.className = `as-mute-btn${muted ? ' muted' : ''}`;
   }
 
@@ -145,7 +152,7 @@ export class SaoHud {
     const scrolls = InventorySystem.getTotalScrollCount();
     const tpHtml = tp > 0 ? `<span class="as-talent-pill">+${tp} TP [I]</span>` : '';
     const scrollHtml = scrolls > 0
-      ? `<span class="as-scroll-pill"><img class="as-inline-px" src="assets/icons/rpg/scroll.png" alt="" />+${scrolls} [K]</span>`
+      ? `<span class="as-scroll-pill"><img class="as-inline-px" src="assets/icons/raven/scroll.png" alt="" />+${scrolls} [K]</span>`
       : '';
     this.xpRow.innerHTML = `
       <span style="color:#facc15">LV.${InventorySystem.level}</span>

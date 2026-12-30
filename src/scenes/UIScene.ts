@@ -206,9 +206,9 @@ export class UIScene extends Phaser.Scene {
         ? t('biome.safe')
         : p.zone === 'BOSS_ARENA'
           ? t('biome.boss', { floor: p.floor })
-          : `${bCfg.icon} ${isVi ? bCfg.nameVi : bCfg.nameEn}`;
-    const timeTxt = `${tCfg.icon} ${isVi ? tCfg.nameVi : tCfg.nameEn}`;
-    const weatherTxt = `${wCfg.icon} ${isVi ? wCfg.nameVi : wCfg.nameEn}`;
+          : (isVi ? bCfg.nameVi : bCfg.nameEn);
+    const timeTxt = isVi ? tCfg.nameVi : tCfg.nameEn;
+    const weatherTxt = isVi ? wCfg.nameVi : wCfg.nameEn;
     this.saoHud.setZoneLabel(`${t(`zone.${p.zone}`)} T${p.floor} • ${locTxt} • ${timeTxt} • ${weatherTxt}`);
   }
 

@@ -29,3 +29,9 @@ All VFX sprite sheets in `public/assets/vfx/` are sourced from free, commercial-
 - **Pixel Art App Icons v5** by Reff Pixels (`https://reffpixels.itch.io/appicons`) — Personal Use (`public/assets/ui/reff_battle.png`)
 - **Pixel Magic Effects 1.0** by FoozleCC (`https://foozlecc.itch.io/pixel-magic-sprite-effects`) — CC0 (`public/assets/vfx/vfx_magic_*.png`, `public/assets/skills/*.png`)
 - **Free Magic Animated Effects Pixel Art** by Free Game Assets / CraftPix (`https://free-game-assets.itch.io/free-pixel-magic-sprite-effects-pack`) — CraftPix Free License (`public/assets/vfx/vfx_magic_*.png`, `public/assets/skills/*.png`)
+
+## Authentic 16-Bit Pixel RPG GUI & Icon Overhaul (v1.5+)
+- **Tiny RPG - Dragon Regalia GUI** by tiopalada (`https://tiopalada.itch.io/tiny-rpg-dragon-regalia-gui`) — CC0 (`src/assets/gui/*.png`, `public/assets/gui/*.png`)
+- **Free Inventory UI Asset Pack** by ELV Games (`https://elvgames.itch.io/free-inventory-asset-pack`) — Royalty Free (`heart_red.png`, `heart_blue.png`)
+- **Raven Fantasy Icons (Free)** by Clockwork Raven (`https://clockworkraven.itch.io/raven-fantasy-icons`) — Clockwork Raven Free Personal License (`public/assets/icons/raven/*.png`)
+- **Free Basic Pixel Art UI for RPG** (`https://free-game-assets.itch.io/free-basic-pixel-art-ui-for-rpg`) & **1-Bit Game UI Pack** (`https://andelrodis.itch.io/1-bit-game-ui-pack`) — Archived reference assets

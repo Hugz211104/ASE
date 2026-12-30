@@ -71,7 +71,6 @@ export class InventoryOverlay {
   private renderDollSlot(slot: EquipSlot, locked = false): string {
     const item = InventorySystem.equipped[slot] ?? null;
     const isSel = this.selectedEquipSlot === slot && !this.selectedBagId;
-    const border = locked ? '#475569' : item ? RARITY_META[item.rarity].color : '#334155';
     const cls = `as-doll-slot${isSel ? ' active-slot' : ''}${item?.rarity === 'legendary' ? ' legendary-glow' : ''}`;
     const runeDot = item?.socketRune
       ? `<span class="as-rune-dot" style="background:${RUNES_CONFIG[item.socketRune].color}" title="${escHtml(RUNES_CONFIG[item.socketRune].nameVi)}"></span>`
@@ -79,27 +78,27 @@ export class InventoryOverlay {
         ? `<span class="as-rune-dot" style="background:#0f172a;border-color:#38bdf8" title="Lỗ Khảm Trống"></span>`
         : '';
 
-    const emptySlotIcon: Record<EquipSlot, string> = {
-      mainHand: 'assets/icons/rpg/iron_sword.png',
-      offHand: 'assets/icons/rpg/dagger.png',
-      armor: 'assets/icons/rpg/plate.png',
-      helm: 'assets/icons/rpg/helm.png',
-      boots: 'assets/icons/rpg/boots.png',
-      ring: 'assets/ui/badge_3.png',
-      amulet: 'assets/icons/rpg/boss_core.png',
+    const dragonEmptySlot: Record<EquipSlot, string> = {
+      mainHand: 'assets/gui/slot_mainHand.png',
+      offHand: 'assets/gui/slot_offHand.png',
+      armor: 'assets/gui/slot_armor.png',
+      helm: 'assets/gui/slot_helm.png',
+      boots: 'assets/gui/slot_boots.png',
+      ring: 'assets/gui/slot_ring.png',
+      amulet: 'assets/gui/slot_amulet.png',
     };
     let imgHtml = locked
-      ? `<span style="font-size:13px;color:#475569">🔒</span>`
-      : `<img class="as-wpn-thumb" src="${emptySlotIcon[slot]}" style="width:22px;height:22px;opacity:0.25;filter:grayscale(1)" alt="" />`;
-    let nameHtml = `<div class="doll-name" style="color:#64748b">${escHtml(locked ? 'KHÓA' : t('inv.empty'))}</div>`;
+      ? `<span style="font-size:11px;font-weight:700;color:#8c85a6">KHÓA</span>`
+      : `<img class="as-wpn-thumb" src="${dragonEmptySlot[slot]}" style="width:32px;height:32px;opacity:0.75" alt="" />`;
+    let nameHtml = `<div class="doll-name" style="color:#8c85a6">${escHtml(locked ? 'KHÓA' : t('inv.empty'))}</div>`;
     if (item) {
       const lvl = item.upgradeLevel > 0 ? ` +${item.upgradeLevel}` : '';
       imgHtml = `<img class="as-wpn-thumb" src="${getGearIconDataUrl(item)}" style="width:32px;height:32px" alt="" />`;
-      nameHtml = `<div class="doll-name" style="color:${RARITY_META[item.rarity].color}">${item.aspectId ? '★' : ''}${escHtml(item.name)}${lvl}</div>`;
+      nameHtml = `<div class="doll-name" style="color:${RARITY_META[item.rarity].color}">${escHtml(item.name)}${lvl}</div>`;
     }
 
     return `
-      <div class="${cls} rar-${item ? item.rarity : 'empty'}" data-eq-slot="${slot}" style="border-color:${border}">
+      <div class="${cls} rar-${item ? item.rarity : 'empty'}" data-eq-slot="${slot}">
         ${runeDot}
         <div class="doll-lbl">${escHtml(t(`slot.${slot}`))}</div>
         <div class="doll-img">${imgHtml}</div>
@@ -269,16 +268,16 @@ export class InventoryOverlay {
       if (!item) return `<div class="as-bag-slot"></div>`;
       const col = RARITY_META[item.rarity].color;
       const lvl = item.upgradeLevel > 0 ? ` +${item.upgradeLevel}` : '';
-      const cls = `as-bag-slot filled${item.id === this.selectedBagId ? ' selected' : ''}`;
+      const cls = `as-bag-slot filled rar-${item.rarity}${item.id === this.selectedBagId ? ' selected' : ''}`;
       const sock = item.socketRune
         ? `<span class="as-rune-dot" style="background:${RUNES_CONFIG[item.socketRune].color}"></span>`
         : item.hasSocket
-          ? `<span class="as-rune-dot" style="background:#0f172a;border-color:#38bdf8"></span>`
+          ? `<span class="as-rune-dot" style="background:#171029;border-color:#7dd3fc"></span>`
           : '';
       return `
-        <div class="${cls}" data-item-id="${escHtml(item.id)}" style="border-color:${col}">
+        <div class="${cls}" data-item-id="${escHtml(item.id)}">
           ${sock}
-          <div class="slot-tag" style="color:${col}">${item.aspectId ? '★' : ''}${escHtml(this.shortTag(item))}${lvl}</div>
+          <div class="slot-tag" style="color:${col}">${escHtml(this.shortTag(item))}${lvl}</div>
           <div class="as-bag-icon"><img class="as-wpn-thumb" src="${getGearIconDataUrl(item)}" alt="" /></div>
           <div class="slot-name">${escHtml(item.name)}</div>
         </div>`;
@@ -338,7 +337,8 @@ export class InventoryOverlay {
       .filter(([, qty]) => (qty ?? 0) > 0);
     const scrollStripHtml = ownedScrollEntries.length > 0
       ? `<div class="as-scroll-strip">
-           <b style="color:#f3e8ff">📜 ${isVi ? 'CUỘN SÁCH ĐANG CÓ:' : 'OWNED SCROLLS:'}</b>
+           <img class="as-inline-px" src="assets/icons/raven/scroll.png" alt="" />
+           <b style="color:#f3e8ff">${isVi ? 'CUỘN SÁCH ĐANG CÓ:' : 'OWNED SCROLLS:'}</b>
            ${ownedScrollEntries.map(([sid, qty]) => {
              const cfg = SKILLS_BY_ID[sid];
              const learned = InventorySystem.learnedSkills.has(sid);
@@ -348,16 +348,17 @@ export class InventoryOverlay {
                ? (isVi ? 'HỌC NGAY' : 'LEARN')
                : maxed
                  ? (isVi ? 'TỐI ĐA' : 'MAXED')
-                 : (isVi ? `NÂNG ★${rank + 1}` : `RANK ★${rank + 1}`);
-             return `<button class="as-btn ${maxed ? 'disabled' : 'purple'}" style="padding:3px 9px;font-size:11.5px" data-learn-skill="${sid}">
-               <img class="as-scroll-icon-sm" src="${cfg.iconUrl}" alt="" />${escHtml(isVi ? cfg.nameVi : cfg.nameEn)} (×${qty}) — ${btnLbl}
+                 : (isVi ? `CẤP ${rank + 1}` : `LV.${rank + 1}`);
+             return `<button class="as-btn ${maxed ? 'disabled' : 'purple'}" style="font-size:12px" data-learn-skill="${sid}">
+               <img class="as-scroll-icon-sm" src="${cfg.iconUrl}" alt="" />${escHtml(isVi ? cfg.nameVi : cfg.nameEn)} (x${qty}) — ${btnLbl}
              </button>`;
            }).join('')}
          </div>`
-      : `<div class="as-scroll-strip" style="color:#cbd5e1">
-           <span>📜 ${isVi
-             ? 'Hạ <b>Boss Tầng</b> (100% rơi 1–2 Cuộn Sách), <b>Quái Tinh Anh</b> (35%) hoặc <b>Yêu Tinh Kho Báu</b> (45%) để học Tuyệt Kỹ mới & nâng cấp lên ★5!'
-             : 'Defeat <b>Floor Bosses</b> (guaranteed 1–2 Skill Scrolls), <b>Elites</b> (35%), or <b>Treasure Goblins</b> (45%) to unlock & rank up skills to ★5!'}</span>
+      : `<div class="as-scroll-strip" style="color:#e2d9f3">
+           <img class="as-inline-px" src="assets/icons/raven/scroll.png" alt="" />
+           <span>${isVi
+             ? 'Hạ <b>Boss Tầng</b> (chắc chắn rơi Cuộn Sách), <b>Tinh Anh</b> hoặc <b>Yêu Tinh Kho Báu</b> để học Tuyệt Kỹ mới & nâng cấp tới Cấp 5!'
+             : 'Defeat <b>Floor Bosses</b> (guaranteed Skill Scroll), <b>Elites</b>, or <b>Treasure Goblins</b> to unlock & rank up skills to Lv.5!'}</span>
          </div>`;
 
     const colsHtml = slots.map(({ key, title, accent }) => {
@@ -373,24 +374,24 @@ export class InventoryOverlay {
 
         const cls = `as-skill-card${equipped ? ' equipped' : canLearn ? ' learnable' : !learned ? ' locked' : ''}`;
         const statusBadge = equipped
-          ? `<span class="as-evo-badge" style="color:#facc15">★${rank}/${MAX_SKILL_RANK}</span>`
+          ? `<span class="as-evo-badge" style="color:#facc15">LV.${rank}/${MAX_SKILL_RANK}</span>`
           : learned
-            ? `<span class="as-evo-badge" style="color:#38bdf8">★${rank}/${MAX_SKILL_RANK}</span>`
+            ? `<span class="as-evo-badge" style="color:#7dd3fc">LV.${rank}/${MAX_SKILL_RANK}</span>`
             : scrolls > 0
-              ? `<span class="as-evo-badge" style="color:#c084fc">📜×${scrolls}</span>`
-              : `<span class="as-evo-badge" style="color:#64748b">🔒 ${isVi ? 'CHƯA HỌC' : 'LOCKED'}</span>`;
+              ? `<span class="as-evo-badge" style="color:#c084fc">x${scrolls}</span>`
+              : `<span class="as-evo-badge" style="color:#8c85a6">${isVi ? 'CHƯA HỌC' : 'LOCKED'}</span>`;
 
         let actionHtml = '';
         if (!learned) {
           actionHtml = canLearn
-            ? `<button class="as-btn purple" style="padding:4px 8px;font-size:11.5px;flex:1" data-learn-skill="${s.id}">📜 ${isVi ? `DÙNG CUỘN SÁCH (×${scrolls})` : `LEARN SCROLL (×${scrolls})`}</button>`
-            : `<button class="as-btn disabled" style="padding:4px 8px;font-size:11px;flex:1" disabled>🔒 ${isVi ? 'HẠ BOSS RƠI CUỘN SÁCH' : 'DROP FROM BOSSES'}</button>`;
+            ? `<button class="as-btn purple" style="font-size:11.5px;flex:1" data-learn-skill="${s.id}">${isVi ? `DÙNG CUỘN SÁCH (x${scrolls})` : `LEARN SCROLL (x${scrolls})`}</button>`
+            : `<button class="as-btn disabled" style="font-size:11px;flex:1" disabled>${isVi ? 'HẠ BOSS RƠI CUỘN SÁCH' : 'DROP FROM BOSSES'}</button>`;
         } else {
           const eqBtn = equipped
-            ? `<button class="as-btn gold active" style="padding:4px 8px;font-size:11.5px;flex:1" disabled>✓ ${isVi ? `ĐANG TRANG BỊ [${key.toUpperCase()}]` : `EQUIPPED [${key.toUpperCase()}]`}</button>`
-            : `<button class="as-btn" style="padding:4px 8px;font-size:11.5px;flex:1" data-equip-skill="${s.id}">${isVi ? `TRANG BỊ Ô [${key.toUpperCase()}]` : `EQUIP [${key.toUpperCase()}]`}</button>`;
+            ? `<button class="as-btn gold active" style="font-size:11.5px;flex:1" disabled>${isVi ? `ĐANG GẮN [${key.toUpperCase()}]` : `EQUIPPED [${key.toUpperCase()}]`}</button>`
+            : `<button class="as-btn" style="font-size:11.5px;flex:1" data-equip-skill="${s.id}">${isVi ? `TRANG BỊ Ô [${key.toUpperCase()}]` : `EQUIP [${key.toUpperCase()}]`}</button>`;
           const upBtn = canUpgrade
-            ? `<button class="as-btn purple" style="padding:4px 8px;font-size:11.5px" data-learn-skill="${s.id}">⬆ ★${rank + 1} (×${scrolls})</button>`
+            ? `<button class="as-btn purple" style="font-size:11.5px" data-learn-skill="${s.id}">+1 (x${scrolls})</button>`
             : '';
           actionHtml = `${eqBtn}${upBtn}`;
         }
@@ -521,7 +522,7 @@ export class InventoryOverlay {
     const tp = InventorySystem.talentPoints;
     const tpBadge = tp > 0 ? ` (+${tp})` : '';
     const scrollTotal = InventorySystem.getTotalScrollCount();
-    const scrollBadge = scrollTotal > 0 ? ` 📜+${scrollTotal}` : '';
+    const scrollBadge = scrollTotal > 0 ? ` (+${scrollTotal})` : '';
     const bodyHtml =
       this.tab === 'gear'
         ? this.renderGearTab()
@@ -536,11 +537,11 @@ export class InventoryOverlay {
         <div class="as-modal-hdr">
           <div class="as-modal-title">${escHtml(t('inv.title'))}</div>
           <div class="as-tabs">
-            <button class="as-btn ${this.tab === 'gear' ? 'active' : ''}" data-tab="gear">${escHtml(t('inv.tab_gear'))}</button>
-            <button class="as-btn purple ${this.tab === 'skills' ? 'active' : ''}" data-tab="skills">${escHtml(t('inv.tab_skills'))}${scrollBadge}</button>
-            <button class="as-btn gold ${this.tab === 'talents' ? 'active' : ''}" data-tab="talents">${escHtml(t('inv.tab_talents'))}${tpBadge}</button>
-            <button class="as-btn green ${this.tab === 'materials' ? 'active' : ''}" data-tab="materials">${escHtml(t('inv.tab_mat'))}</button>
-            <button class="as-btn red" data-act="close">${escHtml(t('inv.close'))}</button>
+            <button class="as-btn ${this.tab === 'gear' ? 'active' : ''}" data-tab="gear"><img class="as-inline-px" src="assets/icons/raven/bag.png" alt="" />${escHtml(t('inv.tab_gear'))}</button>
+            <button class="as-btn purple ${this.tab === 'skills' ? 'active' : ''}" data-tab="skills"><img class="as-inline-px" src="assets/icons/raven/grimoire.png" alt="" />${escHtml(t('inv.tab_skills'))}${scrollBadge}</button>
+            <button class="as-btn gold ${this.tab === 'talents' ? 'active' : ''}" data-tab="talents"><img class="as-inline-px" src="assets/icons/raven/talent_trophy.png" alt="" />${escHtml(t('inv.tab_talents'))}${tpBadge}</button>
+            <button class="as-btn green ${this.tab === 'materials' ? 'active' : ''}" data-tab="materials"><img class="as-inline-px" src="assets/icons/raven/rune_sapphire.png" alt="" />${escHtml(t('inv.tab_mat'))}</button>
+            <button class="as-close-x" data-act="close" title="${escHtml(t('inv.close'))}"></button>
           </div>
         </div>
         ${bodyHtml}

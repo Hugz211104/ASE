@@ -45,10 +45,13 @@ export class BossHud {
 
     this.barEl.innerHTML = `
       <div class="as-boss-head">
-        <span style="color:${boss.phase2 ? '#ff8fa3' : '#f8fafc'}">${escHtml(boss.name)}${escHtml(suffix)}</span>
+        <span style="display:inline-flex;align-items:center;gap:6px;color:${boss.phase2 ? '#fda4af' : '#fef08a'}">
+          <img class="as-inline-px" src="assets/icons/raven/boss_skull.png" alt="" />
+          ${escHtml(boss.name)}${escHtml(suffix)}
+        </span>
         <span style="color:${layerCol}">${layerTag}</span>
       </div>
-      <div class="as-bar-track" style="background:${bgBar};height:12px">
+      <div class="as-bar-track" style="background:${bgBar};height:14px">
         <div class="as-bar-fill" style="width:${fgWidth}%;background:${fgBar}"></div>
       </div>`;
   }

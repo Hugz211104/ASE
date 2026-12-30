@@ -159,29 +159,29 @@ export class BlacksmithOverlay {
               </div>
             </div>
             <div class="as-orb-grid">
-              <div class="as-orb-card" style="border-color:#38bdf888">
+              <div class="as-orb-card" style="border-color:#7dd3fc">
                 <div>
-                  <div style="font-weight:800;color:#38bdf8;font-size:13px">✦ CẦU HỖN MANG</div>
-                  <div style="font-size:11.5px;color:#cbd5e1;margin-top:4px">Tẩy lại toàn bộ chỉ số & Nội Tại Huyền Thoại.</div>
-                  <div style="font-size:11px;margin-top:6px">${this.formatCostHtml(ORB_COSTS.chaosReforge)}</div>
+                  <div style="display:flex;align-items:center;gap:6px;font-weight:700;color:#7dd3fc;font-size:13.5px"><img class="as-wpn-thumb" src="assets/icons/raven/orb_chaos.png" style="width:24px;height:24px" alt="" />CẦU HỖN MANG</div>
+                  <div style="font-size:12px;color:#e2d9f3;margin-top:4px">Tẩy lại toàn bộ chỉ số & Nội Tại Huyền Thoại.</div>
+                  <div style="font-size:11.5px;margin-top:6px">${this.formatCostHtml(ORB_COSTS.chaosReforge)}</div>
                 </div>
-                <button class="as-btn ${canChaos ? '' : 'disabled'}" style="padding:5px 8px;font-size:12px" data-orb="chaos">TẨY DÒNG</button>
+                <button class="as-btn ${canChaos ? '' : 'disabled'}" style="font-size:12px" data-orb="chaos">TẨY DÒNG</button>
               </div>
-              <div class="as-orb-card" style="border-color:#facc15aa">
+              <div class="as-orb-card" style="border-color:#f4b41b">
                 <div>
-                  <div style="font-weight:800;color:#facc15;font-size:13px">✦ CẦU THĂNG HOA</div>
-                  <div style="font-size:11.5px;color:#cbd5e1;margin-top:4px">Nâng phẩm lên 1 bậc (tới HUYỀN THOẠI) + Mở Lỗ Khảm & Nội Tại!</div>
-                  <div style="font-size:11px;margin-top:6px">${this.formatCostHtml(ORB_COSTS.exaltedPromote)}</div>
+                  <div style="display:flex;align-items:center;gap:6px;font-weight:700;color:#fde047;font-size:13.5px"><img class="as-wpn-thumb" src="assets/icons/raven/orb_exalt.png" style="width:24px;height:24px" alt="" />CẦU THĂNG HOA</div>
+                  <div style="font-size:12px;color:#e2d9f3;margin-top:4px">Nâng phẩm lên 1 bậc (tới HUYỀN THOẠI) + Mở Lỗ Khảm & Nội Tại!</div>
+                  <div style="font-size:11.5px;margin-top:6px">${this.formatCostHtml(ORB_COSTS.exaltedPromote)}</div>
                 </div>
-                <button class="as-btn ${canExalt ? 'gold' : 'disabled'}" style="padding:5px 8px;font-size:12px" data-orb="exalt">${item.rarity === 'legendary' ? 'TỐI ĐA' : 'LÊN PHẨM'}</button>
+                <button class="as-btn ${canExalt ? 'gold' : 'disabled'}" style="font-size:12px" data-orb="exalt">${item.rarity === 'legendary' ? 'TỐI ĐA' : 'LÊN PHẨM'}</button>
               </div>
-              <div class="as-orb-card" style="border-color:#ef4444aa">
+              <div class="as-orb-card" style="border-color:#ef4444">
                 <div>
-                  <div style="font-weight:800;color:#ff4d6d;font-size:13px">✦ CẦU HUYẾT ÁM (VAAL)</div>
-                  <div style="font-size:11.5px;color:#cbd5e1;margin-top:4px">Khóa [THA HÓA]: 45% Siêu Buff +24% & Nội Tại, 35% +2 Cấp, 20% Đảo Dòng!</div>
-                  <div style="font-size:11px;margin-top:6px">${this.formatCostHtml(ORB_COSTS.vaalCorrupt)}</div>
+                  <div style="display:flex;align-items:center;gap:6px;font-weight:700;color:#fda4af;font-size:13.5px"><img class="as-wpn-thumb" src="assets/icons/raven/orb_vaal.png" style="width:24px;height:24px" alt="" />CẦU HUYẾT ÁM</div>
+                  <div style="font-size:12px;color:#e2d9f3;margin-top:4px">Khóa [THA HÓA]: 45% Siêu Buff +24% & Nội Tại, 35% +2 Cấp, 20% Đảo Dòng!</div>
+                  <div style="font-size:11.5px;margin-top:6px">${this.formatCostHtml(ORB_COSTS.vaalCorrupt)}</div>
                 </div>
-                <button class="as-btn ${canVaal ? 'red' : 'disabled'}" style="padding:5px 8px;font-size:12px" data-orb="vaal">${item.corrupted ? 'ĐÃ KHÓA' : 'THA HÓA!'}</button>
+                <button class="as-btn ${canVaal ? 'red' : 'disabled'}" style="font-size:12px" data-orb="vaal">${item.corrupted ? 'ĐÃ KHÓA' : 'THA HÓA!'}</button>
               </div>
             </div>
           </div>`;
@@ -246,8 +246,8 @@ export class BlacksmithOverlay {
     const canBrew = InventorySystem.hasMaterials(ITEMS_CONFIG.alchemy.cost) && InventorySystem.potions < BALANCE.potion.maxCount;
     return `
       <div style="width:600px;max-width:88vw">
-        <div class="as-card" style="border-color:#22c55e;padding:20px;text-align:center">
-          <img class="as-wpn-thumb" src="assets/icons/rpg/potion.png" style="width:48px;height:48px;margin:0 auto 10px" alt="" />
+        <div class="as-card" style="padding:18px;text-align:center">
+          <img class="as-wpn-thumb" src="assets/icons/raven/potion.png" style="width:52px;height:52px;margin:0 auto 10px" alt="" />
           <div class="as-item-name" style="font-size:17px;color:#86efac">${escHtml(t('smith.alch_title'))}</div>
           <div class="as-item-stat" style="margin:10px 0">${escHtml(t('smith.alch_stock', { cur: InventorySystem.potions, max: BALANCE.potion.maxCount }))}</div>
           <div style="margin:12px 0 18px;font-size:14px">${this.formatCostHtml(ITEMS_CONFIG.alchemy.cost)}</div>
@@ -262,11 +262,11 @@ export class BlacksmithOverlay {
         <div class="as-modal-hdr">
           <div class="as-modal-title">${escHtml(t('smith.title'))}</div>
           <div class="as-tabs">
-            <button class="as-btn ${this.tab === 'upgrade' ? 'active' : ''}" data-tab="upgrade">${escHtml(t('smith.tab_up'))}</button>
-            <button class="as-btn orange ${this.tab === 'orbs' ? 'active' : ''}" data-tab="orbs">${escHtml(t('smith.tab_orbs'))}</button>
-            <button class="as-btn purple ${this.tab === 'forge' ? 'active' : ''}" data-tab="forge">${escHtml(t('smith.tab_forge'))}</button>
-            <button class="as-btn green ${this.tab === 'alchemy' ? 'active' : ''}" data-tab="alchemy">${escHtml(t('smith.tab_alch'))}</button>
-            <button class="as-btn red" data-act="close">${escHtml(t('inv.close'))}</button>
+            <button class="as-btn ${this.tab === 'upgrade' ? 'active' : ''}" data-tab="upgrade"><img class="as-inline-px" src="assets/icons/raven/hammer.png" alt="" />${escHtml(t('smith.tab_up'))}</button>
+            <button class="as-btn orange ${this.tab === 'orbs' ? 'active' : ''}" data-tab="orbs"><img class="as-inline-px" src="assets/icons/raven/orb_exalt.png" alt="" />${escHtml(t('smith.tab_orbs'))}</button>
+            <button class="as-btn purple ${this.tab === 'forge' ? 'active' : ''}" data-tab="forge"><img class="as-inline-px" src="assets/icons/raven/swords.png" alt="" />${escHtml(t('smith.tab_forge'))}</button>
+            <button class="as-btn green ${this.tab === 'alchemy' ? 'active' : ''}" data-tab="alchemy"><img class="as-inline-px" src="assets/icons/raven/potion.png" alt="" />${escHtml(t('smith.tab_alch'))}</button>
+            <button class="as-close-x" data-act="close" title="${escHtml(t('inv.close'))}"></button>
           </div>
         </div>
         ${this.renderBody()}

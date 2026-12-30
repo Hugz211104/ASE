@@ -53,54 +53,54 @@ export class FloorSelectOverlay {
     for (let f = startF; f <= maxF; f += 1) floors.push(f);
 
     const biomePills = [
-      `<button class="as-pill-btn${this.chosenBiome === 'random' ? ' active' : ''}" data-biome="random">🎲 ${isVi ? 'Ngẫu Nhiên' : 'Random'}</button>`,
+      `<button class="as-pill-btn${this.chosenBiome === 'random' ? ' active' : ''}" data-biome="random">${isVi ? 'Ngẫu Nhiên' : 'Random'}</button>`,
       ...ALL_BIOME_IDS.map((id) => {
         const b = BIOME_CONFIGS[id];
-        return `<button class="as-pill-btn${this.chosenBiome === id ? ' active' : ''}" data-biome="${id}" style="border-color:${this.chosenBiome === id ? b.color : '#334155'}">${b.icon} ${escHtml(isVi ? b.nameVi : b.nameEn)}</button>`;
+        return `<button class="as-pill-btn${this.chosenBiome === id ? ' active' : ''}" data-biome="${id}" style="border-color:${this.chosenBiome === id ? b.color : '#62508a'}">${escHtml(isVi ? b.nameVi : b.nameEn)}</button>`;
       }),
     ].join('');
 
     const timePills = [
-      `<button class="as-pill-btn${this.chosenTime === 'random' ? ' active' : ''}" data-time="random">🎲 ${isVi ? 'Ngẫu Nhiên' : 'Random'}</button>`,
+      `<button class="as-pill-btn${this.chosenTime === 'random' ? ' active' : ''}" data-time="random">${isVi ? 'Ngẫu Nhiên' : 'Random'}</button>`,
       ...ALL_TIMES.map((id) => {
         const c = TIME_CONFIGS[id];
-        return `<button class="as-pill-btn${this.chosenTime === id ? ' active' : ''}" data-time="${id}" style="border-color:${this.chosenTime === id ? c.color : '#334155'}">${c.icon} ${escHtml(isVi ? c.nameVi : c.nameEn)}</button>`;
+        return `<button class="as-pill-btn${this.chosenTime === id ? ' active' : ''}" data-time="${id}" style="border-color:${this.chosenTime === id ? c.color : '#62508a'}">${escHtml(isVi ? c.nameVi : c.nameEn)}</button>`;
       }),
     ].join('');
 
     const weatherPills = [
-      `<button class="as-pill-btn${this.chosenWeather === 'random' ? ' active' : ''}" data-weather="random">🎲 ${isVi ? 'Ngẫu Nhiên' : 'Random'}</button>`,
+      `<button class="as-pill-btn${this.chosenWeather === 'random' ? ' active' : ''}" data-weather="random">${isVi ? 'Ngẫu Nhiên' : 'Random'}</button>`,
       ...ALL_WEATHERS.map((id) => {
         const c = WEATHER_CONFIGS[id];
-        return `<button class="as-pill-btn${this.chosenWeather === id ? ' active' : ''}" data-weather="${id}" style="border-color:${this.chosenWeather === id ? c.color : '#334155'}">${c.icon} ${escHtml(isVi ? c.nameVi : c.nameEn)}</button>`;
+        return `<button class="as-pill-btn${this.chosenWeather === id ? ' active' : ''}" data-weather="${id}" style="border-color:${this.chosenWeather === id ? c.color : '#62508a'}">${escHtml(isVi ? c.nameVi : c.nameEn)}</button>`;
       }),
     ].join('');
 
     const rows = floors.map((floor) => {
       const defB = BIOME_CONFIGS[ALL_BIOME_IDS[(floor - 1) % ALL_BIOME_IDS.length]];
       const biomeLabel = this.chosenBiome === 'random'
-        ? (isVi ? `Ngẫu Nhiên (Mặc định: ${defB.nameVi})` : `Random (Default: ${defB.nameEn})`)
+        ? (isVi ? `Ngẫu Nhiên (${defB.nameVi})` : `Random (${defB.nameEn})`)
         : (isVi ? BIOME_CONFIGS[this.chosenBiome].nameVi : BIOME_CONFIGS[this.chosenBiome].nameEn);
       const boss = floor % 2 === 1 ? ENEMY_BALANCE.bossFloor1.name : ENEMY_BALANCE.bossFloor2.name;
-      const cls = floor % 2 === 1 ? 'as-btn' : 'as-btn purple';
-      return `<button class="${cls}" style="width:100%;text-align:left;padding:9px 14px" data-floor="${floor}">TẦNG ${floor} &nbsp;•&nbsp; ${escHtml(biomeLabel)} &nbsp;•&nbsp; Boss: ${escHtml(boss)}</button>`;
+      const cls = floor % 2 === 1 ? 'as-btn' : 'as-btn gold';
+      return `<button class="${cls}" style="width:100%;justify-content:flex-start" data-floor="${floor}"><img class="as-inline-px" src="assets/icons/raven/portal.png" alt="" />TẦNG ${floor} • ${escHtml(biomeLabel)} • Boss: ${escHtml(boss)}</button>`;
     }).join('');
 
     this.root.innerHTML = `
-      <div class="as-modal" style="width:680px;max-width:94vw">
+      <div class="as-modal" style="width:700px;max-width:94vw">
         <div class="as-modal-hdr">
           <div class="as-modal-title">${escHtml(t('floor.title'))}</div>
-          <button class="as-btn red" data-act="close">${escHtml(t('inv.close'))}</button>
+          <button class="as-close-x" data-act="close" title="${escHtml(t('inv.close'))}"></button>
         </div>
-        <div class="as-card" style="border-color:#38bdf866;margin-bottom:12px">
-          <div class="as-sub" style="color:#4cc9f0;margin-bottom:6px">🗺️ ${isVi ? 'ĐỊA ĐIỂM (MÔI TRƯỜNG)' : 'LOCATION BIOME'}</div>
-          <div class="as-filter-pills" style="margin-bottom:10px">${biomePills}</div>
-          <div class="as-sub" style="color:#fde047;margin-bottom:6px">🕒 ${isVi ? 'THỜI GIAN TRONG NGÀY' : 'TIME OF DAY'}</div>
-          <div class="as-filter-pills" style="margin-bottom:10px">${timePills}</div>
-          <div class="as-sub" style="color:#a7f3d0;margin-bottom:6px">⛈️ ${isVi ? 'THỜI TIẾT ĐỘNG' : 'DYNAMIC WEATHER'}</div>
+        <div class="as-card" style="margin-bottom:10px">
+          <div class="as-sub" style="color:#fde68a;margin-bottom:5px">${isVi ? 'ĐỊA ĐIỂM (MÔI TRƯỜNG)' : 'LOCATION BIOME'}</div>
+          <div class="as-filter-pills" style="margin-bottom:9px">${biomePills}</div>
+          <div class="as-sub" style="color:#fde047;margin-bottom:5px">${isVi ? 'THỜI GIAN TRONG NGÀY' : 'TIME OF DAY'}</div>
+          <div class="as-filter-pills" style="margin-bottom:9px">${timePills}</div>
+          <div class="as-sub" style="color:#bbf7d0;margin-bottom:5px">${isVi ? 'THỜI TIẾT ĐỘNG' : 'DYNAMIC WEATHER'}</div>
           <div class="as-filter-pills">${weatherPills}</div>
         </div>
-        <div style="display:flex;flex-direction:column;gap:8px">${rows}</div>
+        <div style="display:flex;flex-direction:column;gap:6px">${rows}</div>
       </div>`;
 
     bindClick(this.root.querySelector('[data-act="close"]'), () => this.onClose());

@@ -59,16 +59,20 @@ export class TitleScene extends Phaser.Scene {
     if (!this.uiEl) return;
     const hasSave = SaveSystem.hasSave();
     const rec = SaveSystem.load();
-    const langLabel = I18n.getLang() === 'vi' ? '🌐 VI / EN' : '🌐 EN / VI';
+    const langLabel = I18n.getLang() === 'vi' ? 'VI / EN' : 'EN / VI';
 
     this.uiEl.innerHTML = `
-      <button class="as-btn purple" data-act="lang" style="position:absolute;top:12px;right:14px">${langLabel}</button>
-      <div style="font-size:clamp(26px, 6.2vw, 48px);font-weight:900;color:#e0fbfc;letter-spacing:3px;text-align:center;text-shadow:0 4px 18px rgba(76,201,240,0.45)">AETHER SPIRE</div>
-      <div style="font-size:clamp(11px, 2.2vw, 15px);font-weight:700;color:#4cc9f0;letter-spacing:1.2px;text-align:center;padding:0 14px;margin:4px 0 clamp(12px, 4vh, 38px)">${escHtml(t('title.subtitle'))}</div>
-      <button class="as-btn" data-act="start" style="width:min(280px, 78vw);padding:clamp(9px, 2vh, 13px) 0;font-size:clamp(16px, 3.5vw, 20px);border-width:2px;box-shadow:0 0 24px rgba(76,201,240,0.35)">${escHtml(t('title.start'))}</button>
-      <button class="as-btn ${this.confirmReset ? 'red' : 'gold'}" data-act="new" style="width:min(220px, 64vw);padding:8px 0;font-size:13.5px;margin-top:10px">${escHtml(this.confirmReset ? t('title.confirm_reset') : t('title.new'))}</button>
-      <div class="as-card" style="margin-top:clamp(12px, 3.5vh, 34px);padding:8px 18px;font-size:clamp(11.5px, 2.2vw, 14px);font-weight:700;color:#fde047;border-color:#3b4d70;text-align:center">${escHtml(t('title.records', { floor: rec.bestFloor, kills: rec.bestKills }))}</div>
-      <div style="position:absolute;bottom:10px;font-size:12px;color:#cbd5e1;text-align:center;padding:0 12px">${escHtml(hasSave ? t('title.hint_save') : t('title.hint_new'))}</div>`;
+      <button class="as-btn" data-act="lang" style="position:absolute;top:12px;right:14px"><img class="as-inline-px" src="assets/icons/raven/grimoire.png" alt="" />${langLabel}</button>
+      <div style="display:flex;align-items:center;gap:12px;justify-content:center">
+        <img class="as-wpn-thumb" src="assets/icons/weapons/h10.png" style="width:44px;height:44px" alt="" />
+        <div style="font-size:clamp(28px, 6.2vw, 52px);font-weight:700;color:#fef3c7;letter-spacing:3px;text-align:center;text-shadow:3px 4px 0 #1c1231, 0 0 18px rgba(244,180,27,0.45)">AETHER SPIRE</div>
+        <img class="as-wpn-thumb" src="assets/icons/weapons/h10.png" style="width:44px;height:44px;transform:scaleX(-1)" alt="" />
+      </div>
+      <div class="as-modal-title" style="font-size:clamp(12px, 2vw, 15px);margin:8px 0 clamp(14px, 4vh, 32px)">${escHtml(t('title.subtitle'))}</div>
+      <button class="as-btn gold" data-act="start" style="width:min(280px, 78vw);font-size:clamp(17px, 3.5vw, 22px)"><img class="as-inline-px" src="assets/icons/raven/swords.png" style="width:20px;height:20px" alt="" />${escHtml(t('title.start'))}</button>
+      <button class="as-btn ${this.confirmReset ? 'red' : ''}" data-act="new" style="width:min(220px, 64vw);font-size:14px;margin-top:10px">${escHtml(this.confirmReset ? t('title.confirm_reset') : t('title.new'))}</button>
+      <div class="as-card" style="margin-top:clamp(12px, 3.5vh, 30px);padding:4px 16px;font-size:clamp(12px, 2.2vw, 14px);font-weight:700;color:#fde68a;text-align:center">${escHtml(t('title.records', { floor: rec.bestFloor, kills: rec.bestKills }))}</div>
+      <div style="position:absolute;bottom:10px;font-size:12.5px;color:#e0c389;text-align:center;padding:0 12px;text-shadow:1px 1px 0 #120a24">${escHtml(hasSave ? t('title.hint_save') : t('title.hint_new'))}</div>`;
 
     bindClick(this.uiEl.querySelector('[data-act="lang"]'), () => { I18n.toggleLang(); this.renderDom(); });
     bindClick(this.uiEl.querySelector('[data-act="start"]'), () => this.launchGame(false));

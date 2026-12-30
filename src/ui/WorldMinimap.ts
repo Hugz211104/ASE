@@ -4,7 +4,6 @@ import { GAME_WIDTH } from '../config/constants';
 import { WORLD_CONFIG } from '../config/worldConfig';
 import type { MinimapUpdatePayload } from '../core/EventBus';
 import { t } from '../core/I18n';
-import { UI_FONT } from './UiHelpers';
 
 /**
  * Diablo / PoE2 Fog-of-War Exploration Minimap.
@@ -28,14 +27,14 @@ export class WorldMinimap {
     const { marginRight, marginTop, width } = WORLD_CONFIG.minimap;
     this.label = scene.add
       .text(GAME_WIDTH - marginRight - width / 2, marginTop + WORLD_CONFIG.minimap.height + 3, '', {
-        fontFamily: UI_FONT,
+        fontFamily: '"Pixelify Sans", "Courier New", monospace',
         fontSize: '8.5px',
         fontStyle: 'bold',
-        color: '#cbd5e1',
-        stroke: '#050811',
+        color: '#fef3c7',
+        stroke: '#1c1231',
         strokeThickness: 2,
-        backgroundColor: '#0b1224dd',
-        padding: { x: 5, y: 1 },
+        backgroundColor: '#1a132cee',
+        padding: { x: 6, y: 2 },
       })
       .setResolution(2)
       .setOrigin(0.5, 0)
