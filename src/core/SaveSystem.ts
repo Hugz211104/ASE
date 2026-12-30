@@ -2,7 +2,8 @@ import type { SaveSnapshot } from '../items/ItemTypes';
 
 const SAVE_KEY = 'aether_spire_save_v1';
 const LEGACY_SAVE_KEY = 'sao_openworld_save_v1';
-const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;
+const MIN_SUPPORTED_SAVE_VERSION = 1;
 
 export interface SaveRecord {
   bestFloor: number;
@@ -23,7 +24,15 @@ class SaveSystemStore {
       const raw = window.localStorage.getItem(SAVE_KEY) ?? window.localStorage.getItem(LEGACY_SAVE_KEY);
       if (!raw) return null;
       const parsed = JSON.parse(raw) as Partial<SaveSnapshot>;
-      if (!parsed || typeof parsed !== 'object' || parsed.version !== SAVE_VERSION) return null;
+      if (
+        !parsed ||
+        typeof parsed !== 'object' ||
+        typeof parsed.version !== 'number' ||
+        parsed.version < MIN_SUPPORTED_SAVE_VERSION ||
+        parsed.version > SAVE_VERSION
+      ) {
+        return null;
+      }
       return parsed as SaveSnapshot;
     } catch {
       return null;

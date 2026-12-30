@@ -179,6 +179,7 @@ export interface SaveSnapshot {
   equipped: EquippedGear;
   bag: GearItem[];
   stashedMaterials: MaterialBag;
+  tripMaterials?: MaterialBag;
   runes?: RuneBag;
   level?: number;
   xp?: number;

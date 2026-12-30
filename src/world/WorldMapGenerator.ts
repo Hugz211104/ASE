@@ -508,3 +508,26 @@ export function generateWorldMap(zone: ZoneId, floor: number, biomeId: BiomeId =
   if (zone === 'FIELD') return generateField(floor, biomeId, customSeed);
   return generateBossArena(biomeId);
 }
+
+export function pickWalkableGoblinTile(
+  solidGrid?: readonly (readonly boolean[])[],
+  pathCoords?: readonly TileCoord[],
+): TileCoord {
+  if (solidGrid && solidGrid.length > 0) {
+    const rows = solidGrid.length;
+    const cols = solidGrid[0]?.length ?? 0;
+    const candidates: TileCoord[] = [];
+    for (let y = Math.max(2, 30); y <= Math.min(rows - 3, 42); y += 1) {
+      for (let x = Math.max(2, 32); x <= Math.min(cols - 3, 44); x += 1) {
+        if (solidGrid[y]?.[x] === false) candidates.push({ x, y });
+      }
+    }
+    if (candidates.length > 0) {
+      return candidates[Math.floor(Math.random() * candidates.length)];
+    }
+  }
+  if (pathCoords && pathCoords.length > 0) {
+    return pathCoords[Math.floor(pathCoords.length / 2)];
+  }
+  return { x: 38, y: 36 };
+}

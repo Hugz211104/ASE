@@ -16,7 +16,8 @@ import { ALL_ACTIVE_SKILLS, BOSS_DROP_SKILL_IDS } from '../config/skillsConfig';
 import { ALL_WEAPON_TYPES, getWeaponEvoStage, inferWeaponType } from '../config/weaponsConfig';
 import { WORLD_CONFIG } from '../config/worldConfig';
 import { MobileInput } from '../core/MobileInput';
-import { generateWorldMap } from '../world/WorldMapGenerator';
+import { SAVE_VERSION, SaveSystem } from '../core/SaveSystem';
+import { generateWorldMap, pickWalkableGoblinTile } from '../world/WorldMapGenerator';
 import { InventorySystem } from './InventorySystem';
 import { createSpecialItem } from './ItemGenerator';
 import type { GearItem, SaveSnapshot } from './ItemTypes';
@@ -408,5 +409,68 @@ describe('InventorySystem & Economy Logic', () => {
     expect(getWeaponPackIconUrl(rareScythe, 0)).toBe('assets/icons/weapons/w_scythe_1.png');
     expect(getWeaponPackIconUrl(rareScythe, 3)).toBe('assets/icons/weapons/w_scythe_2.png');
     expect(getWeaponPackIconUrl(rareScythe, 6)).toBe('assets/icons/weapons/w_scythe_3.png');
+  });
+
+  it('persists tripMaterials and gear pickups, migrates v1 saves safely, and spawns Goblin on walkable tiles', () => {
+    const persistSpy = vi.fn();
+    InventorySystem.setPersistCallback(persistSpy);
+
+    const drop: GearItem = {
+      id: 'leg_drop_1',
+      name: 'Sunfire Edge',
+      slot: 'mainHand',
+      rarity: 'legendary',
+      floor: 2,
+      upgradeLevel: 0,
+      oreSpent: 0,
+      stats: { atk: 28 },
+    };
+    expect(InventorySystem.addGearToBag(drop)).toBe(true);
+    expect(persistSpy).toHaveBeenCalledTimes(1);
+
+    InventorySystem.addTripMaterial('crystal_shard', 5);
+    InventorySystem.addTripMaterial('boss_core', 2);
+    const snap = InventorySystem.toSnapshot();
+    expect(snap.version).toBe(SAVE_VERSION);
+    expect(snap.tripMaterials?.crystal_shard).toBe(5);
+    expect(snap.tripMaterials?.boss_core).toBe(2);
+
+    InventorySystem.initNewGame();
+    InventorySystem.loadSnapshot(snap);
+    expect(InventorySystem.tripMaterials.crystal_shard).toBe(5);
+    expect(InventorySystem.tripMaterials.boss_core).toBe(2);
+
+    // SaveSystem accepts v1 and v2 saves, rejects invalid versions
+    const store = new Map<string, string>();
+    const origWin = globalThis.window;
+    Object.defineProperty(globalThis, 'window', {
+      configurable: true,
+      value: {
+        localStorage: {
+          getItem: (k: string) => store.get(k) ?? null,
+          setItem: (k: string, v: string) => { store.set(k, v); },
+          removeItem: (k: string) => { store.delete(k); },
+        },
+      },
+    });
+    try {
+      store.set('aether_spire_save_v1', JSON.stringify({ ...snap, version: 1, tripMaterials: undefined }));
+      expect(SaveSystem.loadSnapshot()?.version).toBe(1);
+      SaveSystem.saveSnapshot(snap);
+      expect(SaveSystem.loadSnapshot()?.version).toBe(SAVE_VERSION);
+      store.set('aether_spire_save_v1', JSON.stringify({ ...snap, version: 99 }));
+      expect(SaveSystem.loadSnapshot()).toBeNull();
+    } finally {
+      Object.defineProperty(globalThis, 'window', { configurable: true, value: origWin });
+    }
+
+    // Treasure Goblin always picks a walkable tile on maze maps and falls back to pathCoords if center is solid
+    const maze = generateWorldMap('FIELD', 3, 'shadow_cavern', 777123);
+    for (let i = 0; i < 15; i += 1) {
+      const tile = pickWalkableGoblinTile(maze.solidGrid, maze.pathCoords);
+      expect(maze.solidGrid[tile.y]?.[tile.x]).toBe(false);
+    }
+    const allSolid = Array.from({ length: 64 }, () => Array.from({ length: 64 }, () => true));
+    expect(pickWalkableGoblinTile(allSolid, [{ x: 10, y: 12 }, { x: 14, y: 16 }])).toEqual({ x: 14, y: 16 });
   });
 });

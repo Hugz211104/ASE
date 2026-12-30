@@ -43,7 +43,7 @@ export class GameScene extends Phaser.Scene {
     if (this.scene.isPaused()) this.scene.resume();
     this.teleport.cancel(false);
     this.player.reviveFull();
-    this.zones.loadZone('TOWN', this.zones.floor, 'center');
+    this.zones.loadZone('TOWN', this.zones.floor, 'center', false);
     SaveSystem.saveSnapshot(InventorySystem.toSnapshot());
   };
 
@@ -242,6 +242,7 @@ export class GameScene extends Phaser.Scene {
 
   update(_time: number, delta: number): void {
     const dt = Math.min(delta, 50);
+    if (this.zones.isTransitioning) return;
     if (this.vfx.consumeHitstop(dt)) {
       if (!this.hitstopPaused) { this.physics.world.pause(); this.hitstopPaused = true; }
       return;

@@ -13,6 +13,7 @@ import {
 } from '../config/skillsConfig';
 import { ALL_WEAPON_TYPES, inferWeaponType } from '../config/weaponsConfig';
 import { EventBus } from '../core/EventBus';
+import { SAVE_VERSION } from '../core/SaveSystem';
 import { createBasicWeapon, createSpecialItem, createStarterItems, isWeaponSlot, rollSubStatsForSlot } from './ItemGenerator';
 import {
   ALL_EQUIP_SLOTS,
@@ -241,6 +242,9 @@ class InventoryStore {
       }
     }
     this.tripMaterials = emptyMaterialBag();
+    for (const id of ALL_MATERIALS) {
+      this.tripMaterials[id] = Math.max(0, Math.floor(Number(snap.tripMaterials?.[id]) || 0));
+    }
     this.openedChests = new Set(Array.isArray(snap.openedChests) ? snap.openedChests.filter((k) => typeof k === 'string') : []);
     this.eliteCoreClaimedFloors.clear();
     this.bestFloor = Math.max(1, Number(snap.stats?.bestFloor) || 1);
@@ -251,7 +255,7 @@ class InventoryStore {
 
   toSnapshot(): SaveSnapshot {
     return {
-      version: 2,
+      version: SAVE_VERSION,
       currentFloor: this.currentFloor,
       maxUnlockedFloor: this.maxUnlockedFloor,
       dualBladesUnlocked: this.dualBladesUnlocked,
@@ -259,6 +263,7 @@ class InventoryStore {
       equipped: { ...this.equipped },
       bag: this.bag,
       stashedMaterials: { ...this.stashedMaterials },
+      tripMaterials: { ...this.tripMaterials },
       runes: { ...this.runes },
       level: this.level,
       xp: this.xp,
@@ -487,7 +492,10 @@ class InventoryStore {
 
   addGearToBag(item: GearItem): boolean {
     if (this.bag.length >= ITEMS_CONFIG.maxBagSize) return false;
-    this.bag.push(item); this.emitChanged(); return true;
+    this.bag.push(item);
+    this.emitChanged();
+    this.onPersist?.();
+    return true;
   }
 
   equipFromBag(itemId: string, targetSlot?: EquipSlot): { ok: boolean; reason?: string } {

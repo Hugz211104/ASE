@@ -60,6 +60,7 @@ export class ZoneManager {
   private colliders: Phaser.Physics.Arcade.Collider[] = [];
   private minimapTimerMs = 0;
   private transitioning = false;
+  private pendingFadeCb?: () => void;
   private player?: Player;
   private callbacks?: ZoneCallbacks;
   private currentWorldW = 960;
@@ -89,6 +90,7 @@ export class ZoneManager {
   }
 
   get currentHarvest(): HarvestManager | undefined { return this.harvest; }
+  get isTransitioning(): boolean { return this.transitioning; }
   attach(player: Player, callbacks: ZoneCallbacks): void { this.player = player; this.callbacks = callbacks; }
   getEnemies(): readonly EnemyBase[] {
     if (this.boss?.alive) return [this.boss];
@@ -98,6 +100,14 @@ export class ZoneManager {
     return list;
   }
 
+  private cancelPendingFade(): void {
+    if (this.pendingFadeCb) {
+      this.scene.cameras?.main?.off(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, this.pendingFadeCb);
+      this.pendingFadeCb = undefined;
+    }
+    this.transitioning = false;
+  }
+
   loadZone(
     zone: ZoneId,
     floor: number,
@@ -105,16 +115,25 @@ export class ZoneManager {
     withFade = true,
     envOverride?: Partial<EnvironmentState>,
   ): void {
+    if (!withFade) {
+      this.cancelPendingFade();
+      this.scene.cameras?.main?.resetFX();
+      this.buildZoneNow(zone, floor, spawnKey, envOverride);
+      return;
+    }
     if (this.transitioning) return;
-    if (!withFade) { this.buildZoneNow(zone, floor, spawnKey, envOverride); return; }
     this.transitioning = true;
     const cam = this.scene.cameras.main;
-    cam.fadeOut(170, 7, 10, 18);
-    cam.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
+    const onDone = (): void => {
+      this.pendingFadeCb = undefined;
+      if (!this.scene.sys.isActive()) { this.transitioning = false; return; }
       this.buildZoneNow(zone, floor, spawnKey, envOverride);
       this.transitioning = false;
       cam.fadeIn(170, 7, 10, 18);
-    });
+    };
+    this.pendingFadeCb = onDone;
+    cam.fadeOut(170, 7, 10, 18);
+    cam.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, onDone);
   }
 
   private clearZone(): void {
@@ -198,6 +217,8 @@ export class ZoneManager {
           this.callbacks?.onGoblinKilled?.(gob);
         },
         this.map.shrineSpots,
+        this.map.solidGrid,
+        this.map.pathCoords,
       );
       this.interactables.push(
         new WorldPortal(this.scene, f.southGate.tx, f.southGate.ty, t('portal.to_town'), 0x22d3ee, () => { AudioManager.playPortalEnter(); this.loadZone('TOWN', this.floor, 'north'); }, false, true),
@@ -243,7 +264,12 @@ export class ZoneManager {
     }
     const gob = this.fieldEvents?.getActiveGoblin();
     if (gob) {
-      this.colliders.push(this.scene.physics.add.collider(gob, wg));
+      this.colliders.push(
+        this.scene.physics.add.collider(gob, wg),
+        this.scene.physics.add.overlap(this.combat.playerBullets, gob, (b, e) =>
+          this.combat.handleReflectedBulletEnemyHit(b as Phaser.GameObjects.GameObject, e as Phaser.GameObjects.GameObject),
+        ),
+      );
     }
   }
 
@@ -387,6 +413,7 @@ export class ZoneManager {
   }
 
   destroy(): void {
+    this.cancelPendingFade();
     this.scene.scale.off('resize', this.onScaleResize);
     this.clearZone();
     this.bossGroup.destroy(true);
