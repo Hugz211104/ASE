@@ -1,6 +1,12 @@
 import { BALANCE } from '../config/balance';
 import { ITEMS_CONFIG } from '../config/itemsConfig';
-import type { ComputedStats, EquippedGear, GearItem, GearStats } from './ItemTypes';
+import { getWeaponEvoStage, inferWeaponType, WEAPON_ARCHETYPES } from '../config/weaponsConfig';
+import type { ComputedStats, EquippedGear, GearItem, GearStats, WeaponType } from './ItemTypes';
+
+export function getItemWeaponType(item: GearItem | null | undefined): WeaponType {
+  if (!item) return 'longsword';
+  return item.weaponType ?? inferWeaponType(item.name, item.specialId);
+}
 
 export function getEffectiveGearStats(item: GearItem): GearStats {
   const mult = 1 + item.upgradeLevel * ITEMS_CONFIG.upgradeStatBonusPerLevel;
@@ -35,9 +41,16 @@ export function computePlayerStats(equipped: EquippedGear): ComputedStats {
   };
 
   const dualBladesActive = Boolean(equipped.mainHand && equipped.offHand);
+  const mainWeaponType: WeaponType = getItemWeaponType(equipped.mainHand);
+  const offWeaponType: WeaponType | null = equipped.offHand ? getItemWeaponType(equipped.offHand) : null;
+  const mainArch = WEAPON_ARCHETYPES[mainWeaponType];
+
   applyItem(equipped.mainHand, 1);
   applyItem(equipped.offHand, dualBladesActive ? BALANCE.dualBlades.offHandStatRatio : 1);
   applyItem(equipped.armor, 1);
+
+  critChance += mainArch.bonusCrit;
+  cdr += mainArch.bonusCdr;
 
   const mainLvl = equipped.mainHand?.upgradeLevel ?? 0;
   const offLvl = equipped.offHand?.upgradeLevel ?? 0;
@@ -53,6 +66,10 @@ export function computePlayerStats(equipped: EquippedGear): ComputedStats {
     parryWindowMs: BALANCE.parry.windowMs + parryBonusMs,
     dualBladesActive,
     upgradeGlowTier,
+    mainWeaponType,
+    offWeaponType,
+    mainEvoStage: getWeaponEvoStage(mainLvl),
+    offEvoStage: getWeaponEvoStage(offLvl),
   };
 }
 

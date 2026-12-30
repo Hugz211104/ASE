@@ -1,7 +1,8 @@
 import { BALANCE } from '../config/balance';
 import { getUpgradeCost, ITEMS_CONFIG, MATERIAL_META, RARITY_META } from '../config/itemsConfig';
+import { ALL_WEAPON_TYPES, inferWeaponType } from '../config/weaponsConfig';
 import { EventBus } from '../core/EventBus';
-import { createSpecialItem, createStarterItems } from './ItemGenerator';
+import { createBasicWeapon, createSpecialItem, createStarterItems } from './ItemGenerator';
 import {
   ALL_MATERIALS,
   emptyMaterialBag,
@@ -14,11 +15,13 @@ import {
   type Rarity,
   type SaveSnapshot,
   type SpecialItemId,
+  type WeaponType,
 } from './ItemTypes';
 import { computePlayerStats } from './StatCalculator';
 
 const VALID_SLOTS = new Set<string>(['mainHand', 'offHand', 'armor']);
 const VALID_RARITIES = new Set<string>(['common', 'rare', 'epic']);
+const VALID_WEAPON_TYPES = new Set<string>(ALL_WEAPON_TYPES);
 const LEGACY_SPECIAL_MAP: Record<string, { id: SpecialItemId; name: string }> = {
   elucidator: { id: 'obsidian_fang', name: 'Obsidian Fang' },
   dark_repulser: { id: 'azure_edge', name: 'Azure Edge' },
@@ -38,16 +41,26 @@ function sanitizeGearItem(raw: unknown): GearItem | null {
   if (!o.stats || typeof o.stats !== 'object' || Array.isArray(o.stats)) return null;
   const legacy = typeof o.specialId === 'string' ? LEGACY_SPECIAL_MAP[o.specialId] : undefined;
   const cleanName = legacy ? legacy.name : (LEGACY_NAME_MAP[o.name] ?? o.name);
+  const specialId = legacy ? legacy.id : (o.specialId as SpecialItemId | undefined);
+  const slot = o.slot as EquipSlot;
+  const weaponType: WeaponType | undefined =
+    slot === 'armor'
+      ? undefined
+      : typeof o.weaponType === 'string' && VALID_WEAPON_TYPES.has(o.weaponType)
+        ? (o.weaponType as WeaponType)
+        : inferWeaponType(cleanName, specialId);
+
   return {
     id: o.id,
     name: cleanName,
-    slot: o.slot as EquipSlot,
+    slot,
     rarity: o.rarity as Rarity,
     floor: Math.max(1, Number(o.floor) || 1),
     upgradeLevel: Math.max(0, Math.min(ITEMS_CONFIG.maxUpgradeLevel, Math.floor(Number(o.upgradeLevel) || 0))),
     oreSpent: Math.max(0, Math.floor(Number(o.oreSpent) || 0)),
+    weaponType,
     stats: { ...(o.stats as GearItem['stats']) },
-    specialId: legacy ? legacy.id : (o.specialId as SpecialItemId | undefined),
+    specialId,
   };
 }
 
@@ -236,7 +249,19 @@ class InventoryStore {
     return { ok: true, newLevel: item.upgradeLevel };
   }
 
-  forgeSpecial(specialId: SpecialItemId): { ok: boolean; reason?: string } {
+  forgeBasicWeapon(weaponType: WeaponType): { ok: boolean; item?: GearItem; reason?: string } {
+    const rec = ITEMS_CONFIG.basicWeaponRecipes.find((r) => r.weaponType === weaponType);
+    if (!rec) return { ok: false, reason: 'Unknown weapon blueprint' };
+    if (this.bag.length >= ITEMS_CONFIG.maxBagSize) return { ok: false, reason: 'Bag full (24/24)' };
+    if (!this.consumeMaterials(rec.cost)) return { ok: false, reason: 'Not enough materials' };
+    const item = createBasicWeapon(weaponType, this.currentFloor);
+    this.bag.push(item);
+    this.emitChanged();
+    this.onPersist?.();
+    return { ok: true, item };
+  }
+
+  forgeSpecial(specialId: SpecialItemId): { ok: boolean; item?: GearItem; reason?: string } {
     const rec = ITEMS_CONFIG.specialRecipes.find((r) => r.id === specialId);
     if (!rec) return { ok: false, reason: 'Unknown recipe' };
     if (this.bag.length >= ITEMS_CONFIG.maxBagSize) return { ok: false, reason: 'Bag full (24/24)' };
@@ -247,7 +272,7 @@ class InventoryStore {
       EventBus.emit('ui:toast', { message: 'DUAL BLADES SLOT UNLOCKED!', color: '#4cc9f0' });
     }
     this.bag.push(item); this.emitChanged(); this.onPersist?.();
-    return { ok: true };
+    return { ok: true, item };
   }
 
   brewPotion(): { ok: boolean; reason?: string } {

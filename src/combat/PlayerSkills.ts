@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { AudioManager } from '../audio/AudioManager';
 import { BALANCE } from '../config/balance';
 import { TEXTURE_KEYS } from '../config/constants';
+import { WEAPON_ARCHETYPES } from '../config/weaponsConfig';
 import { t } from '../core/I18n';
 import type { CombatSystem } from './CombatSystem';
 import type { PlayerActionHost } from './PlayerActions';
@@ -24,29 +25,42 @@ export class PlayerSkillController {
     private readonly vfx: VfxManager,
   ) {}
 
-  private placeBlade(s: Phaser.GameObjects.Sprite, hx: number, hy: number, ang: number, reach: number, sx = 1): void {
-    s.setPosition(hx + Math.cos(ang) * reach, hy + Math.sin(ang) * reach).setRotation(ang).setFlipY(Math.cos(ang) < 0).setScale(sx, 1);
+  private placeBlade(
+    s: Phaser.GameObjects.Sprite,
+    hx: number,
+    hy: number,
+    ang: number,
+    reach: number,
+    baseScale: number,
+    sx = 1,
+  ): void {
+    s.setPosition(hx + Math.cos(ang) * reach, hy + Math.sin(ang) * reach)
+      .setRotation(ang)
+      .setFlipY(Math.cos(ang) < 0)
+      .setScale(baseScale * sx, baseScale * (sx > 1.1 ? 1.1 : 1));
   }
 
-  // Q — Sonic Leap (pierces & breaks Shield Enemy guard)
+  // Q — Gale Dash / Sonic Leap (pierces & breaks Shield Enemy guard)
   enterSonicLeap(host: PlayerActionHost): void {
     const cfg = BALANCE.swordSkill;
+    const arch = WEAPON_ARCHETYPES[host.getMainWeaponType()];
     this.phase = 'WINDUP';
     this.stateTimerMs = cfg.windupMs;
     this.lockedAngle = host.getAimAngle();
     host.visual.setFlipX(Math.cos(this.lockedAngle) < 0);
-    host.animator.setActionPose(Math.cos(this.lockedAngle) < 0 ? -12 : 12, 1.06);
+    host.animator.setActionPose(Math.cos(this.lockedAngle) < 0 ? -12 : 12, 1.08);
     host.body.setVelocity(0, 0);
     this.hitIds.clear();
-    host.visual.setTint(BALANCE.colors.slashCyan);
-    host.sword.setTint(BALANCE.colors.slashCore);
-    this.placeBlade(host.sword, host.visual.flipX ? -4 : 4, 2, this.lockedAngle, 6, 1.25);
-    this.vfx.spawnSonicLeapAura(host.body.center.x, host.body.center.y);
+    host.visual.setTint(arch.colors.slash);
+    host.sword.setTint(arch.colors.core);
+    this.placeBlade(host.sword, host.visual.flipX ? -4 : 4, 2, this.lockedAngle, 7, host.getMainBaseScale(), 1.25);
+    this.vfx.spawnSonicLeapAura(host.body.center.x, host.body.center.y, arch.colors.slash);
     AudioManager.playSonicLeapWindup();
   }
 
   updateSonicLeap(host: PlayerActionHost, dt: number): void {
     const cfg = BALANCE.swordSkill;
+    const arch = WEAPON_ARCHETYPES[host.getMainWeaponType()];
     this.stateTimerMs -= dt;
     if (this.phase === 'WINDUP') {
       if (this.stateTimerMs <= 0) {
@@ -55,22 +69,46 @@ export class PlayerSkillController {
         this.startX = host.body.center.x;
         this.startY = host.body.center.y;
         host.body.setVelocity(Math.cos(this.lockedAngle) * cfg.dashSpeed, Math.sin(this.lockedAngle) * cfg.dashSpeed);
-        this.vfx.shakeCamera(BALANCE.vfx.skillShakeMs, BALANCE.vfx.skillShakeIntensity);
-        this.vfx.spawnDustPuff(this.startX, this.startY + 4, 6);
-        this.vfx.spawnSlashArc(this.startX, this.startY - 4, this.lockedAngle, 52, 130, false, true);
+        this.vfx.shakeCamera(BALANCE.vfx.skillShakeMs + 50, BALANCE.vfx.skillShakeIntensity * 1.35);
+        this.vfx.spawnDustPuff(this.startX, this.startY + 4, 7);
+        this.vfx.spawnWeaponSlash({
+          weaponType: host.getMainWeaponType(),
+          evoStage: host.getMainEvoStage(),
+          x: this.startX,
+          y: this.startY - 4,
+          angleRad: this.lockedAngle,
+          range: 56 * arch.rangeMult,
+          arcDeg: 140,
+          flip: false,
+          isFinisher: false,
+          isSkill: true,
+        });
         AudioManager.playSonicLeapDash();
       }
       return;
     }
     if (this.phase === 'ACTIVE') {
-      this.placeBlade(host.sword, host.visual.flipX ? -4 : 4, 2, this.lockedAngle, 7, 1.25);
-      this.vfx.spawnAfterimage(host.x, host.y, TEXTURE_KEYS.player, host.visual.flipX, BALANCE.colors.slashCore);
+      this.placeBlade(host.sword, host.visual.flipX ? -4 : 4, 2, this.lockedAngle, 8, host.getMainBaseScale(), 1.28);
+      this.vfx.spawnAfterimage(host.x, host.y, TEXTURE_KEYS.player, host.visual.flipX, arch.colors.slash);
+      this.vfx.spawnWeaponGhost(
+        host.x + host.sword.x,
+        host.y + host.sword.y,
+        host.sword.texture.key,
+        host.getMainOriginX(),
+        host.sword.rotation,
+        host.sword.flipY,
+        host.sword.scaleX,
+        host.sword.scaleY,
+        arch.colors.core,
+      );
       this.combat.performCircleHit(
-        host.body.center.x, host.body.center.y, cfg.hitboxRadius,
+        host.body.center.x, host.body.center.y, cfg.hitboxRadius + 4,
         host.getAttackDamage() * cfg.damageMult, cfg.knockback, true, this.hitIds, host.getEnemies(), true, true,
+        { isHeavy: true, impactColor: arch.colors.slash, impactCss: arch.colors.css, hitstopMs: 62 },
       );
       if (this.stateTimerMs <= 0) {
-        this.vfx.spawnSonicLeapTrail(this.startX, this.startY, host.body.center.x, host.body.center.y);
+        this.vfx.spawnSonicLeapTrail(this.startX, this.startY, host.body.center.x, host.body.center.y, arch.colors.slash);
+        AudioManager.playHeavySlam();
         host.body.setVelocity(0, 0);
         this.phase = 'RECOVER';
         this.stateTimerMs = cfg.recoverMs;
@@ -78,14 +116,16 @@ export class PlayerSkillController {
       return;
     }
     if (this.stateTimerMs <= 0) {
-      host.sword.setScale(1, 1).clearTint();
+      const s = host.getMainBaseScale();
+      host.sword.setScale(s, s).clearTint();
       host.finishAction();
     }
   }
 
-  // E — Horizontal Square
+  // E — Quad Nova / Horizontal Square
   enterHorizontalSquare(host: PlayerActionHost): void {
     const cfg = BALANCE.swordSkill2;
+    const arch = WEAPON_ARCHETYPES[host.getMainWeaponType()];
     this.phase = 'WINDUP';
     this.stateTimerMs = cfg.windupMs;
     this.stepIdx = 0;
@@ -94,13 +134,14 @@ export class PlayerSkillController {
     this.sqCenterY = host.body.center.y + Math.sin(this.lockedAngle) * cfg.reach;
     host.visual.setFlipX(Math.cos(this.lockedAngle) < 0);
     host.body.setVelocity(0, 0);
-    host.visual.setTint(0x2ec4b6);
-    this.vfx.spawnSonicLeapAura(host.body.center.x, host.body.center.y, 0x2ec4b6);
+    host.visual.setTint(arch.colors.slash);
+    this.vfx.spawnSonicLeapAura(host.body.center.x, host.body.center.y, arch.colors.slash);
     AudioManager.playSonicLeapWindup();
   }
 
   updateHorizontalSquare(host: PlayerActionHost, dt: number): void {
     const cfg = BALANCE.swordSkill2;
+    const arch = WEAPON_ARCHETYPES[host.getMainWeaponType()];
     this.stateTimerMs -= dt;
     if (this.phase === 'WINDUP') {
       if (this.stateTimerMs <= 0) { this.phase = 'ACTIVE'; this.stateTimerMs = 0; }
@@ -109,12 +150,15 @@ export class PlayerSkillController {
     if (this.phase === 'ACTIVE') {
       if (this.stateTimerMs <= 0) {
         this.hitIds.clear();
-        this.vfx.spawnSquareEdge(this.sqCenterX, this.sqCenterY, this.lockedAngle, cfg.squareSize, this.stepIdx);
-        this.vfx.shakeCamera(70, 0.004);
-        AudioManager.playSlash(this.stepIdx % 3);
+        const isLast = this.stepIdx === 3;
+        this.vfx.spawnSquareEdge(this.sqCenterX, this.sqCenterY, this.lockedAngle, cfg.squareSize, this.stepIdx, arch.colors.slash);
+        this.vfx.shakeCamera(isLast ? 170 : 75, isLast ? 0.0085 : 0.0045);
+        AudioManager.playWeaponSlash(host.getMainWeaponType(), this.stepIdx, isLast);
+        if (isLast) AudioManager.playHeavySlam();
         this.combat.performCircleHit(
-          this.sqCenterX, this.sqCenterY, cfg.hitRadius,
-          host.getAttackDamage() * cfg.damagePerHitMult, cfg.knockback, true, this.hitIds, host.getEnemies(), false, false,
+          this.sqCenterX, this.sqCenterY, cfg.hitRadius + (isLast ? 8 : 0),
+          host.getAttackDamage() * cfg.damagePerHitMult * (isLast ? 1.35 : 1), cfg.knockback, true, this.hitIds, host.getEnemies(), isLast, isLast,
+          { isHeavy: isLast, impactColor: arch.colors.slash, impactCss: arch.colors.css, delayedPhantom: host.getMainWeaponType() === 'katana' && isLast },
         );
         this.stepIdx += 1;
         if (this.stepIdx >= 4) { this.phase = 'RECOVER'; this.stateTimerMs = cfg.recoverMs; }
@@ -125,7 +169,7 @@ export class PlayerSkillController {
     if (this.stateTimerMs <= 0) host.finishAction();
   }
 
-  // R — Ultimate: Crimson Pierce / Tempest Flurry (pierces & breaks Shield Enemy guard)
+  // R — Ultimate: Crimson Pierce / Tempest Flurry
   enterUltimate(host: PlayerActionHost): void {
     this.ultIsStarburst = host.hasDualBlades();
     this.phase = 'WINDUP';
@@ -140,14 +184,17 @@ export class PlayerSkillController {
       host.visual.setTint(0x90e0ef);
       this.vfx.spawnSonicLeapAura(host.body.center.x, host.body.center.y, 0xe0fbfc);
       this.vfx.spawnTextPopup(host.body.center.x, host.y - 24, t('combat.flurry'), '#4cc9f0');
+      this.vfx.flashScreen(0x38bdf8, 0.16, 180);
     } else {
       this.stateTimerMs = BALANCE.ultimate.vorpal.windupMs;
       host.visual.setTint(0xff4d6d);
       host.sword.setTint(0xffccd5);
-      this.placeBlade(host.sword, host.visual.flipX ? -4 : 4, 2, this.lockedAngle, 8, 1.38);
+      this.placeBlade(host.sword, host.visual.flipX ? -4 : 4, 2, this.lockedAngle, 8, host.getMainBaseScale(), 1.42);
       this.vfx.spawnSonicLeapAura(host.body.center.x, host.body.center.y, 0xe63946);
       this.vfx.spawnTextPopup(host.body.center.x, host.y - 24, t('combat.pierce'), '#ff4d6d');
+      this.vfx.flashScreen(0xe63946, 0.18, 200);
     }
+    this.vfx.punchZoom(1.05, 220);
     AudioManager.playUltimateCharge(this.ultIsStarburst);
   }
 
@@ -166,20 +213,33 @@ export class PlayerSkillController {
         this.startX = host.body.center.x;
         this.startY = host.body.center.y;
         host.body.setVelocity(Math.cos(this.lockedAngle) * cfg.dashSpeed, Math.sin(this.lockedAngle) * cfg.dashSpeed);
-        this.vfx.shakeCamera(240, 0.011);
+        this.vfx.shakeCamera(300, 0.013);
         AudioManager.playVorpalThrust();
       }
       return;
     }
     if (this.phase === 'ACTIVE') {
-      this.placeBlade(host.sword, host.visual.flipX ? -4 : 4, 2, this.lockedAngle, 9, 1.4);
+      this.placeBlade(host.sword, host.visual.flipX ? -4 : 4, 2, this.lockedAngle, 10, host.getMainBaseScale(), 1.46);
       this.vfx.spawnAfterimage(host.x, host.y, TEXTURE_KEYS.player, host.visual.flipX, 0xe63946);
+      this.vfx.spawnWeaponGhost(
+        host.x + host.sword.x,
+        host.y + host.sword.y,
+        host.sword.texture.key,
+        host.getMainOriginX(),
+        host.sword.rotation,
+        host.sword.flipY,
+        host.sword.scaleX,
+        host.sword.scaleY,
+        0xff4d6d,
+      );
       this.combat.performCircleHit(
-        host.body.center.x, host.body.center.y, cfg.hitboxRadius,
+        host.body.center.x, host.body.center.y, cfg.hitboxRadius + 6,
         host.getAttackDamage() * cfg.damageMult, cfg.knockback, true, this.hitIds, host.getEnemies(), true, true,
+        { isHeavy: true, impactColor: 0xff4d6d, impactCss: '#ff4d6d', hitstopMs: 85 },
       );
       if (this.stateTimerMs <= 0) {
         this.vfx.spawnCrimsonBeam(this.startX, this.startY, host.body.center.x, host.body.center.y);
+        AudioManager.playHeavySlam();
         host.body.setVelocity(0, 0);
         this.phase = 'RECOVER';
         this.stateTimerMs = cfg.recoverMs;
@@ -187,13 +247,15 @@ export class PlayerSkillController {
       return;
     }
     if (this.stateTimerMs <= 0) {
-      host.sword.setScale(1, 1).clearTint();
+      const s = host.getMainBaseScale();
+      host.sword.setScale(s, s).clearTint();
       host.finishAction();
     }
   }
 
   private updateStarburst(host: PlayerActionHost, dt: number): void {
     const cfg = BALANCE.ultimate.starburst;
+    const arch = WEAPON_ARCHETYPES[host.getMainWeaponType()];
     this.stateTimerMs -= dt;
     if (this.phase === 'WINDUP') {
       if (this.stateTimerMs <= 0) { this.phase = 'ACTIVE'; this.stateTimerMs = 0; }
@@ -207,16 +269,18 @@ export class PlayerSkillController {
         host.visual.setFlipX(Math.cos(this.lockedAngle) < 0);
         const flip = this.stepIdx % 2 === 1;
         const hx = host.visual.flipX ? -4 : 4;
-        const off = flip ? -0.4 : 0.4;
-        this.placeBlade(host.sword, hx, 2, this.lockedAngle + off, 7, 1.25);
-        this.placeBlade(host.offSword, -hx, 3, this.lockedAngle - off, 7, 1.25);
-        this.vfx.spawnSlashArc(cx, cy, this.lockedAngle, cfg.range, cfg.arcDeg, flip, true, flip ? 0x2ec4b6 : 0x4cc9f0);
-        this.vfx.shakeCamera(65, 0.005);
-        AudioManager.playSlash(this.stepIdx % 3);
+        const off = flip ? -0.45 : 0.45;
+        this.placeBlade(host.sword, hx, 2, this.lockedAngle + off, 8, host.getMainBaseScale(), 1.28);
+        this.placeBlade(host.offSword, -hx, 3, this.lockedAngle - off, 8, host.getOffBaseScale(), 1.28);
+        const col = flip ? 0x2ec4b6 : arch.colors.slash;
+        this.vfx.spawnSlashArc(cx, cy, this.lockedAngle, cfg.range + 6, cfg.arcDeg, flip, true, col, Math.max(1, host.getUpgradeGlowTier()));
+        this.vfx.shakeCamera(75, 0.006);
+        AudioManager.playWeaponSlash(host.getMainWeaponType(), this.stepIdx, false);
         this.hitIds.clear();
         this.combat.performSlashHit(
-          cx, cy, this.lockedAngle, cfg.range, cfg.arcDeg,
+          cx, cy, this.lockedAngle, cfg.range + 6, cfg.arcDeg,
           host.getAttackDamage() * cfg.hitDamageMult, cfg.knockback * 0.6, true, this.hitIds, host.getEnemies(), true, true,
+          { isHeavy: false, impactColor: col, impactCss: flip ? '#2dd4bf' : arch.colors.css, hitstopMs: 36 },
         );
         this.stepIdx += 1;
         if (this.stepIdx >= cfg.hits) { this.phase = 'FINISHER'; this.stateTimerMs = cfg.finisherDelayMs; }
@@ -226,13 +290,15 @@ export class PlayerSkillController {
     }
     if (this.phase === 'FINISHER') {
       if (this.stateTimerMs <= 0) {
-        this.vfx.spawnCrossSlash(cx + Math.cos(this.lockedAngle) * 26, cy + Math.sin(this.lockedAngle) * 26, this.lockedAngle, cfg.finisherRange);
-        this.vfx.shakeCamera(240, 0.012);
+        this.vfx.spawnCrossSlash(cx + Math.cos(this.lockedAngle) * 28, cy + Math.sin(this.lockedAngle) * 28, this.lockedAngle, cfg.finisherRange + 8, 0x2ec4b6, arch.colors.slash);
+        this.vfx.shakeCamera(300, 0.014);
         AudioManager.playSonicLeapDash();
+        AudioManager.playHeavySlam();
         this.hitIds.clear();
         this.combat.performSlashHit(
-          cx, cy, this.lockedAngle, cfg.finisherRange, 175,
+          cx, cy, this.lockedAngle, cfg.finisherRange + 8, 185,
           host.getAttackDamage() * cfg.finisherDamageMult, cfg.knockback, true, this.hitIds, host.getEnemies(), true, true,
+          { isHeavy: true, impactColor: 0xfacc15, impactCss: '#facc15', hitstopMs: 95, delayedPhantom: host.getMainWeaponType() === 'katana' },
         );
         this.phase = 'RECOVER';
         this.stateTimerMs = cfg.recoverMs;
@@ -240,8 +306,10 @@ export class PlayerSkillController {
       return;
     }
     if (this.stateTimerMs <= 0) {
-      host.sword.setScale(1, 1).clearTint();
-      host.offSword.setScale(1, 1).clearTint();
+      const ms = host.getMainBaseScale();
+      const os = host.getOffBaseScale();
+      host.sword.setScale(ms, ms).clearTint();
+      host.offSword.setScale(os, os).clearTint();
       host.finishAction();
     }
   }

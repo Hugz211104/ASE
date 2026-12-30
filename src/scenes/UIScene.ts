@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { AudioManager } from '../audio/AudioManager';
 import { BgmSynth } from '../audio/BgmSynth';
 import { SCENE_KEYS, type ZoneId } from '../config/constants';
-import { EventBus, type BossStatsPayload, type MinimapUpdatePayload, type PlayerStatsPayload } from '../core/EventBus';
+import { EventBus, type BossStatsPayload, type ComboHitPayload, type MinimapUpdatePayload, type PlayerStatsPayload } from '../core/EventBus';
 import { t } from '../core/I18n';
 import { BlacksmithOverlay } from '../ui/BlacksmithOverlay';
 import { FloorSelectOverlay } from '../ui/FloorSelectOverlay';
@@ -65,6 +65,7 @@ export class UIScene extends Phaser.Scene {
     EventBus.on('minimap:update', this.handleMinimapUpdate, this);
     EventBus.on('player:stats', this.handlePlayerStats, this);
     EventBus.on('boss:stats', this.handleBossStats, this);
+    EventBus.on('combat:combo', this.handleComboHit, this);
     EventBus.on('floor:cleared', this.handleFloorCleared, this);
     EventBus.on('player:died', this.handlePlayerDied, this);
     EventBus.on('ui:open_inventory', this.handleOpenInv, this);
@@ -89,9 +90,11 @@ export class UIScene extends Phaser.Scene {
   private handleOpenSmith(): void { this.toggleModal('blacksmith', true); }
   private handleOpenFloor(): void { this.toggleModal('floor', true); }
   private handleInventoryChanged(): void {
+    this.saoHud.refreshWeaponBadge();
     this.inventoryOverlay.refreshIfOpen();
     this.blacksmithOverlay.refreshIfOpen();
   }
+  private handleComboHit(p: ComboHitPayload): void { this.saoHud.showCombo(p); }
 
   private handleLangChanged(): void {
     this.controlsEl.textContent = t('hud.controls');
@@ -194,6 +197,7 @@ export class UIScene extends Phaser.Scene {
     EventBus.off('minimap:update', this.handleMinimapUpdate, this);
     EventBus.off('player:stats', this.handlePlayerStats, this);
     EventBus.off('boss:stats', this.handleBossStats, this);
+    EventBus.off('combat:combo', this.handleComboHit, this);
     EventBus.off('floor:cleared', this.handleFloorCleared, this);
     EventBus.off('player:died', this.handlePlayerDied, this);
     EventBus.off('ui:open_inventory', this.handleOpenInv, this);

@@ -3,6 +3,7 @@ import { AudioManager } from '../audio/AudioManager';
 import { BALANCE } from '../config/balance';
 import { DEPTH, TEXTURE_KEYS } from '../config/constants';
 import { ENEMY_BALANCE } from '../config/enemyBalance';
+import { EventBus } from '../core/EventBus';
 import type { EnemyBase } from '../entities/EnemyBase';
 import type { Player } from '../entities/Player';
 import type { HarvestManager } from '../world/HarvestManager';
@@ -13,12 +14,22 @@ interface BulletData {
   timer: Phaser.Time.TimerEvent;
 }
 
+export interface HitStyleOpts {
+  isHeavy?: boolean;
+  impactColor?: number;
+  impactCss?: string;
+  delayedPhantom?: boolean;
+  hitstopMs?: number;
+}
+
 export class CombatSystem {
   readonly enemyBullets: Phaser.Physics.Arcade.Group;
   readonly playerBullets: Phaser.Physics.Arcade.Group;
   private readonly bulletMeta = new Map<Phaser.Physics.Arcade.Image, BulletData>();
   private getHarvestFn?: () => HarvestManager | undefined;
   private getCritChanceFn?: () => number;
+  private comboCount = 0;
+  private comboResetTimer?: Phaser.Time.TimerEvent;
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -75,25 +86,32 @@ export class CombatSystem {
     enemies: readonly EnemyBase[],
     piercesShield = false,
     breaksShield = false,
+    style?: HitStyleOpts,
   ): void {
     const halfArcRad = Phaser.Math.DegToRad(arcDeg / 2);
     let landedHit = false;
+    let landedCrit = false;
 
     for (const enemy of enemies) {
       if (!enemy.alive || hitIds.has(enemy.enemyId)) continue;
       const dx = enemy.hitboxCenterX - originX;
       const dy = enemy.hitboxCenterY - originY;
       const dist = Math.hypot(dx, dy);
-      if (dist > range + 8) continue;
+      if (dist > range + 10) continue;
 
       const angleDiff = Math.abs(Phaser.Math.Angle.Wrap(Math.atan2(dy, dx) - angleRad));
-      if (angleDiff <= halfArcRad || dist <= 20) {
+      if (arcDeg >= 340 || angleDiff <= halfArcRad || dist <= 22) {
         hitIds.add(enemy.enemyId);
-        this.applyDamageToEnemy(enemy, originX, originY, dx, dy, damage, knockback, isSkill, piercesShield, breaksShield);
-        landedHit = true;
+        const res = this.applyDamageToEnemy(enemy, originX, originY, dx, dy, damage, knockback, isSkill, piercesShield, breaksShield, style);
+        if (res.landed) landedHit = true;
+        if (res.crit) landedCrit = true;
       }
     }
-    if (landedHit) this.vfx.triggerHitstop(BALANCE.vfx.hitstopMs);
+    if (landedHit) {
+      const hs = style?.hitstopMs ?? (landedCrit ? 68 : style?.isHeavy ? 56 : isSkill ? 48 : BALANCE.vfx.hitstopMs);
+      this.vfx.triggerHitstop(hs);
+      AudioManager.playHitImpact(Boolean(style?.isHeavy || isSkill), landedCrit);
+    }
 
     this.getHarvestFn?.()?.hitInArc(originX, originY, angleRad, range, arcDeg);
 
@@ -103,9 +121,9 @@ export class CombatSystem {
       const dx = bullet.x - originX;
       const dy = bullet.y - originY;
       const dist = Math.hypot(dx, dy);
-      if (dist > range + 4) continue;
+      if (dist > range + 6) continue;
       const angleDiff = Math.abs(Phaser.Math.Angle.Wrap(Math.atan2(dy, dx) - angleRad));
-      if (angleDiff <= halfArcRad || dist <= 18) {
+      if (arcDeg >= 340 || angleDiff <= halfArcRad || dist <= 18) {
         this.vfx.spawnDeflectSparks(bullet.x, bullet.y);
         AudioManager.playDeflect();
         this.destroyBullet(bullet);
@@ -124,19 +142,26 @@ export class CombatSystem {
     enemies: readonly EnemyBase[],
     piercesShield = true,
     breaksShield = false,
+    style?: HitStyleOpts,
   ): void {
     let landedHit = false;
+    let landedCrit = false;
     for (const enemy of enemies) {
       if (!enemy.alive || hitIds.has(enemy.enemyId)) continue;
       const dx = enemy.hitboxCenterX - cx;
       const dy = enemy.hitboxCenterY - cy;
       if (Math.hypot(dx, dy) <= radius + 12) {
         hitIds.add(enemy.enemyId);
-        this.applyDamageToEnemy(enemy, cx, cy, dx, dy, damage, knockback, isSkill, piercesShield, breaksShield);
-        landedHit = true;
+        const res = this.applyDamageToEnemy(enemy, cx, cy, dx, dy, damage, knockback, isSkill, piercesShield, breaksShield, style);
+        if (res.landed) landedHit = true;
+        if (res.crit) landedCrit = true;
       }
     }
-    if (landedHit) this.vfx.triggerHitstop(BALANCE.vfx.hitstopMs);
+    if (landedHit) {
+      const hs = style?.hitstopMs ?? (landedCrit ? 68 : style?.isHeavy ? 58 : isSkill ? 50 : BALANCE.vfx.hitstopMs);
+      this.vfx.triggerHitstop(hs);
+      AudioManager.playHitImpact(Boolean(style?.isHeavy || isSkill), landedCrit);
+    }
 
     this.getHarvestFn?.()?.hitInCircle(cx, cy, radius);
 
@@ -200,10 +225,21 @@ export class CombatSystem {
     this.applyDamageToEnemy(
       enemy, bullet.x, bullet.y,
       enemy.hitboxCenterX - bullet.x, enemy.hitboxCenterY - bullet.y,
-      dmg, 140, true, true, false,
+      dmg, 140, true, true, false, { isHeavy: true, impactColor: 0xfacc15, impactCss: '#facc15' },
     );
-    this.vfx.triggerHitstop(BALANCE.vfx.hitstopMs);
+    this.vfx.triggerHitstop(60);
+    AudioManager.playHitImpact(true, true);
     this.destroyBullet(bullet);
+  }
+
+  private bumpCombo(isCrit: boolean, color: string): void {
+    this.comboCount += 1;
+    if (this.comboResetTimer) this.comboResetTimer.remove(false);
+    EventBus.emit('combat:combo', { count: this.comboCount, isCrit, color });
+    this.comboResetTimer = this.scene.time.delayedCall(2800, () => {
+      this.comboCount = 0;
+      EventBus.emit('combat:combo', { count: 0, isCrit: false, color: '#38bdf8' });
+    });
   }
 
   private applyDamageToEnemy(
@@ -217,7 +253,8 @@ export class CombatSystem {
     isSkill: boolean,
     piercesShield: boolean,
     breaksShield: boolean,
-  ): void {
+    style?: HitStyleOpts,
+  ): { landed: boolean; crit: boolean } {
     const dist = Math.hypot(dx, dy) || 1;
     const critChance = this.getCritChanceFn?.() ?? BALANCE.player.baseCritChance;
     const isCrit = Math.random() < critChance;
@@ -235,11 +272,33 @@ export class CombatSystem {
       breaksShield,
     );
     if (!res.blocked && res.appliedDamage > 0) {
-      this.vfx.spawnHitImpact(ex, cy, Math.atan2(dy, dx), isCrit, isSkill);
-      if (isCrit) this.vfx.shakeCamera(70, 0.004);
-      const color = isCrit ? '#ffd166' : enemy.isStaggered ? '#f4c542' : isSkill ? '#4cc9f0' : '#ffffff';
-      this.vfx.spawnDamagePopup(ex, ey, res.appliedDamage, color, isCrit ? '13.5px' : '10.5px', isCrit);
+      const isHeavy = Boolean(style?.isHeavy);
+      this.vfx.spawnHitImpact(ex, cy, Math.atan2(dy, dx), isCrit, isSkill, isHeavy, style?.impactColor);
+      if (isCrit) this.vfx.shakeCamera(110, 0.0065);
+      else if (isHeavy) this.vfx.shakeCamera(95, 0.0055);
+      const color = isCrit ? '#ffd166' : enemy.isStaggered ? '#f4c542' : style?.impactCss ?? (isSkill ? '#4cc9f0' : '#ffffff');
+      this.vfx.spawnDamagePopup(ex, ey, res.appliedDamage, color, isCrit ? '14px' : isHeavy ? '12.5px' : '10.5px', isCrit);
+      this.bumpCombo(isCrit, color);
+
+      // Katana Iaido signature: delayed phantom after-slash cuts across the struck target!
+      if (style?.delayedPhantom && enemy.alive) {
+        const bonusDmg = Math.max(4, Math.round(baseDamage * 0.3));
+        this.scene.time.delayedCall(135, () => {
+          if (!enemy.alive || !enemy.active) return;
+          const px = enemy.hitboxCenterX;
+          const py = enemy.hitboxCenterY;
+          this.vfx.spawnPhantomAfterSlash(px, py, style.impactColor ?? 0xe879f9);
+          const follow = enemy.takeHit(bonusDmg, 0, 0, px, py, true, false);
+          if (follow.appliedDamage > 0) {
+            AudioManager.playWeaponSlash('katana', 2, false);
+            this.vfx.spawnDamagePopup(px, enemy.y - 4, follow.appliedDamage, '#f0abfc', '11px', false);
+            this.bumpCombo(false, '#f0abfc');
+          }
+        });
+      }
+      return { landed: true, crit: isCrit };
     }
+    return { landed: false, crit: false };
   }
 
   private destroyBullet(bullet: Phaser.Physics.Arcade.Image): void {
@@ -256,6 +315,7 @@ export class CombatSystem {
   }
 
   destroy(): void {
+    if (this.comboResetTimer) this.comboResetTimer.remove(false);
     this.clearBullets();
   }
 }

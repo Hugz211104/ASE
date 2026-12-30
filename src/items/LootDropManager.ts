@@ -9,7 +9,8 @@ import type { Player } from '../entities/Player';
 import { escHtml, getUiLayer } from '../ui/UiDom';
 import { InventorySystem } from './InventorySystem';
 import type { GearItem, MaterialId } from './ItemTypes';
-import { formatGearStats, getEffectiveGearStats } from './StatCalculator';
+import { formatGearStats, getEffectiveGearStats, getItemWeaponType } from './StatCalculator';
+import { getGearIconDataUrl } from './WeaponSpriteRenderer';
 
 interface MaterialDrop {
   kind: 'material';
@@ -155,10 +156,17 @@ export class LootDropManager {
       deltaHtml(eff.cdr, curEff.cdr, 'CDR', true),
     ].filter(Boolean);
 
+    const icon = getGearIconDataUrl(item);
+    const wtTxt = item.slot !== 'armor' ? ` • ${t(`weapon.${getItemWeaponType(item)}`)}` : '';
     this.compareEl.style.borderColor = meta.color;
     this.compareEl.innerHTML = `
-      <div class="title" style="color:${meta.color}">[${escHtml(t(`rarity.${item.rarity}`))} • ${escHtml(t(`slot.${item.slot}`))}] ${escHtml(item.name)} (T${item.floor})</div>
-      <div class="stats">${parts.join(' &nbsp;•&nbsp; ') || escHtml(formatGearStats(eff))}</div>
+      <div class="as-slot-row" style="justify-content:center;margin-bottom:4px">
+        <img class="as-wpn-thumb" src="${icon}" style="max-width:74px;max-height:34px" alt="" />
+        <div style="text-align:left">
+          <div class="title" style="color:${meta.color};margin-bottom:2px">[${escHtml(t(`rarity.${item.rarity}`))}${escHtml(wtTxt)}] ${escHtml(item.name)} (T${item.floor})</div>
+          <div class="stats" style="margin-bottom:0">${parts.join(' &nbsp;•&nbsp; ') || escHtml(formatGearStats(eff))}</div>
+        </div>
+      </div>
       <div class="hint">${escHtml(t('loot.pickup'))}</div>`;
     this.compareEl.style.display = 'block';
   }

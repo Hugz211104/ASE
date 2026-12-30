@@ -9,6 +9,7 @@ vi.mock('../core/EventBus', () => ({
 }));
 
 import { getUpgradeCost } from '../config/itemsConfig';
+import { ALL_WEAPON_TYPES, getWeaponEvoStage, inferWeaponType } from '../config/weaponsConfig';
 import { InventorySystem } from './InventorySystem';
 import { createSpecialItem } from './ItemGenerator';
 import type { GearItem, SaveSnapshot } from './ItemTypes';
@@ -123,5 +124,38 @@ describe('InventorySystem & Economy Logic', () => {
     InventorySystem.clearFloorChests(1);
     expect(InventorySystem.isChestOpened(1, 6, 56)).toBe(false);
     expect(InventorySystem.claimEliteCore(1)).toBe(true);
+  });
+
+  it('supports forging all 6 weapon archetypes, innate stat bonuses, and 4 evolution stages', () => {
+    expect(getWeaponEvoStage(0)).toBe(0);
+    expect(getWeaponEvoStage(2)).toBe(0);
+    expect(getWeaponEvoStage(3)).toBe(1);
+    expect(getWeaponEvoStage(5)).toBe(1);
+    expect(getWeaponEvoStage(6)).toBe(2);
+    expect(getWeaponEvoStage(8)).toBe(2);
+    expect(getWeaponEvoStage(9)).toBe(3);
+    expect(getWeaponEvoStage(10)).toBe(3);
+
+    expect(inferWeaponType('Molten Greatsword')).toBe('greatsword');
+    expect(inferWeaponType('Sakura Edge')).toBe('katana');
+    expect(inferWeaponType('Crimson Labrys')).toBe('battleaxe');
+    expect(inferWeaponType('Gale Halberd')).toBe('spear');
+    expect(inferWeaponType('Venom Kukri')).toBe('twin_daggers');
+
+    InventorySystem.stashedMaterials.iron_ore = 30;
+    for (const wt of ALL_WEAPON_TYPES) {
+      const res = InventorySystem.forgeBasicWeapon(wt);
+      expect(res.ok).toBe(true);
+      expect(res.item?.weaponType).toBe(wt);
+    }
+    expect(InventorySystem.bag).toHaveLength(ALL_WEAPON_TYPES.length);
+
+    const daggers = InventorySystem.bag.find((i) => i.weaponType === 'twin_daggers')!;
+    daggers.upgradeLevel = 9;
+    const stats = computePlayerStats({ mainHand: daggers, offHand: null, armor: null });
+    expect(stats.mainWeaponType).toBe('twin_daggers');
+    expect(stats.mainEvoStage).toBe(3);
+    expect(stats.critChance).toBeGreaterThanOrEqual(0.25);
+    expect(stats.cdr).toBeGreaterThanOrEqual(0.14);
   });
 });

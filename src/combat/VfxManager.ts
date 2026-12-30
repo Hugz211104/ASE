@@ -1,18 +1,49 @@
 import Phaser from 'phaser';
 import { BALANCE } from '../config/balance';
 import { DEPTH } from '../config/constants';
+import { WEAPON_ARCHETYPES, type WeaponEvoStage } from '../config/weaponsConfig';
+import type { WeaponType } from '../items/ItemTypes';
 import { UI_FONT } from '../ui/UiHelpers';
 import {
   spawnCrimsonLanceRings,
   spawnDustPuff,
-  spawnHitImpact,
   spawnShockwave,
-  spawnSlashTipSparks,
 } from './VfxEffects';
+import {
+  spawnBladeAuraMote,
+  spawnGroundCrack,
+  spawnHeavyDebris,
+  spawnHeavyImpactBurst,
+  spawnKatanaIaido,
+  spawnParryMandala,
+  spawnPhantomAfterSlash,
+  spawnScreenFlash,
+  spawnSpearThrust,
+  spawnSupernovaDetonation,
+  spawnTaperedSlash,
+  spawnTwinCrossSlash,
+  spawnWeaponGhost,
+  spawnWhirlwindCleave,
+} from './VfxWeaponEffects';
+
+export interface WeaponSlashVfxOpts {
+  weaponType: WeaponType;
+  evoStage: WeaponEvoStage;
+  x: number;
+  y: number;
+  angleRad: number;
+  range: number;
+  arcDeg: number;
+  flip: boolean;
+  isFinisher: boolean;
+  isSkill?: boolean;
+  customColor?: number;
+}
 
 export class VfxManager {
   private hitstopRemainingMs = 0;
   private readonly activeObjects = new Set<Phaser.GameObjects.GameObject>();
+  private zoomTween?: Phaser.Tweens.Tween;
 
   constructor(private readonly scene: Phaser.Scene) {}
 
@@ -30,16 +61,159 @@ export class VfxManager {
     this.scene.cameras.main.shake(durationMs, intensity);
   }
 
-  spawnHitImpact(x: number, y: number, angleRad: number, isCrit: boolean, isSkill: boolean): void {
-    spawnHitImpact(this.scene, (o, p) => this.trackAndTween(o, p), x, y, angleRad, isCrit, isSkill);
+  punchZoom(peakZoom = 1.055, durationMs = 210): void {
+    const cam = this.scene.cameras.main;
+    if (this.zoomTween) this.zoomTween.stop();
+    cam.setZoom(peakZoom);
+    this.zoomTween = this.scene.tweens.add({
+      targets: cam,
+      zoom: 1,
+      duration: durationMs,
+      ease: 'Cubic.Out',
+    });
   }
 
-  spawnDustPuff(x: number, y: number, count = 4): void {
-    spawnDustPuff(this.scene, (o, p) => this.trackAndTween(o, p), x, y, count);
+  flashScreen(color: number, alpha = 0.2, durationMs = 150): void {
+    spawnScreenFlash(this.scene, (o, p) => this.trackAndTween(o, p), color, alpha, durationMs);
   }
 
-  spawnShockwave(x: number, y: number, endScale: number, color: number, durationMs = 260, baseRadius = 14): void {
-    spawnShockwave(this.scene, (o, p) => this.trackAndTween(o, p), x, y, endScale, color, durationMs, baseRadius);
+  spawnGroundCrack(x: number, y: number, radius: number, glowColor: number): void {
+    spawnGroundCrack(this.scene, (o, p) => this.trackAndTween(o, p), x, y, radius, glowColor);
+  }
+
+  spawnHeavyDebris(x: number, y: number, angleRad: number, count: number, color: number): void {
+    spawnHeavyDebris(this.scene, (o, p) => this.trackAndTween(o, p), x, y, angleRad, count, color);
+  }
+
+  spawnHitImpact(
+    x: number,
+    y: number,
+    angleRad: number,
+    isCrit: boolean,
+    isSkill: boolean,
+    isHeavy = false,
+    customColor?: number,
+  ): void {
+    spawnHeavyImpactBurst(
+      this.scene,
+      (o, p) => this.trackAndTween(o, p),
+      x,
+      y,
+      angleRad,
+      isCrit,
+      isSkill,
+      isHeavy,
+      customColor,
+    );
+    if (isCrit) {
+      this.flashScreen(0xfacc15, 0.14, 120);
+      this.punchZoom(1.035, 150);
+    } else if (isHeavy) {
+      this.punchZoom(1.028, 130);
+    }
+  }
+
+  spawnPhantomAfterSlash(x: number, y: number, color = 0xe879f9): void {
+    spawnPhantomAfterSlash(this.scene, (o, p) => this.trackAndTween(o, p), x, y, color);
+    this.spawnShockwave(x, y, 2.0, color, 200, 9);
+  }
+
+  spawnBladeAuraMote(x: number, y: number, color: number, isMythic: boolean): void {
+    spawnBladeAuraMote(this.scene, (o, p) => this.trackAndTween(o, p), x, y, color, isMythic);
+  }
+
+  spawnWeaponGhost(
+    x: number,
+    y: number,
+    textureKey: string,
+    originX: number,
+    rotation: number,
+    flipY: boolean,
+    scaleX: number,
+    scaleY: number,
+    tint: number,
+  ): void {
+    spawnWeaponGhost(
+      this.scene,
+      (o, p) => this.trackAndTween(o, p),
+      x,
+      y,
+      textureKey,
+      originX,
+      rotation,
+      flipY,
+      scaleX,
+      scaleY,
+      tint,
+    );
+  }
+
+  spawnWeaponSlash(opts: WeaponSlashVfxOpts): void {
+    const arch = WEAPON_ARCHETYPES[opts.weaponType];
+    const primary = opts.customColor ?? arch.colors.slash;
+    const core = arch.colors.core;
+    const track = (o: Phaser.GameObjects.GameObject, p: Record<string, number | string>) => this.trackAndTween(o, p);
+
+    if (opts.weaponType === 'spear') {
+      spawnSpearThrust(this.scene, track, opts.x, opts.y, opts.angleRad, opts.range, primary, core, opts.evoStage, opts.isFinisher);
+      if (opts.isFinisher) {
+        this.spawnShockwave(
+          opts.x + Math.cos(opts.angleRad) * (opts.range * 0.8),
+          opts.y + Math.sin(opts.angleRad) * (opts.range * 0.8),
+          2.6,
+          primary,
+          240,
+          12,
+        );
+      }
+      return;
+    }
+
+    if (opts.weaponType === 'katana') {
+      spawnKatanaIaido(this.scene, track, opts.x, opts.y, opts.angleRad, opts.range, opts.arcDeg, opts.flip, primary, core, opts.evoStage, opts.isFinisher);
+      return;
+    }
+
+    if (opts.weaponType === 'battleaxe' && opts.isFinisher) {
+      spawnWhirlwindCleave(this.scene, track, opts.x, opts.y, opts.range * 1.08, primary, core, opts.evoStage);
+      this.shakeCamera(180, 0.0085);
+      this.punchZoom(1.045, 200);
+      this.flashScreen(primary, 0.16, 150);
+      return;
+    }
+
+    if (opts.weaponType === 'twin_daggers') {
+      spawnTaperedSlash(this.scene, track, opts.x, opts.y, opts.angleRad, opts.range, opts.arcDeg, opts.flip, primary, core, 0.78, opts.evoStage, opts.isFinisher);
+      spawnTwinCrossSlash(this.scene, track, opts.x, opts.y, opts.angleRad, opts.range, primary, core, opts.evoStage, opts.isFinisher);
+      return;
+    }
+
+    if (opts.weaponType === 'greatsword') {
+      spawnTaperedSlash(this.scene, track, opts.x, opts.y, opts.angleRad, opts.range, opts.arcDeg, opts.flip, primary, core, opts.isFinisher ? 1.65 : 1.35, opts.evoStage, opts.isFinisher);
+      const impactX = opts.x + Math.cos(opts.angleRad) * (opts.range * 0.74);
+      const impactY = opts.y + Math.sin(opts.angleRad) * (opts.range * 0.74);
+      if (opts.isFinisher) {
+        this.spawnGroundCrack(impactX, impactY + 6, 36 + opts.evoStage * 4, primary);
+        this.spawnHeavyDebris(impactX, impactY, opts.angleRad, 12 + opts.evoStage * 3, core);
+        this.spawnShockwave(impactX, impactY, 3.2, primary, 290, 14);
+        this.shakeCamera(210, 0.01);
+        this.punchZoom(1.05, 210);
+        this.flashScreen(primary, 0.18, 150);
+      } else {
+        this.spawnHeavyDebris(impactX, impactY, opts.angleRad, 5, primary);
+        this.shakeCamera(85, 0.0045);
+      }
+      return;
+    }
+
+    // Longsword & Battleaxe non-finisher
+    const thick = opts.weaponType === 'battleaxe' ? 1.35 : opts.isFinisher ? 1.3 : 1.0;
+    spawnTaperedSlash(this.scene, track, opts.x, opts.y, opts.angleRad, opts.range, opts.arcDeg, opts.flip, primary, core, thick, opts.evoStage, Boolean(opts.isSkill || opts.isFinisher));
+    if (opts.isFinisher && opts.evoStage >= 2) {
+      const fx = opts.x + Math.cos(opts.angleRad) * (opts.range * 0.7);
+      const fy = opts.y + Math.sin(opts.angleRad) * (opts.range * 0.7);
+      this.spawnShockwave(fx, fy, 2.4, primary, 220, 11);
+    }
   }
 
   spawnSlashArc(
@@ -53,88 +227,118 @@ export class VfxManager {
     customColor?: number,
     glowTier = 0,
   ): void {
-    const g = this.scene.add.graphics().setDepth(DEPTH.vfx).setPosition(x, y).setRotation(angleRad);
-    if (flip) g.setScale(1, -1);
-    const halfRad = Phaser.Math.DegToRad(arcDeg / 2);
-    const outerColor = customColor ?? (isSkill ? 0x00b4d8 : BALANCE.colors.slashCyan);
+    const evo: WeaponEvoStage = glowTier >= 2 ? 3 : glowTier >= 1 ? 2 : 0;
+    spawnTaperedSlash(
+      this.scene,
+      (o, p) => this.trackAndTween(o, p),
+      x,
+      y,
+      angleRad,
+      range,
+      arcDeg,
+      flip,
+      customColor ?? (isSkill ? 0x00b4d8 : BALANCE.colors.slashCyan),
+      BALANCE.colors.slashCore,
+      isSkill ? 1.25 : 1.0,
+      evo,
+      isSkill,
+    );
+  }
 
-    // 3-layer luminous blade arc: soft bloom + main color crescent + white-hot edge
-    g.lineStyle(isSkill ? 16 : 11, outerColor, 0.28).beginPath().arc(0, 0, range * 0.74, -halfRad, halfRad, false).strokePath();
-    g.lineStyle(isSkill ? 10 : 7, outerColor, 0.82).beginPath().arc(0, 0, range * 0.8, -halfRad, halfRad, false).strokePath();
-    g.lineStyle(isSkill ? 4 : 3, BALANCE.colors.slashCore, 1).beginPath().arc(0, 0, range * 0.9, -halfRad * 0.92, halfRad * 0.92, false).strokePath();
+  spawnDustPuff(x: number, y: number, count = 4): void {
+    spawnDustPuff(this.scene, (o, p) => this.trackAndTween(o, p), x, y, count);
+  }
 
-    this.trackAndTween(g, {
-      alpha: 0,
-      scaleX: isSkill ? 1.2 : 1.13,
-      scaleY: flip ? -1.14 : 1.14,
-      duration: isSkill ? 190 : 135,
-      ease: 'Cubic.Out',
-    });
-
-    const sparkCount = isSkill ? 6 : glowTier >= 2 ? 6 : glowTier >= 1 ? 4 : 2;
-    spawnSlashTipSparks(this.scene, (o, p) => this.trackAndTween(o, p), x, y, angleRad, range, outerColor, sparkCount);
+  spawnShockwave(x: number, y: number, endScale: number, color: number, durationMs = 260, baseRadius = 14): void {
+    spawnShockwave(this.scene, (o, p) => this.trackAndTween(o, p), x, y, endScale, color, durationMs, baseRadius);
   }
 
   spawnAfterimage(x: number, y: number, textureKey: string, flipX: boolean, tint: number = BALANCE.colors.slashCyan): void {
-    const ghost = this.scene.add.image(x, y, textureKey).setDepth(DEPTH.entity - 1).setFlipX(flipX).setTintFill(tint).setAlpha(0.58);
-    this.trackAndTween(ghost, { alpha: 0, duration: 190, ease: 'Quad.Out' });
+    const ghost = this.scene.add
+      .image(x, y, textureKey)
+      .setDepth(DEPTH.entity - 1)
+      .setFlipX(flipX)
+      .setTintFill(tint)
+      .setAlpha(0.62)
+      .setBlendMode(Phaser.BlendModes.ADD);
+    this.trackAndTween(ghost, { alpha: 0, duration: 210, ease: 'Quad.Out' });
   }
 
   spawnSonicLeapAura(x: number, y: number, color: number = BALANCE.colors.slashCyan): void {
-    const g = this.scene.add.graphics().setDepth(DEPTH.vfx).setPosition(x, y);
-    g.lineStyle(3, color, 0.95).strokeCircle(0, 0, 12);
-    g.lineStyle(1.5, BALANCE.colors.slashCore, 0.9).strokeCircle(0, 0, 20);
-    this.trackAndTween(g, { scaleX: 2.0, scaleY: 2.0, alpha: 0, duration: BALANCE.swordSkill.windupMs + 70, ease: 'Cubic.Out' });
+    const g = this.scene.add.graphics().setDepth(DEPTH.vfx + 1).setPosition(x, y).setBlendMode(Phaser.BlendModes.ADD);
+    g.lineStyle(4, color, 0.95).strokeCircle(0, 0, 14);
+    g.lineStyle(2, BALANCE.colors.slashCore, 0.95).strokeCircle(0, 0, 24);
+    // Converging charge rays
+    for (let i = 0; i < 6; i += 1) {
+      const a = (Math.PI * i) / 3;
+      g.lineStyle(2, color, 0.85).lineBetween(Math.cos(a) * 28, Math.sin(a) * 28, Math.cos(a) * 10, Math.sin(a) * 10);
+    }
+    this.trackAndTween(g, { scaleX: 0.45, scaleY: 0.45, rotation: 1.2, alpha: 0, duration: BALANCE.swordSkill.windupMs + 60, ease: 'Cubic.In' });
   }
 
-  spawnSonicLeapTrail(x1: number, y1: number, x2: number, y2: number): void {
-    const g = this.scene.add.graphics().setDepth(DEPTH.vfx);
-    g.lineStyle(16, BALANCE.colors.slashCyan, 0.45).lineBetween(x1, y1, x2, y2);
-    g.lineStyle(6, BALANCE.colors.slashCore, 0.98).lineBetween(x1, y1, x2, y2);
-    this.trackAndTween(g, { alpha: 0, duration: 280, ease: 'Quad.Out' });
-    this.spawnShockwave(x2, y2, 2.3, BALANCE.colors.slashCyan, 240, 12);
+  spawnSonicLeapTrail(x1: number, y1: number, x2: number, y2: number, color: number = BALANCE.colors.slashCyan): void {
+    const g = this.scene.add.graphics().setDepth(DEPTH.vfx + 1).setBlendMode(Phaser.BlendModes.ADD);
+    g.lineStyle(24, color, 0.35).lineBetween(x1, y1, x2, y2);
+    g.lineStyle(12, color, 0.82).lineBetween(x1, y1, x2, y2);
+    g.lineStyle(4.5, 0xffffff, 1).lineBetween(x1, y1, x2, y2);
+    this.trackAndTween(g, { alpha: 0, duration: 320, ease: 'Cubic.Out' });
+    this.spawnGroundCrack(x2, y2 + 6, 30, color);
+    this.spawnShockwave(x2, y2, 3.0, color, 280, 14);
+    this.spawnHeavyDebris(x2, y2, Math.atan2(y2 - y1, x2 - x1), 8, color);
+    this.punchZoom(1.045, 200);
   }
 
   spawnParryRing(x: number, y: number, durationMs: number): void {
-    const g = this.scene.add.graphics().setDepth(DEPTH.vfx).setPosition(x, y);
-    g.lineStyle(2.5, 0xf4c542, 0.95).strokeCircle(0, 0, 17);
-    g.lineStyle(1, 0xfff3b0, 0.88).strokeCircle(0, 0, 21);
-    this.trackAndTween(g, { scaleX: 1.18, scaleY: 1.18, alpha: 0.15, duration: durationMs, ease: 'Quad.Out' });
+    const g = this.scene.add.graphics().setDepth(DEPTH.vfx + 1).setPosition(x, y).setBlendMode(Phaser.BlendModes.ADD);
+    g.lineStyle(3, 0xf4c542, 0.95).strokeCircle(0, 0, 18);
+    g.lineStyle(1.5, 0xfff3b0, 0.92).strokeCircle(0, 0, 23);
+    this.trackAndTween(g, { scaleX: 1.22, scaleY: 1.22, alpha: 0.15, duration: durationMs, ease: 'Quad.Out' });
   }
 
   spawnParryBurst(x: number, y: number): void {
-    this.spawnShockwave(x, y, 3.1, 0xf4c542, 280, 14);
-    this.spawnShockwave(x, y, 2.1, 0xffffff, 180, 10);
-    this.spawnDeflectSparks(x, y, 10);
+    spawnParryMandala(this.scene, (o, p) => this.trackAndTween(o, p), x, y);
+    this.spawnShockwave(x, y, 3.8, 0xf4c542, 320, 15);
+    this.spawnShockwave(x, y, 2.5, 0xffffff, 210, 11);
+    this.spawnDeflectSparks(x, y, 16);
+    this.punchZoom(1.065, 250);
   }
 
   spawnBlockFlash(x: number, y: number, angleRad: number): void {
-    const g = this.scene.add.graphics().setDepth(DEPTH.vfx).setPosition(x, y).setRotation(angleRad);
-    g.lineStyle(5, 0x38bdf8, 0.55).beginPath().arc(0, 0, 18, -1.05, 1.05, false).strokePath();
-    g.lineStyle(3, 0xe0fbfc, 0.98).beginPath().arc(0, 0, 19, -0.9, 0.9, false).strokePath();
-    this.trackAndTween(g, { scaleX: 1.28, scaleY: 1.28, alpha: 0, duration: 160, ease: 'Quad.Out' });
+    const g = this.scene.add.graphics().setDepth(DEPTH.vfx + 1).setPosition(x, y).setRotation(angleRad).setBlendMode(Phaser.BlendModes.ADD);
+    g.lineStyle(7, 0x38bdf8, 0.55).beginPath().arc(0, 0, 19, -1.1, 1.1, false).strokePath();
+    g.lineStyle(3.5, 0xe0fbfc, 1).beginPath().arc(0, 0, 20, -0.92, 0.92, false).strokePath();
+    this.trackAndTween(g, { scaleX: 1.32, scaleY: 1.32, alpha: 0, duration: 170, ease: 'Quad.Out' });
   }
 
-  spawnCrimsonBeam(x1: number, y1: number, x2: number, y2: number): void {
-    const g = this.scene.add.graphics().setDepth(DEPTH.vfx);
-    g.lineStyle(22, 0xe63946, 0.48).lineBetween(x1, y1, x2, y2);
-    g.lineStyle(10, 0xff4d6d, 0.85).lineBetween(x1, y1, x2, y2);
-    g.lineStyle(4, 0xffffff, 1).lineBetween(x1, y1, x2, y2);
-    this.trackAndTween(g, { alpha: 0, duration: 380, ease: 'Cubic.Out' });
+  spawnCrimsonBeam(x1: number, y1: number, x2: number, y2: number, color = 0xe63946): void {
+    const g = this.scene.add.graphics().setDepth(DEPTH.vfx + 2).setBlendMode(Phaser.BlendModes.ADD);
+    g.lineStyle(34, color, 0.36).lineBetween(x1, y1, x2, y2);
+    g.lineStyle(18, 0xff4d6d, 0.85).lineBetween(x1, y1, x2, y2);
+    g.lineStyle(6, 0xffffff, 1).lineBetween(x1, y1, x2, y2);
+    this.trackAndTween(g, { alpha: 0, duration: 460, ease: 'Cubic.Out' });
     spawnCrimsonLanceRings(this.scene, (o, p) => this.trackAndTween(o, p), x1, y1, x2, y2);
+    spawnSupernovaDetonation(this.scene, (o, p) => this.trackAndTween(o, p), x2, y2, color, 1.25);
+    this.spawnGroundCrack(x2, y2 + 6, 44, color);
+    this.spawnHeavyDebris(x2, y2, Math.atan2(y2 - y1, x2 - x1), 16, 0xffccd5);
+    this.punchZoom(1.08, 300);
   }
 
-  spawnCrossSlash(x: number, y: number, angleRad: number, size: number): void {
-    const g = this.scene.add.graphics().setDepth(DEPTH.vfx).setPosition(x, y).setRotation(angleRad);
-    const r = size * 0.68;
-    g.lineStyle(14, 0x2ec4b6, 0.5).lineBetween(-r, -r, r, r);
-    g.lineStyle(14, 0x4cc9f0, 0.5).lineBetween(-r, r, r, -r);
-    g.lineStyle(4, 0xffffff, 1).lineBetween(-r, -r, r, r).lineBetween(-r, r, r, -r);
-    this.trackAndTween(g, { scaleX: 1.4, scaleY: 1.4, alpha: 0, duration: 340, ease: 'Cubic.Out' });
-    this.spawnShockwave(x, y, 3.4, 0x4cc9f0, 320, 14);
+  spawnCrossSlash(x: number, y: number, angleRad: number, size: number, colorA = 0x2ec4b6, colorB = 0x4cc9f0): void {
+    const g = this.scene.add.graphics().setDepth(DEPTH.vfx + 2).setPosition(x, y).setRotation(angleRad).setBlendMode(Phaser.BlendModes.ADD);
+    const r = size * 0.82;
+    g.lineStyle(22, colorA, 0.45).lineBetween(-r, -r, r, r);
+    g.lineStyle(22, colorB, 0.45).lineBetween(-r, r, r, -r);
+    g.lineStyle(11, colorA, 0.9).lineBetween(-r, -r, r, r);
+    g.lineStyle(11, colorB, 0.9).lineBetween(-r, r, r, -r);
+    g.lineStyle(4.5, 0xffffff, 1).lineBetween(-r * 1.12, -r * 1.12, r * 1.12, r * 1.12).lineBetween(-r * 1.12, r * 1.12, r * 1.12, -r * 1.12);
+    this.trackAndTween(g, { scaleX: 1.5, scaleY: 1.5, alpha: 0, duration: 400, ease: 'Cubic.Out' });
+    spawnSupernovaDetonation(this.scene, (o, p) => this.trackAndTween(o, p), x, y, colorB, 1.3);
+    this.spawnGroundCrack(x, y + 6, 42, colorB);
+    this.spawnShockwave(x, y, 4.2, colorA, 380, 16);
+    this.punchZoom(1.085, 320);
   }
 
-  spawnSquareEdge(cx: number, cy: number, angleRad: number, size: number, edgeIndex: number): void {
+  spawnSquareEdge(cx: number, cy: number, angleRad: number, size: number, edgeIndex: number, color = 0x2ec4b6): void {
     const h = size / 2;
     const localPts: ReadonlyArray<[number, number]> = [[-h, -h], [h, -h], [h, h], [-h, h]];
     const [ax, ay] = localPts[edgeIndex % 4];
@@ -146,20 +350,31 @@ export class VfxManager {
     const x2 = cx + bx * cos - by * sin;
     const y2 = cy + bx * sin + by * cos;
 
-    const g = this.scene.add.graphics().setDepth(DEPTH.vfx);
-    g.lineStyle(11, 0x2ec4b6, 0.55).lineBetween(x1, y1, x2, y2);
-    g.lineStyle(3.5, 0xe0fbfc, 1).lineBetween(x1, y1, x2, y2);
-    g.fillStyle(0xffffff, 0.95).fillCircle(x2, y2, 3.5);
-    this.trackAndTween(g, { alpha: 0, duration: 300, ease: 'Cubic.Out' });
-    if (edgeIndex === 3) this.spawnShockwave(cx, cy, 2.5, 0x2ec4b6, 280, 14);
+    const g = this.scene.add.graphics().setDepth(DEPTH.vfx + 1).setBlendMode(Phaser.BlendModes.ADD);
+    g.lineStyle(16, color, 0.48).lineBetween(x1, y1, x2, y2);
+    g.lineStyle(7, color, 0.9).lineBetween(x1, y1, x2, y2);
+    g.lineStyle(3.5, 0xffffff, 1).lineBetween(x1, y1, x2, y2);
+    g.fillStyle(0xffffff, 1).fillCircle(x2, y2, 5);
+    this.trackAndTween(g, { alpha: 0, duration: 340, ease: 'Cubic.Out' });
+    this.spawnDeflectSparks(x2, y2, 5);
+
+    if (edgeIndex === 3) {
+      spawnSupernovaDetonation(this.scene, (o, p) => this.trackAndTween(o, p), cx, cy, color, 0.92);
+      this.spawnGroundCrack(cx, cy + 4, 30, color);
+      this.punchZoom(1.045, 200);
+    }
   }
 
-  spawnDeflectSparks(x: number, y: number, count = 6): void {
+  spawnDeflectSparks(x: number, y: number, count = 8): void {
     for (let i = 0; i < count; i += 1) {
       const angle = (Math.PI * 2 * i) / count + Phaser.Math.FloatBetween(-0.25, 0.25);
-      const speed = Phaser.Math.FloatBetween(22, 48);
-      const spark = this.scene.add.rectangle(x, y, 4, 2, i % 2 === 0 ? 0xf4c542 : BALANCE.colors.slashCore).setDepth(DEPTH.vfx).setRotation(angle);
-      this.trackAndTween(spark, { x: x + Math.cos(angle) * speed, y: y + Math.sin(angle) * speed, alpha: 0, scaleX: 0.2, duration: 190, ease: 'Quad.Out' });
+      const speed = Phaser.Math.FloatBetween(26, 60);
+      const spark = this.scene.add
+        .rectangle(x, y, 6, 2, i % 2 === 0 ? 0xfacc15 : 0xffffff)
+        .setDepth(DEPTH.vfx + 2)
+        .setRotation(angle)
+        .setBlendMode(Phaser.BlendModes.ADD);
+      this.trackAndTween(spark, { x: x + Math.cos(angle) * speed, y: y + Math.sin(angle) * speed, alpha: 0, scaleX: 0.15, duration: 220, ease: 'Cubic.Out' });
     }
   }
 
@@ -167,21 +382,33 @@ export class VfxManager {
     const palette = BALANCE.colors.shatterShards;
     const count = customCount ?? Phaser.Math.Between(BALANCE.vfx.shatterMinShards, BALANCE.vfx.shatterMaxShards);
     const big = count >= 24;
-    if (big) this.spawnShockwave(x, y, 4.8, BALANCE.colors.slashCore, 520, 14);
+    if (big) {
+      spawnSupernovaDetonation(this.scene, (o, p) => this.trackAndTween(o, p), x, y, 0x38bdf8, 1.5);
+      this.spawnShockwave(x, y, 5.4, 0xfacc15, 620, 16);
+      this.spawnGroundCrack(x, y + 8, 52, 0x38bdf8);
+      this.punchZoom(1.09, 420);
+      this.shakeCamera(380, 0.014);
+    } else {
+      this.spawnShockwave(x, y, 2.3, 0x4cc9f0, 260, 12);
+      this.shakeCamera(95, 0.0045);
+    }
     for (let i = 0; i < count; i += 1) {
-      const size = big ? Phaser.Math.Between(4, 8) : Phaser.Math.Between(3, 6);
-      const shard = this.scene.add.polygon(x, y, [0, -size, size * 0.85, size * 0.25, -size * 0.65, size * 0.8], palette[i % palette.length]).setDepth(DEPTH.vfx);
+      const size = big ? Phaser.Math.Between(5, 10) : Phaser.Math.Between(3, 7);
+      const shard = this.scene.add
+        .polygon(x, y, [0, -size, size * 0.85, size * 0.25, -size * 0.65, size * 0.8], palette[i % palette.length])
+        .setDepth(DEPTH.vfx + 1)
+        .setBlendMode(i % 2 === 0 ? Phaser.BlendModes.ADD : Phaser.BlendModes.NORMAL);
       const angle = Phaser.Math.FloatBetween(0, Math.PI * 2);
-      const dist = big ? Phaser.Math.FloatBetween(38, 124) : Phaser.Math.FloatBetween(24, 66);
+      const dist = big ? Phaser.Math.FloatBetween(44, 150) : Phaser.Math.FloatBetween(26, 74);
       shard.setRotation(Phaser.Math.FloatBetween(0, Math.PI * 2));
       this.trackAndTween(shard, {
         x: x + Math.cos(angle) * dist,
         y: y + Math.sin(angle) * dist,
-        rotation: shard.rotation + Phaser.Math.FloatBetween(-5, 5),
-        scaleX: 0.15,
-        scaleY: 0.15,
+        rotation: shard.rotation + Phaser.Math.FloatBetween(-7, 7),
+        scaleX: 0.12,
+        scaleY: 0.12,
         alpha: 0,
-        duration: big ? Phaser.Math.Between(480, 820) : Phaser.Math.Between(320, 520),
+        duration: big ? Phaser.Math.Between(520, 920) : Phaser.Math.Between(340, 560),
         ease: 'Cubic.Out',
       });
     }
@@ -189,28 +416,28 @@ export class VfxManager {
 
   spawnDamagePopup(x: number, y: number, amount: number, color = '#ffffff', fontSize = '11px', isCrit = false): void {
     const label = this.scene.add
-      .text(x + Phaser.Math.Between(-6, 6), y - 16, isCrit ? `${Math.round(amount)}!` : `${Math.round(amount)}`, {
+      .text(x + Phaser.Math.Between(-8, 8), y - 16, isCrit ? `★${Math.round(amount)}!` : `${Math.round(amount)}`, {
         fontFamily: UI_FONT,
         fontSize,
         fontStyle: 'bold',
         color,
         stroke: '#060a14',
-        strokeThickness: 3,
+        strokeThickness: isCrit ? 4 : 3,
         padding: { top: 2, bottom: 2 },
       })
       .setResolution(2)
       .setOrigin(0.5)
-      .setScale(isCrit ? 1.35 : 1.08)
+      .setScale(isCrit ? 1.55 : 1.15)
       .setDepth(DEPTH.popup);
-    this.trackAndTween(label, { y: y - (isCrit ? 40 : 32), scaleX: 1, scaleY: 1, alpha: 0, duration: isCrit ? 620 : 500, ease: 'Cubic.Out' });
+    this.trackAndTween(label, { y: y - (isCrit ? 46 : 34), scaleX: 1, scaleY: 1, alpha: 0, duration: isCrit ? 680 : 520, ease: 'Cubic.Out' });
   }
 
   spawnHealParticles(x: number, y: number): void {
-    for (let i = 0; i < 8; i += 1) {
-      const px = x + Phaser.Math.Between(-12, 12);
+    for (let i = 0; i < 10; i += 1) {
+      const px = x + Phaser.Math.Between(-14, 14);
       const py = y + Phaser.Math.Between(-6, 8);
-      const dot = this.scene.add.rectangle(px, py, 3, 3, i % 2 === 0 ? 0x52b788 : 0xb7e4c7).setDepth(DEPTH.vfx);
-      this.trackAndTween(dot, { y: py - Phaser.Math.Between(18, 30), alpha: 0, duration: 520, ease: 'Quad.Out' });
+      const dot = this.scene.add.rectangle(px, py, 3, 3, i % 2 === 0 ? 0x52b788 : 0xb7e4c7).setDepth(DEPTH.vfx + 1).setBlendMode(Phaser.BlendModes.ADD);
+      this.trackAndTween(dot, { y: py - Phaser.Math.Between(20, 34), alpha: 0, duration: 540, ease: 'Quad.Out' });
     }
   }
 
@@ -218,7 +445,7 @@ export class VfxManager {
     const label = this.scene.add
       .text(x, y, text, {
         fontFamily: UI_FONT,
-        fontSize: '10px',
+        fontSize: '10.5px',
         fontStyle: 'bold',
         color,
         stroke: '#060a14',
@@ -227,8 +454,9 @@ export class VfxManager {
       })
       .setResolution(2)
       .setOrigin(0.5)
+      .setScale(1.2)
       .setDepth(DEPTH.popup);
-    this.trackAndTween(label, { y: y - 22, alpha: 0, duration: 560, ease: 'Cubic.Out' });
+    this.trackAndTween(label, { y: y - 24, scaleX: 1, scaleY: 1, alpha: 0, duration: 600, ease: 'Cubic.Out' });
   }
 
   spawnGroundTelegraph(x: number, y: number, radius: number, durationMs: number, color: number = BALANCE.colors.telegraphRed): Phaser.GameObjects.Graphics {
@@ -268,6 +496,8 @@ export class VfxManager {
 
   destroy(): void {
     this.hitstopRemainingMs = 0;
+    if (this.zoomTween) this.zoomTween.stop();
+    this.scene.cameras?.main?.setZoom(1);
     for (const obj of this.activeObjects) {
       this.scene.tweens.killTweensOf(obj);
       if (obj.active) obj.destroy();

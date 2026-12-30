@@ -1,5 +1,5 @@
 import type { EnemyKind } from '../config/constants';
-import type { EquipSlot, MaterialBag, MaterialId, Rarity } from '../items/ItemTypes';
+import type { EquipSlot, MaterialBag, MaterialId, Rarity, SpecialItemId, WeaponType } from '../items/ItemTypes';
 
 export const MATERIAL_META: Record<MaterialId, { label: string; color: string; tint: number }> = {
   iron_ore: { label: 'Iron Ore', color: '#94a3b8', tint: 0x94a3b8 },
@@ -26,6 +26,33 @@ export const RARITY_META: Record<
   epic: { label: 'EPIC', color: '#c084fc', tint: 0xc084fc, mult: 1.65, subStatCount: 2, salvageOre: 7, salvageCrystal: 2 },
 };
 
+export interface BasicWeaponRecipe {
+  readonly weaponType: WeaponType;
+  readonly name: string;
+  readonly slot: EquipSlot;
+  readonly baseAtk: number;
+  readonly bonusCrit?: number;
+  readonly bonusCdr?: number;
+  readonly cost: Partial<MaterialBag>;
+}
+
+export interface SpecialRecipe {
+  readonly id: SpecialItemId;
+  readonly name: string;
+  readonly slot: EquipSlot;
+  readonly weaponType?: WeaponType;
+  readonly desc: string;
+  readonly cost: Partial<MaterialBag>;
+  readonly stats: {
+    atk?: number;
+    maxHp?: number;
+    critChance?: number;
+    maxGuard?: number;
+    cdr?: number;
+    parryBonusMs?: number;
+  };
+}
+
 export const ITEMS_CONFIG = {
   maxBagSize: 24,
   maxUpgradeLevel: 10,
@@ -44,10 +71,10 @@ export const ITEMS_CONFIG = {
   },
   salvageRefundRatio: 0.5,
   dropRates: {
-    melee: { fangChance: 0.8, fangMin: 1, fangMax: 2, gearChance: 0.22, weights: { common: 75, rare: 22, epic: 3 } },
-    ranged: { fangChance: 0.8, fangMin: 1, fangMax: 2, gearChance: 0.22, weights: { common: 75, rare: 22, epic: 3 } },
-    shield: { fangChance: 1.0, fangMin: 2, fangMax: 2, crystalChance: 0.3, gearChance: 0.35, weights: { common: 50, rare: 40, epic: 10 } },
-    elite: { bossCore: 1, crystal: 2, gearChance: 1.0, weights: { common: 0, rare: 70, epic: 30 } },
+    melee: { fangChance: 0.8, fangMin: 1, fangMax: 2, gearChance: 0.25, weights: { common: 72, rare: 24, epic: 4 } },
+    ranged: { fangChance: 0.8, fangMin: 1, fangMax: 2, gearChance: 0.25, weights: { common: 72, rare: 24, epic: 4 } },
+    shield: { fangChance: 1.0, fangMin: 2, fangMax: 2, crystalChance: 0.3, gearChance: 0.38, weights: { common: 48, rare: 42, epic: 10 } },
+    elite: { bossCore: 1, crystal: 2, gearChance: 1.0, weights: { common: 0, rare: 68, epic: 32 } },
   } as Record<EnemyKind | 'elite', { fangChance?: number; fangMin?: number; fangMax?: number; crystalChance?: number; bossCore?: number; crystal?: number; gearChance: number; weights: Record<Rarity, number> }>,
   swordNames: {
     common: ['Iron Blade', 'Scout Rapier', 'Steel Edge', 'Bronze Sword'],
@@ -59,32 +86,87 @@ export const ITEMS_CONFIG = {
     rare: ['Midnight Coat', 'Sapphire Mantle', 'Ironweave Cloak', 'Gale Jacket'],
     epic: ['Phantom Shroud', 'Aegis Mantle', 'Starlight Coat', 'Vanguard Plate'],
   } as Record<Rarity, readonly string[]>,
+  basicWeaponRecipes: [
+    { weaponType: 'longsword', name: 'Steel Knightblade', slot: 'mainHand', baseAtk: 13, cost: { iron_ore: 3 } },
+    { weaponType: 'greatsword', name: 'Iron Greatsword', slot: 'mainHand', baseAtk: 17, bonusCrit: 0.04, cost: { iron_ore: 3 } },
+    { weaponType: 'katana', name: 'Ronin Katana', slot: 'mainHand', baseAtk: 12, bonusCrit: 0.08, cost: { iron_ore: 3 } },
+    { weaponType: 'battleaxe', name: 'Nordic Waraxe', slot: 'mainHand', baseAtk: 16, bonusCrit: 0.05, cost: { iron_ore: 3 } },
+    { weaponType: 'spear', name: 'Iron Halberd', slot: 'mainHand', baseAtk: 14, bonusCrit: 0.05, cost: { iron_ore: 3 } },
+    { weaponType: 'twin_daggers', name: 'Shadow Kukri', slot: 'mainHand', baseAtk: 11, bonusCrit: 0.1, bonusCdr: 0.06, cost: { iron_ore: 3 } },
+  ] as readonly BasicWeaponRecipe[],
   specialRecipes: [
     {
-      id: 'obsidian_fang' as const,
+      id: 'obsidian_fang',
       name: 'Obsidian Fang',
-      slot: 'mainHand' as EquipSlot,
+      slot: 'mainHand',
+      weaponType: 'longsword',
       desc: 'ATK 38 • +15% Crit',
-      cost: { iron_ore: 12, crystal_shard: 6, boss_core: 2 } as Partial<MaterialBag>,
+      cost: { iron_ore: 12, crystal_shard: 6, boss_core: 2 },
       stats: { atk: 38, critChance: 0.15 },
     },
     {
-      id: 'azure_edge' as const,
+      id: 'azure_edge',
       name: 'Azure Edge',
-      slot: 'offHand' as EquipSlot,
-      desc: 'ATK 34 • +15% CDR (Unlocks Dual)',
-      cost: { iron_ore: 12, crystal_shard: 6, boss_core: 2 } as Partial<MaterialBag>,
+      slot: 'offHand',
+      weaponType: 'longsword',
+      desc: 'ATK 34 • +15% CDR (Mở Song Kiếm)',
+      cost: { iron_ore: 12, crystal_shard: 6, boss_core: 2 },
       stats: { atk: 34, cdr: 0.15 },
     },
     {
-      id: 'shadowscale_coat' as const,
+      id: 'titan_cleaver',
+      name: 'Titan Cleaver',
+      slot: 'mainHand',
+      weaponType: 'greatsword',
+      desc: 'ATK 46 • +10% Crit • Chấn Động Phá Khiên',
+      cost: { iron_ore: 14, crystal_shard: 6, boss_core: 2 },
+      stats: { atk: 46, critChance: 0.1 },
+    },
+    {
+      id: 'eclipse_katana',
+      name: 'Eclipse Katana',
+      slot: 'mainHand',
+      weaponType: 'katana',
+      desc: 'ATK 36 • +20% Crit • +10% CDR • Ảo Trảm',
+      cost: { iron_ore: 12, crystal_shard: 7, boss_core: 2 },
+      stats: { atk: 36, critChance: 0.2, cdr: 0.1 },
+    },
+    {
+      id: 'bloodreaver_axe',
+      name: 'Bloodreaver Labrys',
+      slot: 'mainHand',
+      weaponType: 'battleaxe',
+      desc: 'ATK 44 • +12% Crit • Xoáy Lửa 360°',
+      cost: { iron_ore: 14, monster_fang: 10, boss_core: 2 },
+      stats: { atk: 44, critChance: 0.12 },
+    },
+    {
+      id: 'tempest_halberd',
+      name: 'Tempest Halberd',
+      slot: 'mainHand',
+      weaponType: 'spear',
+      desc: 'ATK 40 • +12% Crit • Đâm Xuyên Khiên',
+      cost: { iron_ore: 12, crystal_shard: 6, boss_core: 2 },
+      stats: { atk: 40, critChance: 0.12 },
+    },
+    {
+      id: 'nightfang_daggers',
+      name: 'Nightfang Talons',
+      slot: 'mainHand',
+      weaponType: 'twin_daggers',
+      desc: 'ATK 32 • +22% Crit • +15% CDR • Liên Kích',
+      cost: { iron_ore: 10, monster_fang: 10, crystal_shard: 5, boss_core: 2 },
+      stats: { atk: 32, critChance: 0.22, cdr: 0.15 },
+    },
+    {
+      id: 'shadowscale_coat',
       name: 'Shadowscale Coat',
-      slot: 'armor' as EquipSlot,
+      slot: 'armor',
       desc: '+60 HP • +35 Guard • +40ms Parry',
-      cost: { iron_ore: 10, monster_fang: 8, boss_core: 2 } as Partial<MaterialBag>,
+      cost: { iron_ore: 10, monster_fang: 8, boss_core: 2 },
       stats: { maxHp: 60, maxGuard: 35, parryBonusMs: 40 },
     },
-  ],
+  ] as readonly SpecialRecipe[],
 } as const;
 
 export function getUpgradeCost(currentLevel: number): Partial<MaterialBag> {

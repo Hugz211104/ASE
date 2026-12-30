@@ -5,8 +5,12 @@ import type { CombatSystem } from '../combat/CombatSystem';
 import type { VfxManager } from '../combat/VfxManager';
 import { BALANCE } from '../config/balance';
 import { DEPTH, TEXTURE_KEYS, type PlayerState, type ZoneId } from '../config/constants';
+import { getWeaponEvoStage, WEAPON_ARCHETYPES, WEAPON_EVO_META, type WeaponEvoStage } from '../config/weaponsConfig';
 import { EventBus } from '../core/EventBus';
 import { StateMachine } from '../core/StateMachine';
+import type { GearItem, WeaponType } from '../items/ItemTypes';
+import { getItemWeaponType } from '../items/StatCalculator';
+import { ensureWeaponTexture } from '../items/WeaponSpriteRenderer';
 import type { EnemyBase } from './EnemyBase';
 import { EntityAnimator } from './EntityAnimator';
 import { PlayerDefense } from './PlayerDefense';
@@ -20,6 +24,10 @@ export interface PlayerStatSource {
   parryWindowMs: number;
   dualBladesActive: boolean;
   upgradeGlowTier: number;
+  mainWeaponType: WeaponType;
+  offWeaponType: WeaponType | null;
+  mainEvoStage: WeaponEvoStage;
+  offEvoStage: WeaponEvoStage;
 }
 
 export interface PlayerHooks {
@@ -47,6 +55,15 @@ export class Player extends Phaser.GameObjects.Container implements PlayerAction
   private atk: number = BALANCE.player.baseDamage; private critChance: number = BALANCE.player.baseCritChance;
   private cdr = 0; private parryWindowMs: number = BALANCE.parry.windowMs;
   private dualBlades = false; private upgradeGlowTier = 0;
+  private mainWeaponType: WeaponType = 'longsword';
+  private mainEvoStage: WeaponEvoStage = 0;
+  private offEvoStage: WeaponEvoStage = 0;
+  private mainBaseScale = 1;
+  private offBaseScale = 1;
+  private mainOriginX = 0.14;
+  private offOriginX = 0.14;
+  private auraMoteTimerMs = 0;
+
   private potions: number = BALANCE.potion.startCount; private potionCooldownMs = 0;
   private stateTimerMs = 0; private invulnMs = 0; private dashCooldownMs = 0;
   private parryCooldownMs = 0; private skillCooldownMs = 0; private skill2CooldownMs = 0;
@@ -70,8 +87,8 @@ export class Player extends Phaser.GameObjects.Container implements PlayerAction
     super(scene, x, y);
     this.actions = new PlayerActionController(combat, vfx);
     this.visual = scene.add.sprite(0, 0, TEXTURE_KEYS.player);
-    this.sword = scene.add.sprite(4, 2, TEXTURE_KEYS.swordBlade).setOrigin(0.12, 0.5);
-    this.offSword = scene.add.sprite(-4, 3, TEXTURE_KEYS.darkRepulser).setOrigin(0.12, 0.5).setVisible(false);
+    this.sword = scene.add.sprite(4, 2, TEXTURE_KEYS.swordBlade).setOrigin(0.14, 0.5);
+    this.offSword = scene.add.sprite(-4, 3, TEXTURE_KEYS.darkRepulser).setOrigin(0.14, 0.5).setVisible(false);
     this.animator = new EntityAnimator(this.visual, 1);
     this.add([this.offSword, this.visual, this.sword]);
     scene.add.existing(this); scene.physics.add.existing(this); this.setDepth(DEPTH.entity);
@@ -95,6 +112,30 @@ export class Player extends Phaser.GameObjects.Container implements PlayerAction
     this.emitStats(true);
   }
 
+  syncWeaponVisuals(mainHand: GearItem | null, offHand: GearItem | null): void {
+    if (mainHand) {
+      const wt = getItemWeaponType(mainHand);
+      const arch = WEAPON_ARCHETYPES[wt];
+      const stage = getWeaponEvoStage(mainHand.upgradeLevel);
+      const texKey = ensureWeaponTexture(this.scene, mainHand);
+      this.mainWeaponType = wt;
+      this.mainEvoStage = stage;
+      this.mainOriginX = arch.holdOriginX;
+      this.mainBaseScale = arch.spriteScale * WEAPON_EVO_META[stage].scaleBoost * 0.85;
+      this.sword.setTexture(texKey).setOrigin(this.mainOriginX, 0.5).setScale(this.mainBaseScale);
+    }
+    if (offHand) {
+      const wt = getItemWeaponType(offHand);
+      const arch = WEAPON_ARCHETYPES[wt];
+      const stage = getWeaponEvoStage(offHand.upgradeLevel);
+      const texKey = ensureWeaponTexture(this.scene, offHand);
+      this.offEvoStage = stage;
+      this.offOriginX = arch.holdOriginX;
+      this.offBaseScale = arch.spriteScale * WEAPON_EVO_META[stage].scaleBoost * 0.82;
+      this.offSword.setTexture(texKey).setOrigin(this.offOriginX, 0.5).setScale(this.offBaseScale);
+    }
+  }
+
   applyStatSnapshot(snap: PlayerStatSource, healToFull = false): void {
     const prevMax = this.maxHp;
     this.atk = snap.atk; this.maxHp = Math.max(20, Math.round(snap.maxHp));
@@ -103,7 +144,11 @@ export class Player extends Phaser.GameObjects.Container implements PlayerAction
     this.hp = Math.min(this.hp, this.maxHp);
     this.critChance = snap.critChance; this.cdr = Math.max(0, Math.min(0.45, snap.cdr));
     this.parryWindowMs = snap.parryWindowMs; this.dualBlades = snap.dualBladesActive;
-    this.upgradeGlowTier = snap.upgradeGlowTier; this.defense.setMaxGuard(snap.maxGuard);
+    this.upgradeGlowTier = snap.upgradeGlowTier;
+    this.mainWeaponType = snap.mainWeaponType;
+    this.mainEvoStage = snap.mainEvoStage;
+    this.offEvoStage = snap.offEvoStage;
+    this.defense.setMaxGuard(snap.maxGuard);
     this.offSword.setVisible(this.dualBlades && !this.isDead);
     this.emitStats(true);
   }
@@ -111,8 +156,8 @@ export class Player extends Phaser.GameObjects.Container implements PlayerAction
   reviveFull(): void {
     this.hp = this.maxHp; this.defense.refillFull();
     this.visual.setVisible(true).setAlpha(1).clearTint();
-    this.sword.setVisible(true).clearTint();
-    this.offSword.setVisible(this.dualBlades).clearTint();
+    this.sword.setVisible(true).clearTint().setScale(this.mainBaseScale);
+    this.offSword.setVisible(this.dualBlades).clearTint().setScale(this.offBaseScale);
     this.invulnMs = 400; this.fsm.transition('IDLE', true); this.emitStats(true);
   }
 
@@ -125,6 +170,13 @@ export class Player extends Phaser.GameObjects.Container implements PlayerAction
   getCritChance(): number { return this.critChance; }
   getParryWindowMs(): number { return this.parryWindowMs; }
   getUpgradeGlowTier(): number { return this.upgradeGlowTier; }
+  getMainWeaponType(): WeaponType { return this.mainWeaponType; }
+  getMainEvoStage(): WeaponEvoStage { return this.mainEvoStage; }
+  getOffEvoStage(): WeaponEvoStage { return this.offEvoStage; }
+  getMainBaseScale(): number { return this.mainBaseScale; }
+  getOffBaseScale(): number { return this.offBaseScale; }
+  getMainOriginX(): number { return this.mainOriginX; }
+  getOffOriginX(): number { return this.offOriginX; }
   hasDualBlades(): boolean { return this.dualBlades; }
   getEnemies(): readonly EnemyBase[] { return this.getEnemiesFn(); }
   refillGuardFull(): void { this.defense.refillFull(); }
@@ -151,7 +203,7 @@ export class Player extends Phaser.GameObjects.Container implements PlayerAction
       .addState(k('PARRY'), { onEnter: () => { this.parryCooldownMs = BALANCE.parry.cooldownMs; this.actions.enterParry(this); this.emitStats(true); }, onExit: () => this.sword.clearTint(), onUpdate: (_c, dt) => this.actions.updateParry(this, dt) })
       .addState(k('SWORD_SKILL'), { onEnter: () => { this.skillCooldownMs = BALANCE.swordSkill.cooldownMs * this.cdMult(); this.invulnMs = Math.max(this.invulnMs, BALANCE.swordSkill.windupMs + BALANCE.swordSkill.dashMs); this.actions.skills.enterSonicLeap(this); this.emitStats(true); }, onExit: () => this.visual.clearTint(), onUpdate: (_c, dt) => this.actions.skills.updateSonicLeap(this, dt) })
       .addState(k('SKILL2'), { onEnter: () => { this.skill2CooldownMs = BALANCE.swordSkill2.cooldownMs * this.cdMult(); this.invulnMs = Math.max(this.invulnMs, BALANCE.swordSkill2.windupMs + 160); this.actions.skills.enterHorizontalSquare(this); this.emitStats(true); }, onExit: () => this.visual.clearTint(), onUpdate: (_c, dt) => this.actions.skills.updateHorizontalSquare(this, dt) })
-      .addState(k('ULTIMATE'), { onEnter: () => { this.ultCooldownMs = BALANCE.ultimate.cooldownMs * this.cdMult(); if (!this.dualBlades) this.invulnMs = Math.max(this.invulnMs, BALANCE.ultimate.vorpal.windupMs + BALANCE.ultimate.vorpal.dashMs); this.actions.skills.enterUltimate(this); this.emitStats(true); }, onExit: () => { this.visual.clearTint(); this.sword.setScale(1, 1).clearTint(); this.offSword.setScale(1, 1).clearTint(); }, onUpdate: (_c, dt) => this.actions.skills.updateUltimate(this, dt) })
+      .addState(k('ULTIMATE'), { onEnter: () => { this.ultCooldownMs = BALANCE.ultimate.cooldownMs * this.cdMult(); if (!this.dualBlades) this.invulnMs = Math.max(this.invulnMs, BALANCE.ultimate.vorpal.windupMs + BALANCE.ultimate.vorpal.dashMs); this.actions.skills.enterUltimate(this); this.emitStats(true); }, onExit: () => { this.visual.clearTint(); this.sword.setScale(this.mainBaseScale).clearTint(); this.offSword.setScale(this.offBaseScale).clearTint(); }, onUpdate: (_c, dt) => this.actions.skills.updateUltimate(this, dt) })
       .addState(k('GUARD_BREAK'), { onEnter: () => { this.stateTimerMs = BALANCE.block.breakStunMs; this.animator.setBaseTint(0xf4c542); this.body.setVelocity(this.kbVx, this.kbVy); }, onExit: () => this.animator.setBaseTint(undefined), onUpdate: (_c, dt) => { if ((this.stateTimerMs -= dt) <= 0) this.fsm.transition('IDLE'); } })
       .addState(k('HURT'), { onEnter: () => { this.stateTimerMs = BALANCE.player.hurtDurationMs; this.animator.triggerFlash(80); this.body.setVelocity(this.kbVx, this.kbVy); }, onExit: () => this.visual.clearTint(), onUpdate: (_c, dt) => { if ((this.stateTimerMs -= dt) <= 0) this.fsm.transition('IDLE'); } })
       .addState(k('DEAD'), { onEnter: () => { this.body.setVelocity(0, 0); this.visual.setVisible(false); this.sword.setVisible(false); this.offSword.setVisible(false); this.vfx.spawnShatter(this.hitboxCenterX, this.hitboxCenterY, 24); AudioManager.playShatter(true); const lostSummary = this.hooks?.onDeathLoss() ?? ''; EventBus.emit('player:died', { floor: this.currentFloor, zone: this.currentZone, totalKills: this.totalKills, lostSummary }); this.emitStats(true); } });
@@ -164,6 +216,19 @@ export class Player extends Phaser.GameObjects.Container implements PlayerAction
     this.skill2CooldownMs = Math.max(0, this.skill2CooldownMs - deltaMs); this.ultCooldownMs = Math.max(0, this.ultCooldownMs - deltaMs);
     this.potionCooldownMs = Math.max(0, this.potionCooldownMs - deltaMs);
     this.actions.tickComboWindow(deltaMs); this.animator.tickFlash(deltaMs);
+
+    // Live weapon evolution aura particles for Stage 2 (+6..8) and Stage 3 (+9..10)!
+    if (this.mainEvoStage >= 2) {
+      this.auraMoteTimerMs -= deltaMs;
+      if (this.auraMoteTimerMs <= 0) {
+        this.auraMoteTimerMs = this.mainEvoStage >= 3 ? 75 : 155;
+        const ang = this.sword.rotation;
+        const dist = Phaser.Math.FloatBetween(12, 28) * this.mainBaseScale;
+        const mx = this.x + this.sword.x + Math.cos(ang) * dist;
+        const my = this.y + this.sword.y + Math.sin(ang) * dist;
+        this.vfx.spawnBladeAuraMote(mx, my, WEAPON_ARCHETYPES[this.mainWeaponType].colors.slash, this.mainEvoStage >= 3);
+      }
+    }
 
     const blockHeld = (this.mouse4Down || !!this.keys?.c?.isDown) && this.defense.canBlock();
     this.defense.tick(deltaMs, blockHeld);
@@ -235,7 +300,9 @@ export class Player extends Phaser.GameObjects.Container implements PlayerAction
       if (this.hp <= 0) this.fsm.transition('DEAD', true); this.emitStats(true); return true;
     }
     this.hp = Math.max(0, this.hp - amount); this.invulnMs = BALANCE.player.hurtInvulnMs;
-    this.vfx.spawnDamagePopup(this.hitboxCenterX, this.y, amount, '#ff6b6b'); this.vfx.shakeCamera(BALANCE.vfx.hurtShakeMs, BALANCE.vfx.hurtShakeIntensity);
+    this.vfx.spawnDamagePopup(this.hitboxCenterX, this.y, amount, '#ff6b6b');
+    this.vfx.flashScreen(0xef4444, 0.2, 160);
+    this.vfx.shakeCamera(BALANCE.vfx.hurtShakeMs, BALANCE.vfx.hurtShakeIntensity);
     const dx = this.hitboxCenterX - fromX; const dy = this.hitboxCenterY - fromY; const d = Math.hypot(dx, dy) || 1;
     this.kbVx = (dx / d) * BALANCE.player.knockbackSpeed; this.kbVy = (dy / d) * BALANCE.player.knockbackSpeed;
     this.emitStats(true); this.fsm.transition(this.hp <= 0 ? 'DEAD' : 'HURT', true); return true;

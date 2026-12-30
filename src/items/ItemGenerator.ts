@@ -1,6 +1,7 @@
 import type { EnemyKind } from '../config/constants';
 import { ITEMS_CONFIG, RARITY_META } from '../config/itemsConfig';
-import type { EquipSlot, GearItem, GearStats, MaterialId, Rarity, SpecialItemId } from './ItemTypes';
+import { ALL_WEAPON_TYPES, WEAPON_ARCHETYPES } from '../config/weaponsConfig';
+import type { EquipSlot, GearItem, GearStats, MaterialId, Rarity, SpecialItemId, WeaponType } from './ItemTypes';
 
 let itemSeq = 1;
 
@@ -30,6 +31,7 @@ export function createStarterItems(): { mainHand: GearItem; armor: GearItem } {
       floor: 1,
       upgradeLevel: 0,
       oreSpent: 0,
+      weaponType: 'longsword',
       stats: { atk: 10 },
     },
     armor: {
@@ -42,6 +44,26 @@ export function createStarterItems(): { mainHand: GearItem; armor: GearItem } {
       oreSpent: 0,
       stats: { maxHp: 20, maxGuard: 10 },
     },
+  };
+}
+
+export function createBasicWeapon(weaponType: WeaponType, floor: number): GearItem {
+  const safeFloor = Math.max(1, floor);
+  const rec = ITEMS_CONFIG.basicWeaponRecipes.find((r) => r.weaponType === weaponType) ?? ITEMS_CONFIG.basicWeaponRecipes[0];
+  const scale = 1 + (safeFloor - 1) * ITEMS_CONFIG.floorScalePerFloor;
+  const stats: GearStats = { atk: Math.round(rec.baseAtk * scale) };
+  if (rec.bonusCrit) stats.critChance = rec.bonusCrit;
+  if (rec.bonusCdr) stats.cdr = rec.bonusCdr;
+  return {
+    id: makeId('bw'),
+    name: rec.name,
+    slot: rec.slot,
+    rarity: safeFloor >= 2 ? 'rare' : 'common',
+    floor: safeFloor,
+    upgradeLevel: 0,
+    oreSpent: 0,
+    weaponType: rec.weaponType,
+    stats,
   };
 }
 
@@ -58,6 +80,7 @@ export function createSpecialItem(
     floor: Math.max(1, floor),
     upgradeLevel: 0,
     oreSpent: 0,
+    weaponType: rec.weaponType,
     stats: { ...rec.stats },
     specialId,
   };
@@ -67,20 +90,28 @@ export function rollGearItem(
   floor: number,
   forcedRarity?: Rarity,
   forcedSlot?: EquipSlot,
+  forcedWeaponType?: WeaponType,
 ): GearItem {
   const safeFloor = Math.max(1, floor);
   const rarity = forcedRarity ?? rollRarity({ common: 65, rare: 28, epic: 7 });
   const slot: EquipSlot =
-    forcedSlot ?? (Math.random() < 0.36 ? 'armor' : Math.random() < 0.65 ? 'mainHand' : 'offHand');
+    forcedSlot ?? (Math.random() < 0.3 ? 'armor' : Math.random() < 0.72 ? 'mainHand' : 'offHand');
 
   const meta = RARITY_META[rarity];
   const scale = (1 + (safeFloor - 1) * ITEMS_CONFIG.floorScalePerFloor) * meta.mult;
   const stats: GearStats = {};
 
+  let weaponType: WeaponType | undefined;
+  let name: string;
+
   if (slot === 'armor') {
     stats.maxHp = Math.round((ITEMS_CONFIG.baseArmorHp + Math.random() * 10) * scale);
+    name = pick(ITEMS_CONFIG.armorNames[rarity]);
   } else {
-    stats.atk = Math.round((ITEMS_CONFIG.baseSwordAtk + Math.random() * 5) * scale);
+    weaponType = forcedWeaponType ?? pick(ALL_WEAPON_TYPES);
+    const arch = WEAPON_ARCHETYPES[weaponType];
+    stats.atk = Math.round((ITEMS_CONFIG.baseSwordAtk + Math.random() * 5) * scale * (0.88 + arch.damageMult * 0.14));
+    name = pick(arch.names[rarity]);
   }
 
   const subPool: Array<'critChance' | 'maxGuard' | 'cdr'> = ['critChance', 'maxGuard', 'cdr'];
@@ -92,15 +123,15 @@ export function rollGearItem(
     else stats.cdr = Number(((0.04 + Math.random() * 0.04) * meta.mult).toFixed(2));
   }
 
-  const namePool = slot === 'armor' ? ITEMS_CONFIG.armorNames[rarity] : ITEMS_CONFIG.swordNames[rarity];
   return {
     id: makeId(),
-    name: pick(namePool),
+    name,
     slot,
     rarity,
     floor: safeFloor,
     upgradeLevel: 0,
     oreSpent: 0,
+    weaponType,
     stats,
   };
 }

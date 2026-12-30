@@ -63,6 +63,12 @@ export interface TravelPayload {
   spawnKey?: 'center' | 'north' | 'south';
 }
 
+export interface ComboHitPayload {
+  count: number;
+  isCrit: boolean;
+  color: string;
+}
+
 export interface GameEventMap {
   'zone:changed': {
     zone: ZoneId;
@@ -72,6 +78,7 @@ export interface GameEventMap {
   'minimap:update': MinimapUpdatePayload;
   'player:stats': PlayerStatsPayload;
   'boss:stats': BossStatsPayload;
+  'combat:combo': ComboHitPayload;
   'floor:cleared': {
     floor: number;
     bossName: string;

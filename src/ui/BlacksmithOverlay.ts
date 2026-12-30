@@ -2,11 +2,14 @@ import type Phaser from 'phaser';
 import { AudioManager } from '../audio/AudioManager';
 import { BALANCE } from '../config/balance';
 import { getUpgradeCost, ITEMS_CONFIG, RARITY_META } from '../config/itemsConfig';
+import { getWeaponEvoStage, WEAPON_ARCHETYPES, WEAPON_EVO_META } from '../config/weaponsConfig';
 import { EventBus } from '../core/EventBus';
 import { t } from '../core/I18n';
 import { InventorySystem } from '../items/InventorySystem';
-import type { EquipSlot, MaterialBag, MaterialId } from '../items/ItemTypes';
+import { createBasicWeapon, createSpecialItem } from '../items/ItemGenerator';
+import type { EquipSlot, MaterialBag, MaterialId, SpecialItemId, WeaponType } from '../items/ItemTypes';
 import { formatGearStats, getEffectiveGearStats } from '../items/StatCalculator';
+import { getGearIconDataUrl } from '../items/WeaponSpriteRenderer';
 import { bindClick, escHtml, getUiLayer } from './UiDom';
 
 export class BlacksmithOverlay {
@@ -45,52 +48,134 @@ export class BlacksmithOverlay {
       const left = slots.map((slot) => {
         const item = InventorySystem.equipped[slot];
         const cls = `as-card clickable${this.selectedSlot === slot ? ' selected' : ''}`;
+        const iconHtml = item
+          ? `<div class="as-slot-icon-box" style="width:62px;height:32px;border-color:${RARITY_META[item.rarity].color}55"><img class="as-wpn-thumb" src="${getGearIconDataUrl(item)}" style="max-width:58px;max-height:28px" alt="" /></div>`
+          : '';
         return `
           <div class="${cls}" data-slot="${slot}">
             <div class="as-sub">${escHtml(t(`slot.${slot}`))}</div>
-            <div class="as-item-name" style="color:${item ? RARITY_META[item.rarity].color : '#64748b'}">${item ? `${escHtml(item.name)} +${item.upgradeLevel}` : escHtml(t('inv.empty'))}</div>
-            ${item ? `<div class="as-item-stat">${escHtml(formatGearStats(getEffectiveGearStats(item)))}</div>` : ''}
+            <div class="as-slot-row" style="margin-top:4px">
+              ${iconHtml}
+              <div style="min-width:0;flex:1">
+                <div class="as-item-name" style="color:${item ? RARITY_META[item.rarity].color : '#64748b'};font-size:13.5px">${item ? `${escHtml(item.name)} +${item.upgradeLevel}` : escHtml(t('inv.empty'))}</div>
+                ${item ? `<div class="as-item-stat" style="font-size:12px">${escHtml(formatGearStats(getEffectiveGearStats(item)))}</div>` : ''}
+              </div>
+            </div>
           </div>`;
       }).join('');
 
       const item = InventorySystem.equipped[this.selectedSlot];
-      let right = `<div class="as-card" style="min-height:220px;display:flex;align-items:center;color:#94a3b8">${escHtml(t('smith.need_equip'))}</div>`;
+      let right = `<div class="as-card" style="min-height:260px;display:flex;align-items:center;color:#94a3b8">${escHtml(t('smith.need_equip'))}</div>`;
       if (item) {
+        const curStage = getWeaponEvoStage(item.upgradeLevel);
+        const curEvo = WEAPON_EVO_META[curStage];
         if (item.upgradeLevel >= ITEMS_CONFIG.maxUpgradeLevel) {
-          right = `<div class="as-card" style="border-color:#facc15;min-height:220px"><div class="as-item-name" style="color:${RARITY_META[item.rarity].color}">${escHtml(item.name)} +10</div><div style="color:#facc15;font-weight:700;margin-top:16px">${escHtml(t('smith.max_lvl'))}</div></div>`;
+          right = `
+            <div class="as-card" style="border-color:#facc15;min-height:260px;text-align:center">
+              <div class="as-item-name" style="font-size:17px;color:${RARITY_META[item.rarity].color}">${escHtml(item.name)} +10</div>
+              <div class="as-evo-stage-box evolve" style="max-width:240px;margin:14px auto">
+                <img class="as-wpn-thumb" src="${getGearIconDataUrl(item)}" alt="" />
+                <div style="color:${curEvo.badgeCss};font-weight:800;font-size:12.5px">${escHtml(t(`evo.${curStage}`))}</div>
+              </div>
+              <div style="color:#facc15;font-weight:800;margin-top:10px">${escHtml(t('smith.max_lvl'))}</div>
+            </div>`;
         } else {
+          const nextLvl = item.upgradeLevel + 1;
+          const nextStage = getWeaponEvoStage(nextLvl);
+          const nextEvo = WEAPON_EVO_META[nextStage];
+          const willEvolve = nextStage > curStage;
+          const nextMilestone = curStage === 0 ? 3 : curStage === 1 ? 6 : curStage === 2 ? 9 : 10;
+
           const before = formatGearStats(getEffectiveGearStats(item));
-          const after = formatGearStats(getEffectiveGearStats({ ...item, upgradeLevel: item.upgradeLevel + 1 }));
+          const after = formatGearStats(getEffectiveGearStats({ ...item, upgradeLevel: nextLvl }));
           const cost = getUpgradeCost(item.upgradeLevel);
           const can = InventorySystem.hasMaterials(cost);
+
+          const beforeIcon = getGearIconDataUrl(item, item.upgradeLevel);
+          const afterIcon = getGearIconDataUrl(item, nextLvl);
+          const evoBanner = willEvolve
+            ? `<div class="as-evo-banner">${escHtml(t('smith.evo_next', { from: t(`evo.${curStage}`), to: t(`evo.${nextStage}`) }))}</div>`
+            : `<div style="font-size:12px;color:#38bdf8;margin-bottom:8px">${escHtml(t('smith.evo_same', { next: nextMilestone }))} • ${escHtml(t('smith.vfx_hint'))}</div>`;
+
           right = `
-            <div class="as-card" style="border-color:#f4c542;min-height:220px">
-              <div class="as-item-name" style="font-size:16px;color:${RARITY_META[item.rarity].color}">${escHtml(item.name)} &nbsp;+${item.upgradeLevel} → +${item.upgradeLevel + 1}</div>
-              <div class="as-item-stat" style="margin-top:10px"><b>${escHtml(t('smith.before'))}:</b> ${escHtml(before)}</div>
-              <div class="as-item-stat" style="color:#4ade80;margin-top:4px"><b>${escHtml(t('smith.after'))}:</b> ${escHtml(after)}</div>
-              <div class="as-sub" style="color:#facc15;margin-top:14px">${escHtml(t('smith.req'))}</div>
-              <div style="margin:6px 0 10px;font-size:13.5px">${this.formatCostHtml(cost)}</div>
-              <div style="font-size:12.5px;color:#38bdf8;margin-bottom:14px">${escHtml(t('smith.vfx_hint'))}</div>
-              <button class="as-btn ${can ? '' : 'disabled'}" data-act="upgrade">${escHtml(can ? t('smith.btn_up') : t('smith.btn_need'))}</button>
+            <div class="as-card" style="border-color:${willEvolve ? '#facc15' : '#f4c542'};min-height:260px">
+              <div class="as-item-name" style="font-size:16px;color:${RARITY_META[item.rarity].color}">
+                ${escHtml(item.name)} &nbsp;+${item.upgradeLevel} → +${nextLvl}
+              </div>
+              <div class="as-evo-compare">
+                <div class="as-evo-stage-box">
+                  <div class="as-sub">+${item.upgradeLevel} • <span style="color:${curEvo.badgeCss}">${escHtml(t(`evo.${curStage}`))}</span></div>
+                  <img class="as-wpn-thumb" src="${beforeIcon}" alt="" />
+                </div>
+                <div class="as-evo-arrow">➔</div>
+                <div class="as-evo-stage-box${willEvolve ? ' evolve' : ''}">
+                  <div class="as-sub">+${nextLvl} • <span style="color:${nextEvo.badgeCss}">${escHtml(t(`evo.${nextStage}`))}</span></div>
+                  <img class="as-wpn-thumb" src="${afterIcon}" alt="" />
+                </div>
+              </div>
+              ${evoBanner}
+              <div class="as-item-stat"><b>${escHtml(t('smith.before'))}:</b> ${escHtml(before)} &nbsp;→&nbsp; <span style="color:#4ade80"><b>${escHtml(t('smith.after'))}:</b> ${escHtml(after)}</span></div>
+              <div class="as-sub" style="color:#facc15;margin-top:10px">${escHtml(t('smith.req'))}</div>
+              <div style="margin:5px 0 12px;font-size:13.5px">${this.formatCostHtml(cost)}</div>
+              <button class="as-btn ${can ? (willEvolve ? 'gold' : '') : 'disabled'}" data-act="upgrade">${escHtml(can ? t('smith.btn_up') : t('smith.btn_need'))}</button>
             </div>`;
         }
       }
-      return `<div class="as-inv-grid" style="width:760px"><div>${left}</div><div>${right}</div></div>`;
+      return `<div class="as-inv-grid" style="width:820px"><div>${left}</div><div>${right}</div></div>`;
     }
 
     if (this.tab === 'forge') {
-      const cards = ITEMS_CONFIG.specialRecipes.map((rec) => {
+      const basicCards = ITEMS_CONFIG.basicWeaponRecipes.map((rec) => {
         const can = InventorySystem.hasMaterials(rec.cost);
+        const arch = WEAPON_ARCHETYPES[rec.weaponType];
+        const preview = createBasicWeapon(rec.weaponType, InventorySystem.currentFloor);
+        const icon = getGearIconDataUrl(preview);
         return `
-          <div class="as-card" style="border-color:#c084fc;display:flex;align-items:center;justify-content:space-between;gap:14px">
-            <div>
-              <div class="as-item-name" style="color:#c084fc">[${escHtml(t('rarity.epic'))}] ${escHtml(rec.name)} &nbsp;<span style="color:#e0fbfc;font-size:13px;font-weight:600">${escHtml(rec.desc)}</span></div>
-              <div style="font-size:13px;margin-top:4px">${this.formatCostHtml(rec.cost)}</div>
+          <div class="as-card" style="border-color:${arch.colors.css}88;margin-bottom:0;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px">
+            <div class="as-slot-row" style="min-width:0;flex:1">
+              <div class="as-slot-icon-box" style="width:66px;height:34px;border-color:${arch.colors.css}66">
+                <img class="as-wpn-thumb" src="${icon}" style="max-width:60px;max-height:30px" alt="" />
+              </div>
+              <div style="min-width:0;flex:1">
+                <div class="as-item-name" style="font-size:13px;color:${arch.colors.css}">${escHtml(t(`weapon.${rec.weaponType}`))} — ${escHtml(rec.name)}</div>
+                <div style="font-size:11.5px;color:#cbd5e1">${escHtml(t(`weapon.trait.${rec.weaponType}`))}</div>
+                <div style="font-size:12px;margin-top:2px">${this.formatCostHtml(rec.cost)}</div>
+              </div>
+            </div>
+            <button class="as-btn ${can ? '' : 'disabled'}" style="padding:5px 10px;font-size:12px" data-forge-basic="${rec.weaponType}">${escHtml(can ? t('smith.btn_forge') : t('smith.btn_lock'))}</button>
+          </div>`;
+      }).join('');
+
+      const specialCards = ITEMS_CONFIG.specialRecipes.map((rec) => {
+        const can = InventorySystem.hasMaterials(rec.cost);
+        const preview = createSpecialItem(rec.id, InventorySystem.currentFloor);
+        const icon = getGearIconDataUrl(preview);
+        const wtLabel = rec.weaponType ? ` • ${t(`weapon.${rec.weaponType}`)}` : '';
+        return `
+          <div class="as-card" style="border-color:#c084fc;display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px;padding:9px 12px">
+            <div class="as-slot-row" style="min-width:0;flex:1">
+              <div class="as-slot-icon-box" style="width:76px;height:38px;border-color:#c084fc88">
+                <img class="as-wpn-thumb" src="${icon}" style="max-width:70px;max-height:34px" alt="" />
+              </div>
+              <div style="min-width:0;flex:1">
+                <div class="as-item-name" style="color:#c084fc;font-size:14px">
+                  [${escHtml(t('rarity.epic'))}${escHtml(wtLabel)}] ${escHtml(rec.name)}
+                  &nbsp;<span style="color:#e0fbfc;font-size:12.5px;font-weight:600">${escHtml(rec.desc)}</span>
+                </div>
+                <div style="font-size:12.5px;margin-top:3px">${this.formatCostHtml(rec.cost)}</div>
+              </div>
             </div>
             <button class="as-btn ${can ? 'purple' : 'disabled'}" data-forge="${rec.id}">${escHtml(can ? t('smith.btn_forge') : t('smith.btn_lock'))}</button>
           </div>`;
       }).join('');
-      return `<div style="width:760px;max-width:90vw">${cards}</div>`;
+
+      return `
+        <div class="as-forge-scroll" style="width:820px;max-width:92vw">
+          <div class="as-sub" style="color:#38bdf8;margin-bottom:7px">${escHtml(t('smith.forge_basic_hdr'))}</div>
+          <div class="as-forge-grid">${basicCards}</div>
+          <div class="as-sub" style="color:#c084fc;margin-bottom:7px">${escHtml(t('smith.forge_epic_hdr'))}</div>
+          ${specialCards}
+        </div>`;
     }
 
     const canBrew = InventorySystem.hasMaterials(ITEMS_CONFIG.alchemy.cost) && InventorySystem.potions < BALANCE.potion.maxCount;
@@ -128,16 +213,45 @@ export class BlacksmithOverlay {
       bindClick(el, () => { this.selectedSlot = el.dataset.slot as EquipSlot; this.render(); });
     });
     bindClick(this.root.querySelector('[data-act="upgrade"]'), () => {
+      const beforeStage = getWeaponEvoStage(InventorySystem.equipped[this.selectedSlot]?.upgradeLevel ?? 0);
       const res = InventorySystem.upgradeEquipped(this.selectedSlot);
-      if (res.ok) { AudioManager.playChestOpen(); EventBus.emit('ui:toast', { message: `+${res.newLevel}!`, color: '#facc15' }); this.render(); }
-      else EventBus.emit('ui:toast', { message: res.reason ?? 'Error', color: '#f87171' });
+      if (res.ok && res.newLevel !== undefined) {
+        const afterStage = getWeaponEvoStage(res.newLevel);
+        const evolved = afterStage > beforeStage;
+        AudioManager.playForgeHammer(evolved);
+        EventBus.emit('ui:toast', {
+          message: evolved ? t('smith.evo_done', { stage: t(`evo.${afterStage}`) }) : `+${res.newLevel}!`,
+          color: evolved ? '#fde047' : '#facc15',
+        });
+        this.render();
+      } else {
+        EventBus.emit('ui:toast', { message: res.reason ?? 'Error', color: '#f87171' });
+      }
+    });
+    this.root.querySelectorAll<HTMLElement>('[data-forge-basic]').forEach((el) => {
+      bindClick(el, () => {
+        const wt = el.dataset.forgeBasic as WeaponType;
+        const res = InventorySystem.forgeBasicWeapon(wt);
+        if (res.ok && res.item) {
+          AudioManager.playForgeHammer(false);
+          EventBus.emit('ui:toast', { message: `${res.item.name} (${t(`weapon.${wt}`)})`, color: WEAPON_ARCHETYPES[wt].colors.css });
+          this.render();
+        } else {
+          EventBus.emit('ui:toast', { message: res.reason ?? 'Error', color: '#f87171' });
+        }
+      });
     });
     this.root.querySelectorAll<HTMLElement>('[data-forge]').forEach((el) => {
       bindClick(el, () => {
-        const id = el.dataset.forge as 'obsidian_fang' | 'azure_edge' | 'shadowscale_coat';
+        const id = el.dataset.forge as SpecialItemId;
         const res = InventorySystem.forgeSpecial(id);
-        if (res.ok) { AudioManager.playLinkStart(); EventBus.emit('ui:toast', { message: `${id}!`, color: '#c084fc' }); this.render(); }
-        else EventBus.emit('ui:toast', { message: res.reason ?? 'Error', color: '#f87171' });
+        if (res.ok && res.item) {
+          AudioManager.playForgeHammer(true);
+          EventBus.emit('ui:toast', { message: `✦ ${res.item.name}!`, color: '#c084fc' });
+          this.render();
+        } else {
+          EventBus.emit('ui:toast', { message: res.reason ?? 'Error', color: '#f87171' });
+        }
       });
     });
     bindClick(this.root.querySelector('[data-act="brew"]'), () => {

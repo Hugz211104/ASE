@@ -17,7 +17,23 @@ export type MaterialBag = Record<MaterialId, number>;
 
 export type EquipSlot = 'mainHand' | 'offHand' | 'armor';
 export type Rarity = 'common' | 'rare' | 'epic';
-export type SpecialItemId = 'obsidian_fang' | 'azure_edge' | 'shadowscale_coat';
+export type WeaponType =
+  | 'longsword'
+  | 'greatsword'
+  | 'katana'
+  | 'battleaxe'
+  | 'spear'
+  | 'twin_daggers';
+
+export type SpecialItemId =
+  | 'obsidian_fang'
+  | 'azure_edge'
+  | 'titan_cleaver'
+  | 'eclipse_katana'
+  | 'bloodreaver_axe'
+  | 'tempest_halberd'
+  | 'nightfang_daggers'
+  | 'shadowscale_coat';
 
 export interface GearStats {
   atk?: number;
@@ -37,6 +53,7 @@ export interface GearItem {
   upgradeLevel: number;
   oreSpent: number;
   stats: GearStats;
+  weaponType?: WeaponType;
   specialId?: SpecialItemId;
 }
 
@@ -55,6 +72,10 @@ export interface ComputedStats {
   parryWindowMs: number;
   dualBladesActive: boolean;
   upgradeGlowTier: number;
+  mainWeaponType: WeaponType;
+  offWeaponType: WeaponType | null;
+  mainEvoStage: 0 | 1 | 2 | 3;
+  offEvoStage: 0 | 1 | 2 | 3;
 }
 
 export interface SaveSnapshot {

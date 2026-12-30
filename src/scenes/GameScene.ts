@@ -175,6 +175,7 @@ export class GameScene extends Phaser.Scene {
   private syncPlayerFromInventory(healToFull: boolean): void {
     const computed = InventorySystem.getComputedStats();
     this.player.applyStatSnapshot(computed, healToFull);
+    this.player.syncWeaponVisuals(InventorySystem.equipped.mainHand, InventorySystem.equipped.offHand);
     this.player.setZoneMeta(this.zones.zone, this.zones.floor, this.zones.totalKills, InventorySystem.potions);
   }
 

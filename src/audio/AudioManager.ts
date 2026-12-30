@@ -1,6 +1,8 @@
+import type { WeaponType } from '../items/ItemTypes';
+
 /**
- * Web Audio API synthesizer for crisp, soft-gained SAO-inspired SFX.
- * Keeps UI audio alive while muting gameplay SFX during ESC pause.
+ * Web Audio API synthesizer for crisp, punchy medieval-action SFX.
+ * Distinct weapon acoustic signatures, meaty impact crunches, and blacksmith anvil harmonics.
  */
 const SETTINGS_KEY = 'aether_spire_settings_v1';
 
@@ -67,7 +69,7 @@ class SaoAudioManager {
       this.masterGain = this.ctx.createGain();
       this.sfxGain = this.ctx.createGain();
       this.uiGain = this.ctx.createGain();
-      this.masterGain.gain.value = this.muted ? 0 : 0.24;
+      this.masterGain.gain.value = this.muted ? 0 : 0.28;
       this.sfxGain.gain.value = this.gamePaused ? 0 : this.sfxVol;
       this.uiGain.gain.value = Math.max(0.2, this.sfxVol);
       this.sfxGain.connect(this.masterGain);
@@ -80,13 +82,12 @@ class SaoAudioManager {
   toggleMute(): boolean {
     this.muted = !this.muted;
     if (this.masterGain && this.ctx) {
-      this.masterGain.gain.setTargetAtTime(this.muted ? 0 : 0.24, this.ctx.currentTime, 0.02);
+      this.masterGain.gain.setTargetAtTime(this.muted ? 0 : 0.28, this.ctx.currentTime, 0.02);
     }
     this.saveSettings();
     return this.muted;
   }
 
-  /** Silences only gameplay SFX bus so ESC menu & button audio keep playing cleanly. */
   setPaused(paused: boolean): void {
     this.gamePaused = paused;
     if (this.sfxGain && this.ctx) {
@@ -119,16 +120,98 @@ class SaoAudioManager {
     gain.gain.exponentialRampToValueAtTime(0.001, startTime + dur);
     osc.connect(gain).connect(r.out);
     osc.start(startTime);
-    osc.stop(startTime + dur + 0.015);
+    osc.stop(startTime + dur + 0.02);
   }
 
   playSlash(comboStep: number): void {
+    this.playWeaponSlash('longsword', comboStep, comboStep >= 2);
+  }
+
+  playWeaponSlash(type: WeaponType, comboStep: number, isFinisher: boolean): void {
     const r = this.ready('sfx');
     if (!r) return;
-    const base = comboStep === 0 ? 460 : comboStep === 1 ? 580 : 360;
-    const dur = comboStep === 2 ? 0.16 : 0.1;
-    this.playNoiseBurst(r.ctx, r.out, r.ctx.currentTime, dur, base * 2.2, 0.18);
-    this.tone(r, 'triangle', base, 110, r.ctx.currentTime, dur, 0.18);
+    const now = r.ctx.currentTime;
+    const pitchBoost = isFinisher ? 1.15 : 1 + (comboStep % 3) * 0.08;
+
+    if (type === 'greatsword') {
+      // Colossal weighty air-cleave + low steel roar
+      const dur = isFinisher ? 0.28 : 0.2;
+      this.playNoiseBurst(r.ctx, r.out, now, dur, 420 * pitchBoost, isFinisher ? 0.34 : 0.26);
+      this.tone(r, 'sawtooth', 190 * pitchBoost, 48, now, dur, isFinisher ? 0.26 : 0.2);
+      this.tone(r, 'sine', 95, 34, now, dur + 0.04, 0.28);
+    } else if (type === 'battleaxe') {
+      // Brutal low crunching wind cleave
+      const dur = isFinisher ? 0.3 : 0.19;
+      this.playNoiseBurst(r.ctx, r.out, now, dur, 560, isFinisher ? 0.36 : 0.26);
+      this.tone(r, 'sawtooth', 240, 62, now, dur, 0.22);
+      this.tone(r, 'sine', 110, 38, now, dur, 0.26);
+    } else if (type === 'katana') {
+      // Razor high-shing iaido whip
+      const dur = isFinisher ? 0.2 : 0.11;
+      this.playNoiseBurst(r.ctx, r.out, now, dur, 2200 * pitchBoost, 0.2);
+      this.tone(r, 'sine', 1950 * pitchBoost, 1280, now, dur * 1.1, 0.14);
+      this.tone(r, 'triangle', 740 * pitchBoost, 240, now, dur, 0.15);
+    } else if (type === 'spear') {
+      // Supersonic piercing lance whistle
+      const dur = isFinisher ? 0.2 : 0.13;
+      this.playNoiseBurst(r.ctx, r.out, now, dur, 1650 * pitchBoost, 0.24);
+      this.tone(r, 'triangle', 920 * pitchBoost, 180, now, dur, 0.19);
+    } else if (type === 'twin_daggers') {
+      // Rapid crisp double zip!
+      this.playNoiseBurst(r.ctx, r.out, now, 0.08, 2500, 0.18);
+      this.tone(r, 'triangle', 1150, 420, now, 0.07, 0.14);
+      if (isFinisher) {
+        this.playNoiseBurst(r.ctx, r.out, now + 0.05, 0.1, 2900, 0.22);
+        this.tone(r, 'sine', 1480, 560, now + 0.05, 0.09, 0.16);
+      }
+    } else {
+      // Balanced resonant longsword slash
+      const base = comboStep === 0 ? 480 : comboStep === 1 ? 600 : 390;
+      const dur = isFinisher ? 0.18 : 0.11;
+      this.playNoiseBurst(r.ctx, r.out, now, dur, base * 2.3, isFinisher ? 0.26 : 0.2);
+      this.tone(r, 'triangle', base, 115, now, dur, isFinisher ? 0.22 : 0.18);
+      if (isFinisher) this.tone(r, 'sine', 140, 52, now, 0.16, 0.18);
+    }
+  }
+
+  playHitImpact(heavy: boolean, crit: boolean): void {
+    const r = this.ready('sfx');
+    if (!r) return;
+    const now = r.ctx.currentTime;
+    // Punchy low-end body thud
+    this.tone(r, 'sine', heavy || crit ? 150 : 120, 36, now, heavy || crit ? 0.15 : 0.09, heavy || crit ? 0.34 : 0.22);
+    // Crisp impact snap
+    this.playNoiseBurst(r.ctx, r.out, now, heavy ? 0.11 : 0.07, crit ? 2400 : heavy ? 900 : 1400, heavy || crit ? 0.26 : 0.16);
+    if (crit) {
+      // Blazing metallic crit ring!
+      this.tone(r, 'sine', 1760, 2349, now, 0.18, 0.14);
+      this.tone(r, 'triangle', 1175, 1760, now + 0.02, 0.16, 0.12);
+    }
+  }
+
+  playHeavySlam(): void {
+    const r = this.ready('sfx');
+    if (!r) return;
+    const now = r.ctx.currentTime;
+    this.tone(r, 'sine', 125, 28, now, 0.32, 0.42);
+    this.tone(r, 'sawtooth', 88, 30, now, 0.26, 0.22);
+    this.playNoiseBurst(r.ctx, r.out, now, 0.26, 380, 0.32);
+  }
+
+  playForgeHammer(evolved: boolean): void {
+    const r = this.ready('ui');
+    if (!r) return;
+    const now = r.ctx.currentTime;
+    // Crisp metallic anvil strike
+    this.tone(r, 'triangle', 1420, 1380, now, 0.24, 0.18);
+    this.tone(r, 'sine', 2840, 2790, now, 0.2, 0.12);
+    this.playNoiseBurst(r.ctx, r.out, now, 0.08, 2600, 0.18);
+    if (evolved) {
+      // Triumphant ascending weapon evolution chord!
+      [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => {
+        this.tone(r, 'sine', f, f * 1.01, now + 0.09 + i * 0.05, 0.36, 0.15);
+      });
+    }
   }
 
   playDeflect(): void {
@@ -139,33 +222,38 @@ class SaoAudioManager {
 
   playDash(): void {
     const r = this.ready('sfx');
-    if (r) this.playNoiseBurst(r.ctx, r.out, r.ctx.currentTime, 0.14, 920, 0.22);
+    if (r) this.playNoiseBurst(r.ctx, r.out, r.ctx.currentTime, 0.14, 980, 0.24);
   }
 
   playSonicLeapWindup(): void {
     const r = this.ready('sfx');
     if (!r) return;
     const now = r.ctx.currentTime;
-    [880, 1318.5, 1760].forEach((f, i) => this.tone(r, 'sine', f, f, now + i * 0.025, 0.2, 0.11));
+    [880, 1318.5, 1760].forEach((f, i) => this.tone(r, 'sine', f, f, now + i * 0.025, 0.2, 0.12));
   }
 
   playSonicLeapDash(): void {
     const r = this.ready('sfx');
     if (!r) return;
-    this.playNoiseBurst(r.ctx, r.out, r.ctx.currentTime, 0.22, 1650, 0.28);
-    this.tone(r, 'sawtooth', 640, 140, r.ctx.currentTime, 0.22, 0.14);
+    const now = r.ctx.currentTime;
+    this.playNoiseBurst(r.ctx, r.out, now, 0.24, 1700, 0.32);
+    this.tone(r, 'sawtooth', 680, 120, now, 0.24, 0.18);
+    this.tone(r, 'sine', 140, 42, now, 0.22, 0.28);
   }
 
   playShatter(big = false): void {
     const r = this.ready('sfx');
     if (!r) return;
     const now = r.ctx.currentTime;
-    const count = big ? 9 : 5;
-    for (let i = 0; i < count; i += 1) {
-      const f = 1100 + Math.random() * 1900;
-      this.tone(r, 'triangle', f, f * 0.65, now + i * (big ? 0.045 : 0.028), 0.14, big ? 0.14 : 0.09);
+    if (big) {
+      this.tone(r, 'sine', 110, 26, now, 0.45, 0.42);
     }
-    if (big) this.playNoiseBurst(r.ctx, r.out, now, 0.35, 2200, 0.18);
+    const count = big ? 11 : 6;
+    for (let i = 0; i < count; i += 1) {
+      const f = 1100 + Math.random() * 2000;
+      this.tone(r, 'triangle', f, f * 0.62, now + i * (big ? 0.04 : 0.026), 0.16, big ? 0.16 : 0.1);
+    }
+    if (big) this.playNoiseBurst(r.ctx, r.out, now, 0.42, 2200, 0.24);
   }
 
   playChestOpen(): void {
@@ -196,7 +284,8 @@ class SaoAudioManager {
     const r = this.ready('sfx');
     if (!r) return;
     const now = r.ctx.currentTime;
-    ([1760, 2637, 3520] as const).forEach((f, i) => this.tone(r, 'sine', f, f, now + i * 0.03, 0.28, 0.16));
+    this.tone(r, 'sine', 160, 48, now, 0.18, 0.34);
+    ([1760, 2637, 3520] as const).forEach((f, i) => this.tone(r, 'sine', f, f, now + i * 0.028, 0.32, 0.18));
   }
 
   playBossTelegraph(): void {
@@ -224,15 +313,16 @@ class SaoAudioManager {
     if (!r) return;
     const now = r.ctx.currentTime;
     const notes = isDual ? [659, 987, 1318, 1760] : [220, 330, 440, 660];
-    notes.forEach((f, i) => this.tone(r, 'sine', f, f * 1.08, now + i * 0.04, 0.24, 0.14));
+    notes.forEach((f, i) => this.tone(r, 'sine', f, f * 1.08, now + i * 0.04, 0.26, 0.16));
   }
 
   playVorpalThrust(): void {
     const r = this.ready('sfx');
     if (!r) return;
     const now = r.ctx.currentTime;
-    this.playNoiseBurst(r.ctx, r.out, now, 0.32, 1200, 0.3);
-    this.tone(r, 'sawtooth', 520, 95, now, 0.32, 0.19);
+    this.tone(r, 'sine', 135, 32, now, 0.36, 0.42);
+    this.playNoiseBurst(r.ctx, r.out, now, 0.34, 1300, 0.34);
+    this.tone(r, 'sawtooth', 540, 88, now, 0.34, 0.22);
   }
 
   playPotionDrink(): void {
@@ -253,8 +343,8 @@ class SaoAudioManager {
     const r = this.ready('sfx');
     if (!r) return;
     const now = r.ctx.currentTime;
-    this.tone(r, 'square', 380, 180, now, 0.09, 0.1);
-    this.tone(r, 'triangle', 920, 610, now, 0.11, 0.11);
+    this.tone(r, 'square', 380, 180, now, 0.09, 0.12);
+    this.tone(r, 'triangle', 920, 610, now, 0.12, 0.13);
   }
 
   playLinkStart(): void {

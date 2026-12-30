@@ -1,11 +1,13 @@
 import type Phaser from 'phaser';
 import { AudioManager } from '../audio/AudioManager';
 import { ITEMS_CONFIG, MATERIAL_META, RARITY_META } from '../config/itemsConfig';
+import { getWeaponEvoStage, WEAPON_ARCHETYPES, WEAPON_EVO_META } from '../config/weaponsConfig';
 import { EventBus } from '../core/EventBus';
 import { t } from '../core/I18n';
 import { InventorySystem } from '../items/InventorySystem';
 import { ALL_MATERIALS, type EquipSlot, type GearItem } from '../items/ItemTypes';
-import { formatGearStats, getEffectiveGearStats } from '../items/StatCalculator';
+import { formatGearStats, getEffectiveGearStats, getItemWeaponType } from '../items/StatCalculator';
+import { getGearIconDataUrl } from '../items/WeaponSpriteRenderer';
 import { bindClick, escHtml, getUiLayer } from './UiDom';
 
 export class InventoryOverlay {
@@ -33,10 +35,23 @@ export class InventoryOverlay {
       body = `<div class="as-item-stat" style="color:#94a3b8">${escHtml(t('inv.locked'))}</div>`;
     } else if (item) {
       const lvl = item.upgradeLevel > 0 ? ` +${item.upgradeLevel}` : '';
+      const stage = getWeaponEvoStage(item.upgradeLevel);
+      const evo = WEAPON_EVO_META[stage];
+      const icon = getGearIconDataUrl(item);
+      const wtTag = item.slot !== 'armor'
+        ? `<span style="color:${WEAPON_ARCHETYPES[getItemWeaponType(item)].colors.css};font-size:11px;font-weight:700">${escHtml(t(`weapon.${getItemWeaponType(item)}`))}</span>`
+        : '';
       body = `
-        <div class="as-item-name" style="color:${RARITY_META[item.rarity].color}">${escHtml(item.name)}${lvl}</div>
-        <div class="as-item-stat">${escHtml(formatGearStats(getEffectiveGearStats(item)))}</div>
-      `;
+        <div class="as-slot-row" style="margin-top:4px">
+          <div class="as-slot-icon-box" style="border-color:${border}66">
+            <img class="as-wpn-thumb" src="${icon}" style="max-width:64px;max-height:30px" alt="" />
+          </div>
+          <div style="min-width:0;flex:1">
+            <div class="as-item-name" style="color:${RARITY_META[item.rarity].color};font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escHtml(item.name)}${lvl}</div>
+            <div>${wtTag} <span class="as-evo-badge" style="color:${evo.badgeCss}">${escHtml(t(`evo.${stage}`))}</span></div>
+            <div class="as-item-stat" style="font-size:12px;margin-top:2px">${escHtml(formatGearStats(getEffectiveGearStats(item)))}</div>
+          </div>
+        </div>`;
     }
     return `<div class="as-card" style="border-color:${border}"><div class="as-sub">${escHtml(t(`slot.${slot}`))}</div>${body}</div>`;
   }
@@ -84,27 +99,49 @@ export class InventoryOverlay {
         const item = bag[i];
         if (!item) return `<div class="as-bag-slot"></div>`;
         const col = RARITY_META[item.rarity].color;
-        const slotShort = item.slot === 'mainHand' ? 'KIẾM' : item.slot === 'offHand' ? 'PHỤ' : 'GIÁP';
+        const tag = item.slot === 'armor'
+          ? 'GIÁP'
+          : `${WEAPON_ARCHETYPES[getItemWeaponType(item)].iconCode}${item.slot === 'offHand' ? '•P' : ''}`;
         const lvl = item.upgradeLevel > 0 ? ` +${item.upgradeLevel}` : '';
+        const icon = getGearIconDataUrl(item);
         const cls = `as-bag-slot filled${item.id === this.selectedId ? ' selected' : ''}`;
         return `
           <div class="${cls}" data-item-id="${escHtml(item.id)}" style="border-color:${col}">
-            <div class="slot-tag" style="color:${col}">${slotShort}${lvl}</div>
+            <div class="slot-tag" style="color:${col}">${escHtml(tag)}${lvl}</div>
+            <div class="as-bag-icon"><img class="as-wpn-thumb" src="${icon}" alt="" /></div>
             <div class="slot-name">${escHtml(item.name)}</div>
           </div>`;
       }).join('');
 
-      let detailHtml = `<div class="as-card" style="margin-bottom:0;color:#94a3b8;font-size:13.5px;min-height:116px;display:flex;align-items:center">${escHtml(t('inv.pick_hint')).replaceAll('\n', '<br>')}</div>`;
+      let detailHtml = `<div class="as-card" style="margin-bottom:0;color:#94a3b8;font-size:13.5px;min-height:122px;display:flex;align-items:center">${escHtml(t('inv.pick_hint')).replaceAll('\n', '<br>')}</div>`;
       if (sel) {
         const meta = RARITY_META[sel.rarity];
         const lvl = sel.upgradeLevel > 0 ? ` +${sel.upgradeLevel}` : '';
         const cur = eq[sel.slot];
         const oreBack = meta.salvageOre + Math.floor(sel.oreSpent * ITEMS_CONFIG.salvageRefundRatio);
+        const icon = getGearIconDataUrl(sel);
+        const stage = getWeaponEvoStage(sel.upgradeLevel);
+        const evo = WEAPON_EVO_META[stage];
+        const wt = sel.slot !== 'armor' ? getItemWeaponType(sel) : null;
+        const traitLine = wt
+          ? `<div style="font-size:12px;color:${WEAPON_ARCHETYPES[wt].colors.css};font-weight:700;margin-top:2px">${escHtml(t(`weapon.${wt}`))} — ${escHtml(t(`weapon.trait.${wt}`))}</div>`
+          : '';
         detailHtml = `
-          <div class="as-card" style="border-color:${meta.color};margin-bottom:0;min-height:116px">
-            <div class="as-item-name" style="color:${meta.color}">[${escHtml(t(`rarity.${sel.rarity}`))}] ${escHtml(sel.name)}${lvl}</div>
-            <div class="as-item-stat" style="color:#f8fafc">${escHtml(formatGearStats(getEffectiveGearStats(sel)))}</div>
-            <div class="as-item-stat" style="color:#94a3b8;font-size:12.5px">${cur ? `vs ${escHtml(cur.name)}: ${escHtml(formatGearStats(getEffectiveGearStats(cur)))}` : escHtml(t('inv.empty'))}</div>
+          <div class="as-card" style="border-color:${meta.color};margin-bottom:0;min-height:122px">
+            <div class="as-slot-row">
+              <div class="as-slot-icon-box" style="width:94px;height:48px;border-color:${meta.color}">
+                <img class="as-wpn-thumb" src="${icon}" style="max-width:88px;max-height:42px" alt="" />
+              </div>
+              <div style="flex:1;min-width:0">
+                <div class="as-item-name" style="color:${meta.color}">
+                  [${escHtml(t(`rarity.${sel.rarity}`))}] ${escHtml(sel.name)}${lvl}
+                  <span class="as-evo-badge" style="color:${evo.badgeCss}">${escHtml(t(`evo.${stage}`))}</span>
+                </div>
+                ${traitLine}
+                <div class="as-item-stat" style="color:#f8fafc;margin-top:2px">${escHtml(formatGearStats(getEffectiveGearStats(sel)))}</div>
+                <div class="as-item-stat" style="color:#94a3b8;font-size:12px">${cur ? `vs ${escHtml(cur.name)}: ${escHtml(formatGearStats(getEffectiveGearStats(cur)))}` : escHtml(t('inv.empty'))}</div>
+              </div>
+            </div>
             <div class="as-row-actions">
               <button class="as-btn" data-act="equip">${escHtml(t('inv.equip'))}</button>
               <button class="as-btn orange" data-act="salvage">${escHtml(t('inv.salvage', { ore: oreBack, cry: meta.salvageCrystal }))}</button>
