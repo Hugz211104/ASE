@@ -8,6 +8,7 @@ import { I18n, t } from '../core/I18n';
 import { BlacksmithOverlay } from '../ui/BlacksmithOverlay';
 import { FloorSelectOverlay } from '../ui/FloorSelectOverlay';
 import { InventoryOverlay } from '../ui/InventoryOverlay';
+import { MobileControls } from '../ui/MobileControls';
 import { SaoHud } from '../ui/SaoHud';
 import { SaoOverlays } from '../ui/SaoOverlays';
 import { getUiLayer } from '../ui/UiDom';
@@ -22,6 +23,7 @@ export class UIScene extends Phaser.Scene {
   private inventoryOverlay!: InventoryOverlay;
   private blacksmithOverlay!: BlacksmithOverlay;
   private floorSelectOverlay!: FloorSelectOverlay;
+  private mobileControls!: MobileControls;
   private toastTimer?: number;
   private lastZonePayload?: { zone: ZoneId; floor: number; biomeName: string; env: EnvironmentState };
 
@@ -45,6 +47,11 @@ export class UIScene extends Phaser.Scene {
       () => { this.overlays.hidePause(); EventBus.emit('world:save_and_title', {}); },
       () => { this.overlays.hideGameOver(); EventBus.emit('world:respawn_town', {}); },
     );
+    this.mobileControls = new MobileControls({
+      onOpenInventory: () => this.handleInvKey(),
+      onOpenSkills: () => this.handleSkillsKey(),
+      onOpenMenu: () => this.handleEscKey(),
+    });
 
     this.controlsEl = document.createElement('div');
     this.controlsEl.className = 'as-controls-bar';
@@ -118,6 +125,7 @@ export class UIScene extends Phaser.Scene {
   private handleOpenFloor(): void { this.toggleModal('floor', true); }
   private handleInventoryChanged(): void {
     this.saoHud.refreshWeaponBadge();
+    this.mobileControls.refreshSkills();
     this.inventoryOverlay.refreshIfOpen();
     this.blacksmithOverlay.refreshIfOpen();
   }
@@ -126,6 +134,7 @@ export class UIScene extends Phaser.Scene {
   private handleLangChanged(): void {
     this.controlsEl.textContent = t('hud.controls');
     this.saoHud.refreshLang();
+    this.mobileControls.refreshLang();
     this.minimap.refreshLang();
     this.overlays.refreshLang();
     this.inventoryOverlay.refreshIfOpen();
@@ -173,6 +182,7 @@ export class UIScene extends Phaser.Scene {
   }
 
   private setGamePaused(paused: boolean): void {
+    this.mobileControls.setModalHidden(paused || this.overlays.isGameOver);
     if (paused) {
       this.scene.pause(SCENE_KEYS.game);
       AudioManager.setPaused(true);
@@ -205,14 +215,19 @@ export class UIScene extends Phaser.Scene {
   private handleZoneChanged(payload: { zone: ZoneId; floor: number; biomeName: string; env: EnvironmentState }): void {
     this.lastZonePayload = payload;
     this.overlays.hideGameOver(); this.overlays.hidePause(); this.closeAllModals();
+    this.mobileControls.setModalHidden(false);
     this.updateZoneLabel(payload);
   }
   private handleMinimapUpdate(p: MinimapUpdatePayload): void { this.minimap.draw(p); }
-  private handlePlayerStats(s: PlayerStatsPayload): void { this.saoHud.drawPlayerHud(s); }
+  private handlePlayerStats(s: PlayerStatsPayload): void {
+    this.saoHud.drawPlayerHud(s);
+    this.mobileControls.updateStats(s);
+  }
   private handleBossStats(b: BossStatsPayload): void { this.saoHud.drawBossHud(b); }
   private handleFloorCleared(p: { floor: number; bossName: string }): void { this.saoHud.showFloorCleared(p.floor); }
   private handlePlayerDied(p: { floor: number; zone: ZoneId; totalKills: number; lostSummary: string }): void {
     this.closeAllModals();
+    this.mobileControls.setModalHidden(true);
     this.overlays.showGameOver(p.floor, p.zone, p.totalKills, p.lostSummary);
   }
   private handleToastEvent(p: { message: string; color: string }): void {
@@ -248,6 +263,7 @@ export class UIScene extends Phaser.Scene {
     if (this.toastTimer) window.clearTimeout(this.toastTimer);
     this.controlsEl.remove();
     this.toastEl.remove();
+    this.mobileControls.destroy();
     this.inventoryOverlay.destroy(); this.blacksmithOverlay.destroy(); this.floorSelectOverlay.destroy();
     this.minimap.destroy(); this.saoHud.destroy(); this.overlays.destroy();
   }

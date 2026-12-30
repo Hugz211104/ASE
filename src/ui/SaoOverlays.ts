@@ -2,6 +2,7 @@ import type Phaser from 'phaser';
 import { AudioManager } from '../audio/AudioManager';
 import { EventBus, type PlayerStatsPayload } from '../core/EventBus';
 import { I18n, t } from '../core/I18n';
+import { MobileInput } from '../core/MobileInput';
 import { bindClick, escHtml, getUiLayer } from './UiDom';
 
 export class SaoOverlays {
@@ -81,12 +82,14 @@ export class SaoOverlays {
       const sfx = Math.round(AudioManager.sfxVolume * 100);
       const bgm = Math.round(AudioManager.bgmVolume * 100);
       const fsState = this.scene.scale.isFullscreen ? t('settings.on') : t('settings.off');
+      const touchState = MobileInput.enabled ? t('settings.on') : t('settings.off');
       return `
         <div class="as-modal as-side-card">
           <div class="as-modal-hdr" style="padding-bottom:8px;margin-bottom:10px"><div class="as-modal-title" style="font-size:15px">${escHtml(t('settings.title'))}</div></div>
           <div class="as-set-row"><button class="as-btn" data-act="sfx-">-</button><span>${escHtml(t('settings.sfx', { pct: sfx }))}</span><button class="as-btn" data-act="sfx+">+</button></div>
           <div class="as-set-row"><button class="as-btn green" data-act="bgm-">-</button><span>${escHtml(t('settings.bgm', { pct: bgm }))}</span><button class="as-btn green" data-act="bgm+">+</button></div>
           <div style="display:flex;flex-direction:column;gap:8px;margin-top:12px">
+            <button class="as-btn" data-act="touch">${escHtml(t('settings.touch', { state: touchState }))}</button>
             <button class="as-btn gold" data-act="fs">${escHtml(t('settings.fs', { state: fsState }))}</button>
             <button class="as-btn purple" data-act="lang">${escHtml(t('settings.lang'))}</button>
           </div>
@@ -120,6 +123,7 @@ export class SaoOverlays {
     bindClick(this.pauseEl.querySelector('[data-act="sfx+"]'), () => { AudioManager.setSfxVolume(AudioManager.sfxVolume + 0.1); this.renderPause(); });
     bindClick(this.pauseEl.querySelector('[data-act="bgm-"]'), () => { AudioManager.setBgmVolume(AudioManager.bgmVolume - 0.1); this.renderPause(); });
     bindClick(this.pauseEl.querySelector('[data-act="bgm+"]'), () => { AudioManager.setBgmVolume(AudioManager.bgmVolume + 0.1); this.renderPause(); });
+    bindClick(this.pauseEl.querySelector('[data-act="touch"]'), () => { MobileInput.toggle(); this.renderPause(); });
     bindClick(this.pauseEl.querySelector('[data-act="fs"]'), () => {
       this.scene.scale.toggleFullscreen();
       window.setTimeout(() => { if (this.pauseVisible) this.renderPause(); }, 150);

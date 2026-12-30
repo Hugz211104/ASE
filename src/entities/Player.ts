@@ -9,6 +9,7 @@ import { DEPTH, TEXTURE_KEYS, type PlayerState, type ZoneId } from '../config/co
 import { getSkillRankCdMult, SKILLS_BY_ID, type SkillSlotKey } from '../config/skillsConfig';
 import { getWeaponEvoStage, WEAPON_ARCHETYPES, WEAPON_EVO_META, type WeaponEvoStage } from '../config/weaponsConfig';
 import { EventBus } from '../core/EventBus';
+import { MobileInput } from '../core/MobileInput';
 import { StateMachine } from '../core/StateMachine';
 import { InventorySystem } from '../items/InventorySystem';
 import type { ComputedStats, GearItem, LegendaryAspectId, WeaponType } from '../items/ItemTypes';
@@ -77,6 +78,7 @@ export class Player extends Phaser.GameObjects.Container implements PlayerAction
 
   private onPointerDown = (p: Phaser.Input.Pointer): void => {
     if (!this.scene?.sys.isActive()) return;
+    if (p.wasTouch || MobileInput.enabled) return;
     if (p.button === 2) this.tryStartParry();
     else if (p.button === 0) this.tryStartAttack();
   };
@@ -236,7 +238,25 @@ export class Player extends Phaser.GameObjects.Container implements PlayerAction
   }
   getEnemies(): readonly EnemyBase[] { return this.getEnemiesFn(); }
   getMaxHp(): number { return this.maxHp; }
+  private findNearestAutoAimTarget(maxRange = 225): EnemyBase | null {
+    let best: EnemyBase | null = null;
+    let bestD = maxRange;
+    const cx = this.hitboxCenterX;
+    const cy = this.hitboxCenterY;
+    for (const e of this.getEnemiesFn()) {
+      if (!e.alive) continue;
+      const d = Math.hypot(e.hitboxCenterX - cx, e.hitboxCenterY - cy);
+      if (d < bestD) { bestD = d; best = e; }
+    }
+    return best;
+  }
   getCursorWorldPos(): { x: number; y: number } {
+    if (MobileInput.enabled) {
+      const target = this.findNearestAutoAimTarget(230);
+      if (target) return { x: target.hitboxCenterX, y: target.hitboxCenterY };
+      const ang = this.getAimAngle();
+      return { x: this.hitboxCenterX + Math.cos(ang) * 115, y: this.hitboxCenterY + Math.sin(ang) * 115 };
+    }
     const wp = this.scene.input.activePointer.positionToCamera(this.scene.cameras.main) as Phaser.Math.Vector2;
     return { x: wp.x, y: wp.y };
   }
@@ -250,6 +270,12 @@ export class Player extends Phaser.GameObjects.Container implements PlayerAction
   finishAction(): void { this.fsm.transition('IDLE'); }
   forceEmitStats(): void { this.emitStats(true); }
   getAimAngle(): number {
+    if (MobileInput.enabled) {
+      const target = this.findNearestAutoAimTarget(225);
+      if (target) return Math.atan2(target.hitboxCenterY - (this.hitboxCenterY - 4), target.hitboxCenterX - this.hitboxCenterX);
+      if (Math.hypot(MobileInput.moveX, MobileInput.moveY) > 0.1) return Math.atan2(MobileInput.moveY, MobileInput.moveX);
+      return MobileInput.lastAimAngle;
+    }
     const wp = this.scene.input.activePointer.positionToCamera(this.scene.cameras.main) as Phaser.Math.Vector2;
     return Math.atan2(wp.y - (this.hitboxCenterY - 4), wp.x - this.hitboxCenterX);
   }
@@ -322,7 +348,7 @@ export class Player extends Phaser.GameObjects.Container implements PlayerAction
       }
     }
 
-    const blockHeld = (this.mouse4Down || !!this.keys?.c?.isDown) && this.defense.canBlock();
+    const blockHeld = (this.mouse4Down || !!this.keys?.c?.isDown || MobileInput.blockHeld) && this.defense.canBlock();
     this.defense.tick(deltaMs, blockHeld);
     const blink = this.invulnMs > 0 && !['DASH', 'SWORD_SKILL', 'SKILL2', 'ULTIMATE'].includes(this.fsm.state ?? '');
     this.visual.setAlpha(blink ? (Math.floor(this.invulnMs / 60) % 2 === 0 ? 0.45 : 1) : this.fsm.state === 'DASH' ? 0.75 : 1);
@@ -336,6 +362,22 @@ export class Player extends Phaser.GameObjects.Container implements PlayerAction
     if (this.keys?.r && kd(this.keys.r)) this.tryStartUlt();
     if (this.keys?.one && kd(this.keys.one)) this.tryDrinkPotion();
     if ((this.keys?.space && kd(this.keys.space)) || (this.keys?.shift && kd(this.keys.shift))) this.tryStartDash();
+
+    // Drain mobile virtual touch actions & hold-to-combo attack
+    for (const act of MobileInput.consumeActions()) {
+      if (act === 'attack') this.tryStartAttack();
+      else if (act === 'parry') this.tryStartParry();
+      else if (act === 'dash') this.tryStartDash();
+      else if (act === 'skill1') this.tryStartSkill1();
+      else if (act === 'skill2') this.tryStartSkill2();
+      else if (act === 'ult') this.tryStartUlt();
+      else if (act === 'potion') this.tryDrinkPotion();
+      else if (act === 'interact') this.hooks?.onInteract();
+      else if (act === 'teleport') this.hooks?.onTeleportRequest();
+    }
+    if (MobileInput.attackHeld && (this.fsm.state === 'IDLE' || this.fsm.state === 'MOVE' || this.fsm.state === 'ATTACK')) {
+      this.tryStartAttack();
+    }
 
     const moveMult = this.getMoveSpeedMult();
     const st = this.fsm.state;
@@ -436,9 +478,12 @@ export class Player extends Phaser.GameObjects.Container implements PlayerAction
   }
 
   private getMoveDirection(): Phaser.Math.Vector2 {
-    let dx = 0; let dy = 0;
-    if (this.cursors?.left.isDown || this.keys?.a.isDown) dx -= 1; if (this.cursors?.right.isDown || this.keys?.d.isDown) dx += 1;
-    if (this.cursors?.up.isDown || this.keys?.w.isDown) dy -= 1; if (this.cursors?.down.isDown || this.keys?.s.isDown) dy += 1;
+    let dx = MobileInput.moveX;
+    let dy = MobileInput.moveY;
+    if (this.cursors?.left.isDown || this.keys?.a.isDown) dx -= 1;
+    if (this.cursors?.right.isDown || this.keys?.d.isDown) dx += 1;
+    if (this.cursors?.up.isDown || this.keys?.w.isDown) dy -= 1;
+    if (this.cursors?.down.isDown || this.keys?.s.isDown) dy += 1;
     return this.moveVec.set(dx, dy);
   }
 

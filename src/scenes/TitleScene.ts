@@ -62,13 +62,13 @@ export class TitleScene extends Phaser.Scene {
     const langLabel = I18n.getLang() === 'vi' ? '🌐 VI / EN' : '🌐 EN / VI';
 
     this.uiEl.innerHTML = `
-      <button class="as-btn purple" data-act="lang" style="position:absolute;top:16px;right:18px">${langLabel}</button>
-      <div style="font-size:48px;font-weight:900;color:#e0fbfc;letter-spacing:3px;text-shadow:0 4px 18px rgba(76,201,240,0.45)">AETHER SPIRE</div>
-      <div style="font-size:15px;font-weight:700;color:#4cc9f0;letter-spacing:1.5px;margin:6px 0 38px">${escHtml(t('title.subtitle'))}</div>
-      <button class="as-btn" data-act="start" style="width:280px;padding:13px 0;font-size:20px;border-width:2px;box-shadow:0 0 24px rgba(76,201,240,0.35)">${escHtml(t('title.start'))}</button>
-      <button class="as-btn ${this.confirmReset ? 'red' : 'gold'}" data-act="new" style="width:220px;padding:9px 0;font-size:14px;margin-top:14px">${escHtml(this.confirmReset ? t('title.confirm_reset') : t('title.new'))}</button>
-      <div class="as-card" style="margin-top:34px;padding:10px 26px;font-size:14px;font-weight:700;color:#fde047;border-color:#3b4d70">${escHtml(t('title.records', { floor: rec.bestFloor, kills: rec.bestKills }))}</div>
-      <div style="position:absolute;bottom:18px;font-size:13px;color:#cbd5e1">${escHtml(hasSave ? t('title.hint_save') : t('title.hint_new'))}</div>`;
+      <button class="as-btn purple" data-act="lang" style="position:absolute;top:12px;right:14px">${langLabel}</button>
+      <div style="font-size:clamp(26px, 6.2vw, 48px);font-weight:900;color:#e0fbfc;letter-spacing:3px;text-align:center;text-shadow:0 4px 18px rgba(76,201,240,0.45)">AETHER SPIRE</div>
+      <div style="font-size:clamp(11px, 2.2vw, 15px);font-weight:700;color:#4cc9f0;letter-spacing:1.2px;text-align:center;padding:0 14px;margin:4px 0 clamp(12px, 4vh, 38px)">${escHtml(t('title.subtitle'))}</div>
+      <button class="as-btn" data-act="start" style="width:min(280px, 78vw);padding:clamp(9px, 2vh, 13px) 0;font-size:clamp(16px, 3.5vw, 20px);border-width:2px;box-shadow:0 0 24px rgba(76,201,240,0.35)">${escHtml(t('title.start'))}</button>
+      <button class="as-btn ${this.confirmReset ? 'red' : 'gold'}" data-act="new" style="width:min(220px, 64vw);padding:8px 0;font-size:13.5px;margin-top:10px">${escHtml(this.confirmReset ? t('title.confirm_reset') : t('title.new'))}</button>
+      <div class="as-card" style="margin-top:clamp(12px, 3.5vh, 34px);padding:8px 18px;font-size:clamp(11.5px, 2.2vw, 14px);font-weight:700;color:#fde047;border-color:#3b4d70;text-align:center">${escHtml(t('title.records', { floor: rec.bestFloor, kills: rec.bestKills }))}</div>
+      <div style="position:absolute;bottom:10px;font-size:12px;color:#cbd5e1;text-align:center;padding:0 12px">${escHtml(hasSave ? t('title.hint_save') : t('title.hint_new'))}</div>`;
 
     bindClick(this.uiEl.querySelector('[data-act="lang"]'), () => { I18n.toggleLang(); this.renderDom(); });
     bindClick(this.uiEl.querySelector('[data-act="start"]'), () => this.launchGame(false));

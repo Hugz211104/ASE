@@ -13,6 +13,7 @@ import { getUpgradeCost } from '../config/itemsConfig';
 import { ALL_ACTIVE_SKILLS, BOSS_DROP_SKILL_IDS } from '../config/skillsConfig';
 import { ALL_WEAPON_TYPES, getWeaponEvoStage, inferWeaponType } from '../config/weaponsConfig';
 import { WORLD_CONFIG } from '../config/worldConfig';
+import { MobileInput } from '../core/MobileInput';
 import { generateWorldMap } from '../world/WorldMapGenerator';
 import { InventorySystem } from './InventorySystem';
 import { createSpecialItem } from './ItemGenerator';
@@ -285,5 +286,34 @@ describe('InventorySystem & Economy Logic', () => {
     expect(InventorySystem.equippedSkills.q).toBe('gale_dash');
     expect(InventorySystem.equippedSkills.e).toBe('healing_sanctuary');
     expect(InventorySystem.skillScrolls.solar_laser_beam).toBe(1);
+  });
+
+  it('handles MobileInput virtual joystick deadzone, clamping, action queue, and clean reset', () => {
+    MobileInput.setEnabled(true, false);
+    expect(MobileInput.enabled).toBe(true);
+
+    // Deadzone filters micro-jitter
+    MobileInput.setJoystick(0.05, 0.05);
+    expect(MobileInput.moveX).toBe(0);
+    expect(MobileInput.moveY).toBe(0);
+
+    // Clamps magnitude to 1 and records facing angle
+    MobileInput.setJoystick(2, 0);
+    expect(MobileInput.moveX).toBeCloseTo(1, 5);
+    expect(MobileInput.moveY).toBeCloseTo(0, 5);
+    expect(MobileInput.lastAimAngle).toBeCloseTo(0, 5);
+
+    MobileInput.queueAction('skill1');
+    MobileInput.queueAction('interact');
+    expect(MobileInput.consumeActions()).toEqual(['skill1', 'interact']);
+    expect(MobileInput.consumeActions()).toEqual([]);
+
+    MobileInput.attackHeld = true;
+    MobileInput.blockHeld = true;
+    MobileInput.resetInputs();
+    expect(MobileInput.moveX).toBe(0);
+    expect(MobileInput.attackHeld).toBe(false);
+    expect(MobileInput.blockHeld).toBe(false);
+    MobileInput.setEnabled(false, false);
   });
 });
