@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { DEPTH, TEXTURE_KEYS, TILE_SIZE, WorldTileKind } from '../config/constants';
+import { BIOME_CONFIGS } from '../config/environmentConfig';
 import { WORLD_CONFIG } from '../config/worldConfig';
 import type { WorldMapData } from './WorldMapGenerator';
 
@@ -37,23 +38,47 @@ function buildMergedSolidColliders(
   return group;
 }
 
-function spawnBrazier(scene: Phaser.Scene, tx: number, ty: number, out: Phaser.GameObjects.GameObject[]): void {
+function spawnBrazier(
+  scene: Phaser.Scene,
+  tx: number,
+  ty: number,
+  out: Phaser.GameObjects.GameObject[],
+  glowColor = 0xf97316,
+): void {
   const x = (tx + 0.5) * TILE_SIZE;
   const y = (ty + 0.5) * TILE_SIZE;
-  const glow = scene.add.circle(x, y - 4, 24, 0xf97316, 0.16).setDepth(DEPTH.landmark - 1);
-  const core = scene.add.circle(x, y - 6, 10, 0xfacc15, 0.18).setDepth(DEPTH.landmark);
+  const glow = scene.add
+    .circle(x, y - 4, 34, glowColor, 0.16)
+    .setDepth(DEPTH.landmark - 1)
+    .setBlendMode(Phaser.BlendModes.ADD);
+  const core = scene.add
+    .circle(x, y - 6, 13, 0xfacc15, 0.22)
+    .setDepth(DEPTH.landmark)
+    .setBlendMode(Phaser.BlendModes.ADD);
   const sprite = scene.add.image(x, y, TEXTURE_KEYS.brazierProp).setDepth(DEPTH.landmark + 1);
   scene.tweens.add({
     targets: [glow, core],
-    scaleX: 1.16,
-    scaleY: 1.16,
-    alpha: 0.24,
+    scaleX: 1.18,
+    scaleY: 1.18,
+    alpha: 0.28,
     duration: Phaser.Math.Between(360, 560),
     yoyo: true,
     repeat: -1,
     ease: 'Sine.InOut',
   });
   out.push(glow, core, sprite);
+
+  // Live looping pixel fire VFX sprite from CodeManu Free VFX Pack!
+  if (scene.textures.exists('vfx_pixel_fire') && scene.anims.exists('vfx_pixel_fire')) {
+    const flame = scene.add
+      .sprite(x, y - 10, 'vfx_pixel_fire')
+      .setScale(0.45)
+      .setDepth(DEPTH.landmark + 2)
+      .setBlendMode(Phaser.BlendModes.ADD)
+      .setTint(glowColor === 0xf97316 ? 0xffffff : glowColor);
+    flame.play('vfx_pixel_fire');
+    out.push(flame);
+  }
 }
 
 function spawnBanner(scene: Phaser.Scene, tx: number, ty: number, out: Phaser.GameObjects.GameObject[]): void {
@@ -61,6 +86,23 @@ function spawnBanner(scene: Phaser.Scene, tx: number, ty: number, out: Phaser.Ga
     .image((tx + 0.5) * TILE_SIZE, (ty + 0.5) * TILE_SIZE, TEXTURE_KEYS.bannerProp)
     .setDepth(DEPTH.landmark + 1);
   out.push(img);
+}
+
+function spawnCrystalGlow(scene: Phaser.Scene, tx: number, ty: number, color: number, out: Phaser.GameObjects.GameObject[]): void {
+  const x = (tx + 0.5) * TILE_SIZE;
+  const y = (ty + 0.5) * TILE_SIZE;
+  const halo = scene.add.circle(x, y, 36, color, 0.16).setDepth(DEPTH.landmark).setBlendMode(Phaser.BlendModes.ADD);
+  scene.tweens.add({
+    targets: halo,
+    scaleX: 1.24,
+    scaleY: 1.24,
+    alpha: 0.26,
+    duration: Phaser.Math.Between(900, 1500),
+    yoyo: true,
+    repeat: -1,
+    ease: 'Sine.InOut',
+  });
+  out.push(halo);
 }
 
 function spawnMedievalProps(scene: Phaser.Scene, map: WorldMapData, out: Phaser.GameObjects.GameObject[]): void {
@@ -78,12 +120,26 @@ function spawnMedievalProps(scene: Phaser.Scene, map: WorldMapData, out: Phaser.
   } else if (map.zone === 'FIELD') {
     const sg = WORLD_CONFIG.field.southGate;
     const ng = WORLD_CONFIG.field.northBossGate;
-    spawnBrazier(scene, sg.tx - 2, sg.ty, out);
-    spawnBrazier(scene, sg.tx + 2, sg.ty, out);
-    spawnBrazier(scene, ng.tx - 2, ng.ty + 1, out);
-    spawnBrazier(scene, ng.tx + 2, ng.ty + 1, out);
+    const glowCol = map.biomeId === 'crystal_grotto' ? 0x38bdf8 : map.biomeId === 'frost_sanctum' ? 0x67e8f9 : 0xf97316;
+    spawnBrazier(scene, sg.tx - 2, sg.ty, out, glowCol);
+    spawnBrazier(scene, sg.tx + 2, sg.ty, out, glowCol);
+    spawnBrazier(scene, ng.tx - 2, ng.ty + 1, out, glowCol);
+    spawnBrazier(scene, ng.tx + 2, ng.ty + 1, out, glowCol);
     spawnBanner(scene, ng.tx - 3, ng.ty, out);
     spawnBanner(scene, ng.tx + 3, ng.ty, out);
+
+    // Extra roadside torch-braziers in dark caves & ruins for rich warm light islands!
+    if (map.biomeId === 'shadow_cavern' || map.biomeId === 'ashen_ruins') {
+      const roadTorches: Array<[number, number]> = [
+        [29, 44], [35, 44], [29, 30], [35, 30], [29, 18], [35, 18],
+      ];
+      for (const [bx, by] of roadTorches) spawnBrazier(scene, bx, by, out, 0xf97316);
+    } else if (map.biomeId === 'crystal_grotto') {
+      const gems: Array<[number, number, number]> = [
+        [28, 46, 0x38bdf8], [36, 42, 0xc084fc], [28, 30, 0xe879f9], [36, 26, 0x38bdf8], [28, 16, 0x67e8f9], [36, 14, 0xc084fc],
+      ];
+      for (const [gx, gy, c] of gems) spawnCrystalGlow(scene, gx, gy, c, out);
+    }
   } else {
     const braziers: Array<[number, number]> = [
       [6, 4], [17, 4], [6, 13], [17, 13],
@@ -102,9 +158,10 @@ export function renderWorld(scene: Phaser.Scene, map: WorldMapData): RenderedWor
     .setOrigin(0, 0)
     .setDepth(DEPTH.floor);
 
-  const biome = map.zone === 'FIELD' ? WORLD_CONFIG.field.biomes[map.biomeIndex] : WORLD_CONFIG.field.biomes[0];
+  const biome = BIOME_CONFIGS[map.biomeId] ?? BIOME_CONFIGS.emerald_forest;
   const overlayProps: Phaser.GameObjects.GameObject[] = [];
   const stoneKey = map.zone === 'TOWN' ? TEXTURE_KEYS.plazaCobble : TEXTURE_KEYS.floor;
+  const borderTiles = WORLD_CONFIG.field.borderTiles;
 
   rt.beginDraw();
   for (let row = 0; row < map.rows; row += 1) {
@@ -112,13 +169,24 @@ export function renderWorld(scene: Phaser.Scene, map: WorldMapData): RenderedWor
     for (let col = 0; col < map.cols; col += 1) {
       const px = col * TILE_SIZE;
       const kind = map.tiles[row][col];
-      if (kind === WorldTileKind.Grass || kind === WorldTileKind.Tree) {
-        const useFlower = kind === WorldTileKind.Grass && ((row * 73 + col * 31) % 13 < 3);
-        rt.batchDrawFrame(useFlower ? TEXTURE_KEYS.grassFlower : TEXTURE_KEYS.grassTile, undefined, px, py);
+      const isOuterBorder =
+        map.zone === 'FIELD' &&
+        (col < borderTiles || col >= map.cols - borderTiles || row < borderTiles || row >= map.rows - borderTiles);
+
+      if (map.zone === 'FIELD' && isOuterBorder && biome.id === 'azure_coast') {
+        rt.batchDrawFrame(biome.borderKey, undefined, px, py);
+      } else if (kind === WorldTileKind.Grass || kind === WorldTileKind.Tree) {
+        if (map.zone === 'FIELD') {
+          const useAlt = kind === WorldTileKind.Grass && ((row * 73 + col * 31) % 13 < 3);
+          rt.batchDrawFrame(useAlt ? biome.floorAltKey : biome.floorKey, undefined, px, py);
+        } else {
+          const useFlower = kind === WorldTileKind.Grass && ((row * 73 + col * 31) % 13 < 3);
+          rt.batchDrawFrame(useFlower ? TEXTURE_KEYS.grassFlower : TEXTURE_KEYS.grassTile, undefined, px, py);
+        }
       } else if (kind === WorldTileKind.Dirt) {
-        rt.batchDrawFrame(TEXTURE_KEYS.dirtPath, undefined, px, py);
+        rt.batchDrawFrame(map.zone === 'FIELD' ? biome.pathKey : TEXTURE_KEYS.dirtPath, undefined, px, py);
       } else if (kind === WorldTileKind.Stone || kind === WorldTileKind.Pillar) {
-        rt.batchDrawFrame(stoneKey, undefined, px, py);
+        rt.batchDrawFrame(map.zone === 'FIELD' ? biome.floorKey : stoneKey, undefined, px, py);
       } else if (kind === WorldTileKind.Wall) {
         rt.batchDrawFrame(TEXTURE_KEYS.wall, undefined, px, py);
       }
@@ -126,11 +194,7 @@ export function renderWorld(scene: Phaser.Scene, map: WorldMapData): RenderedWor
   }
   rt.endDraw();
 
-  if (map.zone === 'FIELD' && biome.grassTint !== 0xffffff) {
-    rt.setTint(biome.grassTint);
-  }
-
-  // Draw solid trees and mossy monoliths on top of floor layer
+  // Draw solid obstacles (trees, palms, stalagmites, quartz spires, lava obelisks, snow pines)
   const propsRt = scene.add
     .renderTexture(0, 0, worldW, worldH)
     .setOrigin(0, 0)
@@ -141,17 +205,23 @@ export function renderWorld(scene: Phaser.Scene, map: WorldMapData): RenderedWor
     const py = row * TILE_SIZE;
     for (let col = 0; col < map.cols; col += 1) {
       const kind = map.tiles[row][col];
+      const isOuterBorder =
+        map.zone === 'FIELD' &&
+        (col < borderTiles || col >= map.cols - borderTiles || row < borderTiles || row >= map.rows - borderTiles);
+
       if (kind === WorldTileKind.Tree) {
-        propsRt.batchDrawFrame(TEXTURE_KEYS.treeObstacle, undefined, col * TILE_SIZE, py);
+        if (map.zone === 'FIELD') {
+          if (isOuterBorder && biome.id === 'azure_coast') continue; // ocean water border!
+          propsRt.batchDrawFrame(isOuterBorder ? biome.borderKey : biome.treeKey, undefined, col * TILE_SIZE, py);
+        } else {
+          propsRt.batchDrawFrame(TEXTURE_KEYS.treeObstacle, undefined, col * TILE_SIZE, py);
+        }
       } else if (kind === WorldTileKind.Pillar) {
-        propsRt.batchDrawFrame(TEXTURE_KEYS.rockPillar, undefined, col * TILE_SIZE, py);
+        propsRt.batchDrawFrame(map.zone === 'FIELD' ? biome.pillarKey : TEXTURE_KEYS.rockPillar, undefined, col * TILE_SIZE, py);
       }
     }
   }
   propsRt.endDraw();
-  if (map.zone === 'FIELD' && biome.treeTint !== 0xffffff) {
-    propsRt.setTint(biome.treeTint);
-  }
   overlayProps.push(propsRt);
 
   spawnMedievalProps(scene, map, overlayProps);

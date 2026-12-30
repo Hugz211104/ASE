@@ -1,4 +1,5 @@
 import { WorldTileKind, type TileCoord, type ZoneId } from '../config/constants';
+import type { BiomeId } from '../config/environmentConfig';
 import { WORLD_CONFIG } from '../config/worldConfig';
 
 export interface WorldMapData {
@@ -8,6 +9,7 @@ export interface WorldMapData {
   tiles: WorldTileKind[][];
   solidGrid: boolean[][];
   biomeIndex: number;
+  biomeId: BiomeId;
   pathCoords: TileCoord[];
   oreSpots: TileCoord[];
   herbSpots: TileCoord[];
@@ -101,6 +103,7 @@ function generateTown(): WorldMapData {
     tiles,
     solidGrid: buildSolidGrid(tiles),
     biomeIndex: 0,
+    biomeId: 'emerald_forest',
     pathCoords: collectPathCoords(tiles),
     oreSpots: [],
     herbSpots: [],
@@ -108,7 +111,7 @@ function generateTown(): WorldMapData {
   };
 }
 
-function generateField(floor: number): WorldMapData {
+function generateField(floor: number, biomeId: BiomeId): WorldMapData {
   const cfg = WORLD_CONFIG.field;
   const { cols, rows, borderTiles } = cfg;
   const tiles = makeGrid(cols, rows, WorldTileKind.Grass);
@@ -228,6 +231,7 @@ function generateField(floor: number): WorldMapData {
     tiles,
     solidGrid: buildSolidGrid(tiles),
     biomeIndex,
+    biomeId,
     pathCoords: collectPathCoords(tiles),
     oreSpots,
     herbSpots,
@@ -235,7 +239,7 @@ function generateField(floor: number): WorldMapData {
   };
 }
 
-function generateBossArena(): WorldMapData {
+function generateBossArena(biomeId: BiomeId): WorldMapData {
   const cfg = WORLD_CONFIG.bossArena;
   const tiles = makeGrid(cfg.cols, cfg.rows, WorldTileKind.Stone);
   carveRect(tiles, 0, 0, cfg.cols - 1, 0, WorldTileKind.Wall);
@@ -252,6 +256,7 @@ function generateBossArena(): WorldMapData {
     tiles,
     solidGrid: buildSolidGrid(tiles),
     biomeIndex: 0,
+    biomeId,
     pathCoords: [],
     oreSpots: [],
     herbSpots: [],
@@ -259,8 +264,8 @@ function generateBossArena(): WorldMapData {
   };
 }
 
-export function generateWorldMap(zone: ZoneId, floor: number): WorldMapData {
+export function generateWorldMap(zone: ZoneId, floor: number, biomeId: BiomeId = 'emerald_forest'): WorldMapData {
   if (zone === 'TOWN') return generateTown();
-  if (zone === 'FIELD') return generateField(floor);
-  return generateBossArena();
+  if (zone === 'FIELD') return generateField(floor, biomeId);
+  return generateBossArena(biomeId);
 }

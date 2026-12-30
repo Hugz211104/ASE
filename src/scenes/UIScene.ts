@@ -2,8 +2,9 @@ import Phaser from 'phaser';
 import { AudioManager } from '../audio/AudioManager';
 import { BgmSynth } from '../audio/BgmSynth';
 import { SCENE_KEYS, type ZoneId } from '../config/constants';
+import { BIOME_CONFIGS, TIME_CONFIGS, WEATHER_CONFIGS, type EnvironmentState } from '../config/environmentConfig';
 import { EventBus, type BossStatsPayload, type ComboHitPayload, type MinimapUpdatePayload, type PlayerStatsPayload } from '../core/EventBus';
-import { t } from '../core/I18n';
+import { I18n, t } from '../core/I18n';
 import { BlacksmithOverlay } from '../ui/BlacksmithOverlay';
 import { FloorSelectOverlay } from '../ui/FloorSelectOverlay';
 import { InventoryOverlay } from '../ui/InventoryOverlay';
@@ -22,7 +23,7 @@ export class UIScene extends Phaser.Scene {
   private blacksmithOverlay!: BlacksmithOverlay;
   private floorSelectOverlay!: FloorSelectOverlay;
   private toastTimer?: number;
-  private lastZonePayload?: { zone: ZoneId; floor: number; biomeName: string };
+  private lastZonePayload?: { zone: ZoneId; floor: number; biomeName: string; env: EnvironmentState };
 
   private readonly onTabPrevent = (e: KeyboardEvent): void => {
     if (e.key === 'Tab') { e.preventDefault(); this.toggleModal('inventory'); }
@@ -159,12 +160,23 @@ export class UIScene extends Phaser.Scene {
     }
   }
 
-  private updateZoneLabel(p: { zone: ZoneId; floor: number; biomeName: string }): void {
-    const biomeTxt = p.zone === 'TOWN' ? t('biome.safe') : p.zone === 'BOSS_ARENA' ? t('biome.boss', { floor: p.floor }) : t(`biome.${(p.floor - 1) % 3}`);
-    this.saoHud.setZoneLabel(`${t(`zone.${p.zone}`)} • T${p.floor} • ${biomeTxt}`);
+  private updateZoneLabel(p: { zone: ZoneId; floor: number; biomeName: string; env: EnvironmentState }): void {
+    const isVi = I18n.getLang() === 'vi';
+    const bCfg = BIOME_CONFIGS[p.env.biomeId];
+    const tCfg = TIME_CONFIGS[p.env.timeOfDay];
+    const wCfg = WEATHER_CONFIGS[p.env.weather];
+    const locTxt =
+      p.zone === 'TOWN'
+        ? t('biome.safe')
+        : p.zone === 'BOSS_ARENA'
+          ? t('biome.boss', { floor: p.floor })
+          : `${bCfg.icon} ${isVi ? bCfg.nameVi : bCfg.nameEn}`;
+    const timeTxt = `${tCfg.icon} ${isVi ? tCfg.nameVi : tCfg.nameEn}`;
+    const weatherTxt = `${wCfg.icon} ${isVi ? wCfg.nameVi : wCfg.nameEn}`;
+    this.saoHud.setZoneLabel(`${t(`zone.${p.zone}`)} T${p.floor} • ${locTxt} • ${timeTxt} • ${weatherTxt}`);
   }
 
-  private handleZoneChanged(payload: { zone: ZoneId; floor: number; biomeName: string }): void {
+  private handleZoneChanged(payload: { zone: ZoneId; floor: number; biomeName: string; env: EnvironmentState }): void {
     this.lastZonePayload = payload;
     this.overlays.hideGameOver(); this.overlays.hidePause(); this.closeAllModals();
     this.updateZoneLabel(payload);

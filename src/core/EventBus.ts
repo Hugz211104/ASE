@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import type { ShrineKind } from '../config/arpgConfig';
 import type { TileCoord, ZoneId } from '../config/constants';
+import type { EnvironmentState } from '../config/environmentConfig';
 
 export interface PlayerStatsPayload {
   hp: number;
@@ -64,6 +65,7 @@ export interface TravelPayload {
   zone: ZoneId;
   floor?: number;
   spawnKey?: 'center' | 'north' | 'south';
+  envOverride?: Partial<EnvironmentState>;
 }
 
 export interface ComboHitPayload {
@@ -77,6 +79,7 @@ export interface GameEventMap {
     zone: ZoneId;
     floor: number;
     biomeName: string;
+    env: EnvironmentState;
   };
   'minimap:update': MinimapUpdatePayload;
   'player:stats': PlayerStatsPayload;

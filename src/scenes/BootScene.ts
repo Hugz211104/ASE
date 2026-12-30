@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { preloadVfxSprites, registerVfxAnimations } from '../combat/VfxSprites';
 import { SCENE_KEYS, TEXTURE_KEYS } from '../config/constants';
+import { generateBiomeTextures } from '../world/BiomeTextureGenerator';
 import {
   generateFallbackByKey,
   generateProceduralAlwaysTextures,
@@ -56,6 +57,7 @@ export class BootScene extends Phaser.Scene {
       }
     }
     generateProceduralAlwaysTextures(this);
+    generateBiomeTextures(this);
     registerVfxAnimations(this);
 
     this.scene.start(SCENE_KEYS.title);

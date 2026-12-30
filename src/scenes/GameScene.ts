@@ -8,6 +8,7 @@ import { VfxManager } from '../combat/VfxManager';
 import { ALL_RUNE_IDS } from '../config/arpgConfig';
 import { BALANCE } from '../config/balance';
 import { DEPTH, SCENE_KEYS } from '../config/constants';
+import { BIOME_CONFIGS } from '../config/environmentConfig';
 import { EventBus, type TravelPayload } from '../core/EventBus';
 import { t } from '../core/I18n';
 import { SaveSystem } from '../core/SaveSystem';
@@ -15,6 +16,7 @@ import { Player } from '../entities/Player';
 import { InventorySystem } from '../items/InventorySystem';
 import { rollEnemyDrops, rollGearItem } from '../items/ItemGenerator';
 import { LootDropManager } from '../items/LootDropManager';
+import { WeatherSystem } from '../world/WeatherSystem';
 import { ZoneManager } from '../world/ZoneManager';
 
 export class GameScene extends Phaser.Scene {
@@ -25,6 +27,7 @@ export class GameScene extends Phaser.Scene {
   private zones!: ZoneManager;
   private teleport!: TeleportChannel;
   private atmosphere!: AmbientAtmosphere;
+  private weather!: WeatherSystem;
   private hitstopPaused = false;
 
   private readonly onTravel = (payload: TravelPayload): void => {
@@ -75,6 +78,7 @@ export class GameScene extends Phaser.Scene {
       this.zones.loadZone('TOWN', this.zones.floor, 'center');
     });
     this.atmosphere = new AmbientAtmosphere(this);
+    this.weather = new WeatherSystem(this, this.vfx);
     this.zones.maxUnlockedFloor = InventorySystem.maxUnlockedFloor;
     this.zones.dualBladesUnlocked = InventorySystem.dualBladesUnlocked;
     this.zones.totalKills = InventorySystem.totalKills;
@@ -107,14 +111,13 @@ export class GameScene extends Phaser.Scene {
 
     this.zones.attach(this.player, {
       onZoneClear: () => { this.loot.clear(); },
-      onZoneChanged: (zone, floor) => {
+      onZoneChanged: (zone, floor, env, worldW, worldH) => {
         InventorySystem.currentFloor = floor;
+        const bCfg = BIOME_CONFIGS[env.biomeId];
         if (zone === 'TOWN') this.atmosphere.setPalette(0x90e0ef, 0x86efac);
         else if (zone === 'BOSS_ARENA') this.atmosphere.setPalette(0xff4d6d, 0xfacc15);
-        else {
-          const b = (floor - 1) % 3;
-          this.atmosphere.setPalette(b === 0 ? 0xa7f3d0 : b === 1 ? 0x67e8f9 : 0xfca5a5, 0xfef08a);
-        }
+        else this.atmosphere.setPalette(bCfg.ambientA, bCfg.ambientB);
+        this.weather.configure(env, zone, worldW, worldH);
         SaveSystem.saveSnapshot(InventorySystem.toSnapshot());
         this.syncPlayerFromInventory(false);
       },
@@ -229,6 +232,7 @@ export class GameScene extends Phaser.Scene {
     this.zones.update(dt, this.player);
     this.loot.update(dt, this.player);
     this.atmosphere.update(dt);
+    this.weather.update(dt, this.player, this.zones.getEnemies());
   }
 
   private cleanup(): void {
@@ -238,6 +242,7 @@ export class GameScene extends Phaser.Scene {
     EventBus.off('inventory:changed', this.onInventoryChanged);
     BgmSynth.stop();
     this.physics.world.resume();
+    this.weather.destroy();
     this.atmosphere.destroy();
     this.teleport.destroy();
     this.loot.destroy();

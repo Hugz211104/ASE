@@ -11,7 +11,18 @@ export type VfxSpriteKey =
   | 'vfx_heal_lotus'
   | 'vfx_electric_shield'
   | 'vfx_boss_explosion'
-  | 'vfx_pixel_explosion';
+  | 'vfx_pixel_explosion'
+  | 'vfx_tornado'
+  | 'vfx_wind_gust'
+  | 'vfx_water_splash'
+  | 'vfx_water_geyser'
+  | 'vfx_sky_lightning'
+  | 'vfx_frost_vortex'
+  | 'vfx_lava_pillar'
+  | 'vfx_mist_wisp'
+  | 'vfx_pixel_fire'
+  | 'vfx_constellation'
+  | 'vfx_sun_pillar';
 
 export interface VfxSheetSpec {
   readonly key: VfxSpriteKey;
@@ -20,9 +31,11 @@ export interface VfxSheetSpec {
   readonly frameHeight: number;
   readonly frames: number;
   readonly fps: number;
+  readonly loop?: boolean;
 }
 
 export const VFX_SPRITE_SHEETS: readonly VfxSheetSpec[] = [
+  // Combat VFX (10 sheets)
   { key: 'vfx_sword_slash', path: 'assets/vfx/vfx_sword_slash.png', frameWidth: 64, frameHeight: 48, frames: 8, fps: 32 },
   { key: 'vfx_seismic_slam', path: 'assets/vfx/vfx_seismic_slam.png', frameWidth: 96, frameHeight: 96, frames: 12, fps: 26 },
   { key: 'vfx_golden_quake', path: 'assets/vfx/vfx_golden_quake.png', frameWidth: 96, frameHeight: 96, frames: 13, fps: 26 },
@@ -33,6 +46,18 @@ export const VFX_SPRITE_SHEETS: readonly VfxSheetSpec[] = [
   { key: 'vfx_electric_shield', path: 'assets/vfx/vfx_electric_shield.png', frameWidth: 96, frameHeight: 96, frames: 14, fps: 28 },
   { key: 'vfx_boss_explosion', path: 'assets/vfx/vfx_boss_explosion.png', frameWidth: 96, frameHeight: 96, frames: 14, fps: 24 },
   { key: 'vfx_pixel_explosion', path: 'assets/vfx/vfx_pixel_explosion.png', frameWidth: 64, frameHeight: 64, frames: 7, fps: 22 },
+  // Environmental & Weather VFX (11 sheets)
+  { key: 'vfx_tornado', path: 'assets/vfx/vfx_tornado.png', frameWidth: 64, frameHeight: 64, frames: 9, fps: 14, loop: true },
+  { key: 'vfx_wind_gust', path: 'assets/vfx/vfx_wind_gust.png', frameWidth: 64, frameHeight: 64, frames: 9, fps: 18 },
+  { key: 'vfx_water_splash', path: 'assets/vfx/vfx_water_splash.png', frameWidth: 64, frameHeight: 64, frames: 10, fps: 18 },
+  { key: 'vfx_water_geyser', path: 'assets/vfx/vfx_water_geyser.png', frameWidth: 64, frameHeight: 64, frames: 13, fps: 18 },
+  { key: 'vfx_sky_lightning', path: 'assets/vfx/vfx_sky_lightning.png', frameWidth: 96, frameHeight: 96, frames: 12, fps: 24 },
+  { key: 'vfx_frost_vortex', path: 'assets/vfx/vfx_frost_vortex.png', frameWidth: 96, frameHeight: 96, frames: 14, fps: 18 },
+  { key: 'vfx_lava_pillar', path: 'assets/vfx/vfx_lava_pillar.png', frameWidth: 96, frameHeight: 96, frames: 14, fps: 20 },
+  { key: 'vfx_mist_wisp', path: 'assets/vfx/vfx_mist_wisp.png', frameWidth: 96, frameHeight: 96, frames: 14, fps: 14 },
+  { key: 'vfx_pixel_fire', path: 'assets/vfx/vfx_pixel_fire.png', frameWidth: 64, frameHeight: 64, frames: 12, fps: 16, loop: true },
+  { key: 'vfx_constellation', path: 'assets/vfx/vfx_constellation.png', frameWidth: 96, frameHeight: 96, frames: 14, fps: 16 },
+  { key: 'vfx_sun_pillar', path: 'assets/vfx/vfx_sun_pillar.png', frameWidth: 96, frameHeight: 96, frames: 14, fps: 15 },
 ];
 
 export function preloadVfxSprites(scene: Phaser.Scene): void {
@@ -52,7 +77,7 @@ export function registerVfxAnimations(scene: Phaser.Scene): void {
       key: s.key,
       frames: scene.anims.generateFrameNumbers(s.key, { start: 0, end: s.frames - 1 }),
       frameRate: s.fps,
-      repeat: 0,
+      repeat: s.loop ? -1 : 0,
     });
   }
 }
@@ -71,6 +96,7 @@ export interface PlayVfxSpriteOpts {
   depth?: number;
   additive?: boolean;
   frameRate?: number;
+  loop?: boolean;
 }
 
 export function playVfxSprite(
@@ -95,10 +121,16 @@ export function playVfxSprite(
   if (opts.additive) sp.setBlendMode(Phaser.BlendModes.ADD);
 
   activeSet.add(sp);
-  sp.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => {
-    activeSet.delete(sp);
-    if (sp.active) sp.destroy();
+  if (!opts.loop) {
+    sp.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => {
+      activeSet.delete(sp);
+      if (sp.active) sp.destroy();
+    });
+  }
+  sp.play({
+    key: opts.key,
+    ...(opts.frameRate ? { frameRate: opts.frameRate } : {}),
+    ...(opts.loop !== undefined ? { repeat: opts.loop ? -1 : 0 } : {}),
   });
-  sp.play(opts.frameRate ? { key: opts.key, frameRate: opts.frameRate } : opts.key);
   return sp;
 }

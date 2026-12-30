@@ -393,6 +393,24 @@ class SaoAudioManager {
     });
   }
 
+  playThunder(): void {
+    const r = this.ready('sfx');
+    if (!r) return;
+    const now = r.ctx.currentTime;
+    // Sharp lightning crack followed by deep rolling thunder rumble!
+    this.playNoiseBurst(r.ctx, r.out, now, 0.14, 2400, 0.28);
+    this.playNoiseBurst(r.ctx, r.out, now + 0.08, 0.85, 190, 0.32);
+    this.tone(r, 'sawtooth', 85, 28, now + 0.05, 0.72, 0.22);
+    this.tone(r, 'sine', 64, 24, now + 0.1, 0.88, 0.3);
+  }
+
+  playWindGust(): void {
+    const r = this.ready('sfx');
+    if (!r) return;
+    const now = r.ctx.currentTime;
+    this.playNoiseBurst(r.ctx, r.out, now, 0.55, 620, 0.14);
+  }
+
   private playNoiseBurst(ctx: AudioContext, out: AudioNode, t: number, dur: number, freq: number, vol: number): void {
     const n = Math.max(1, Math.floor(ctx.sampleRate * dur));
     const buf = ctx.createBuffer(1, n, ctx.sampleRate);

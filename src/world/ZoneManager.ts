@@ -5,6 +5,7 @@ import type { CombatSystem } from '../combat/CombatSystem';
 import type { VfxManager } from '../combat/VfxManager';
 import { DEPTH, TEXTURE_KEYS, TILE_SIZE, type EnemyKind, type ZoneId } from '../config/constants';
 import { ENEMY_BALANCE } from '../config/enemyBalance';
+import { BIOME_CONFIGS, rollRandomEnvironment, type EnvironmentState } from '../config/environmentConfig';
 import { WORLD_CONFIG } from '../config/worldConfig';
 import { EventBus, type TravelPayload } from '../core/EventBus';
 import { t } from '../core/I18n';
@@ -26,7 +27,7 @@ export interface ZoneCallbacks {
   onHarvest: (kind: HarvestKind, x: number, y: number, tx: number, ty: number) => void;
   isChestOpened: (floor: number, tx: number, ty: number) => boolean;
   onEnterTown: () => void;
-  onZoneChanged?: (zone: ZoneId, floor: number) => void;
+  onZoneChanged?: (zone: ZoneId, floor: number, env: EnvironmentState, worldW: number, worldH: number) => void;
   onZoneClear?: () => void;
   onTryPickupLoot: (player: Player) => boolean;
 }
@@ -37,6 +38,7 @@ export class ZoneManager {
   maxUnlockedFloor = 1;
   dualBladesUnlocked = false;
   totalKills = 0;
+  environment: EnvironmentState = { biomeId: 'emerald_forest', timeOfDay: 'day', weather: 'clear_sun' };
 
   private map?: WorldMapData;
   private rendered?: RenderedWorld;
@@ -70,14 +72,20 @@ export class ZoneManager {
     return list;
   }
 
-  loadZone(zone: ZoneId, floor: number, spawnKey: 'center' | 'north' | 'south' = 'center', withFade = true): void {
+  loadZone(
+    zone: ZoneId,
+    floor: number,
+    spawnKey: 'center' | 'north' | 'south' = 'center',
+    withFade = true,
+    envOverride?: Partial<EnvironmentState>,
+  ): void {
     if (this.transitioning) return;
-    if (!withFade) { this.buildZoneNow(zone, floor, spawnKey); return; }
+    if (!withFade) { this.buildZoneNow(zone, floor, spawnKey, envOverride); return; }
     this.transitioning = true;
     const cam = this.scene.cameras.main;
     cam.fadeOut(170, 7, 10, 18);
     cam.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
-      this.buildZoneNow(zone, floor, spawnKey);
+      this.buildZoneNow(zone, floor, spawnKey, envOverride);
       this.transitioning = false;
       cam.fadeIn(170, 7, 10, 18);
     });
@@ -102,11 +110,17 @@ export class ZoneManager {
     if (this.rendered) { for (const o of this.rendered.overlayProps) { this.scene.tweens.killTweensOf(o); o.destroy(); } this.rendered = undefined; }
   }
 
-  private buildZoneNow(zone: ZoneId, floor: number, spawnKey: 'center' | 'north' | 'south'): void {
+  private buildZoneNow(
+    zone: ZoneId,
+    floor: number,
+    spawnKey: 'center' | 'north' | 'south',
+    envOverride?: Partial<EnvironmentState>,
+  ): void {
     this.clearZone();
     this.zone = zone; this.floor = Math.max(1, floor);
     this.bossTriggered = false; this.bossCleared = false;
-    this.map = generateWorldMap(zone, this.floor);
+    this.environment = rollRandomEnvironment(this.floor, zone, envOverride);
+    this.map = generateWorldMap(zone, this.floor, this.environment.biomeId);
     this.rendered = renderWorld(this.scene, this.map);
     const worldW = this.map.cols * TILE_SIZE;
     const worldH = this.map.rows * TILE_SIZE;
@@ -129,7 +143,7 @@ export class ZoneManager {
       this.callbacks?.onEnterTown();
     } else if (zone === 'FIELD') {
       const f = WORLD_CONFIG.field;
-      biomeName = f.biomes[this.map.biomeIndex].name;
+      biomeName = BIOME_CONFIGS[this.environment.biomeId].nameEn;
       const sp = spawnKey === 'north' ? f.northBossGate : f.southGate;
       spawnX = (sp.tx + 0.5) * TILE_SIZE; spawnY = (sp.ty + (spawnKey === 'north' ? 2.2 : -1.8)) * TILE_SIZE;
       this.camps = new CampSpawner(this.scene, this.floor, this.vfx, (e, k, el) => { this.totalKills += 1; this.callbacks?.onEnemyKilled(e, k, el); });
@@ -161,8 +175,8 @@ export class ZoneManager {
       this.bindColliders(this.player);
     }
     BgmSynth.setPaused(false);
-    this.callbacks?.onZoneChanged?.(this.zone, this.floor);
-    EventBus.emit('zone:changed', { zone: this.zone, floor: this.floor, biomeName });
+    this.callbacks?.onZoneChanged?.(this.zone, this.floor, this.environment, worldW, worldH);
+    EventBus.emit('zone:changed', { zone: this.zone, floor: this.floor, biomeName, env: this.environment });
     this.emitMinimap();
   }
 
@@ -234,7 +248,9 @@ export class ZoneManager {
     return Boolean(this.harvest?.tryInteractF(player));
   }
 
-  handleTravel(payload: TravelPayload): void { this.loadZone(payload.zone, payload.floor ?? this.floor, payload.spawnKey ?? 'south'); }
+  handleTravel(payload: TravelPayload): void {
+    this.loadZone(payload.zone, payload.floor ?? this.floor, payload.spawnKey ?? 'south', true, payload.envOverride);
+  }
 
   update(deltaMs: number, player: Player): void {
     for (const i of this.interactables) i.update(deltaMs, player);
