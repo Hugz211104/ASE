@@ -1,6 +1,15 @@
 import { ALL_ASPECT_IDS, ALL_RUNE_IDS, ORB_COSTS, TALENT_NODES, xpRequiredForLevel } from '../config/arpgConfig';
 import { BALANCE } from '../config/balance';
 import { getUpgradeCost, ITEMS_CONFIG, MATERIAL_META, RARITY_META } from '../config/itemsConfig';
+import {
+  ALL_ACTIVE_SKILLS,
+  BOSS_DROP_SKILL_IDS,
+  DEFAULT_EQUIPPED_SKILLS,
+  MAX_SKILL_RANK,
+  SKILLS_BY_ID,
+  type ActiveSkillId,
+  type SkillSlotKey,
+} from '../config/skillsConfig';
 import { ALL_WEAPON_TYPES, inferWeaponType } from '../config/weaponsConfig';
 import { EventBus } from '../core/EventBus';
 import { createBasicWeapon, createSpecialItem, createStarterItems, isWeaponSlot, rollSubStatsForSlot } from './ItemGenerator';
@@ -103,6 +112,10 @@ class InventoryStore {
   xp = 0;
   talentPoints = 0;
   talents: TalentRanks = {};
+  learnedSkills = new Set<ActiveSkillId>(['gale_dash', 'quad_nova', 'crimson_tempest']);
+  equippedSkills: Record<SkillSlotKey, ActiveSkillId> = { ...DEFAULT_EQUIPPED_SKILLS };
+  skillScrolls: Partial<Record<ActiveSkillId, number>> = {};
+  skillRanks: Partial<Record<ActiveSkillId, number>> = { gale_dash: 1, quad_nova: 1, crimson_tempest: 1 };
   openedChests = new Set<string>();
   eliteCoreClaimedFloors = new Set<number>();
   bestFloor = 1;
@@ -135,6 +148,10 @@ class InventoryStore {
     this.xp = 0;
     this.talentPoints = 0;
     this.talents = {};
+    this.learnedSkills = new Set<ActiveSkillId>(['gale_dash', 'quad_nova', 'crimson_tempest']);
+    this.equippedSkills = { ...DEFAULT_EQUIPPED_SKILLS };
+    this.skillScrolls = {};
+    this.skillRanks = { gale_dash: 1, quad_nova: 1, crimson_tempest: 1 };
     this.openedChests.clear();
     this.eliteCoreClaimedFloors.clear();
     this.bestFloor = 1;
@@ -190,6 +207,35 @@ class InventoryStore {
         if (v > 0) this.talents[node.id] = Math.min(node.maxRank, v);
       }
     }
+    this.learnedSkills = new Set<ActiveSkillId>(['gale_dash', 'quad_nova', 'crimson_tempest']);
+    if (Array.isArray(snap.learnedSkills)) {
+      for (const sid of snap.learnedSkills) {
+        if (sid in SKILLS_BY_ID) this.learnedSkills.add(sid);
+      }
+    }
+    this.equippedSkills = { ...DEFAULT_EQUIPPED_SKILLS };
+    if (snap.equippedSkills) {
+      for (const k of ['q', 'e', 'r'] as SkillSlotKey[]) {
+        const sid = snap.equippedSkills[k];
+        if (sid && sid in SKILLS_BY_ID && SKILLS_BY_ID[sid].slot === k && this.learnedSkills.has(sid)) {
+          this.equippedSkills[k] = sid;
+        }
+      }
+    }
+    this.skillScrolls = {};
+    if (snap.skillScrolls && typeof snap.skillScrolls === 'object') {
+      for (const sk of ALL_ACTIVE_SKILLS) {
+        const q = Math.floor(Number(snap.skillScrolls[sk.id]) || 0);
+        if (q > 0) this.skillScrolls[sk.id] = q;
+      }
+    }
+    this.skillRanks = { gale_dash: 1, quad_nova: 1, crimson_tempest: 1 };
+    if (snap.skillRanks && typeof snap.skillRanks === 'object') {
+      for (const sid of this.learnedSkills) {
+        const rk = Math.floor(Number(snap.skillRanks[sid]) || 1);
+        this.skillRanks[sid] = Math.max(1, Math.min(MAX_SKILL_RANK, rk));
+      }
+    }
     this.tripMaterials = emptyMaterialBag();
     this.openedChests = new Set(Array.isArray(snap.openedChests) ? snap.openedChests.filter((k) => typeof k === 'string') : []);
     this.eliteCoreClaimedFloors.clear();
@@ -214,6 +260,10 @@ class InventoryStore {
       xp: this.xp,
       talentPoints: this.talentPoints,
       talents: { ...this.talents },
+      learnedSkills: [...this.learnedSkills],
+      equippedSkills: { ...this.equippedSkills },
+      skillScrolls: { ...this.skillScrolls },
+      skillRanks: { ...this.skillRanks },
       openedChests: [...this.openedChests],
       stats: { bestFloor: Math.max(this.bestFloor, this.maxUnlockedFloor), totalKills: this.totalKills },
     };
@@ -280,6 +330,66 @@ class InventoryStore {
     this.runes[id] = (this.runes[id] ?? 0) + qty;
     this.emitChanged();
     this.onPersist?.();
+  }
+
+  addSkillScroll(skillId: ActiveSkillId, qty = 1): void {
+    if (qty <= 0 || !(skillId in SKILLS_BY_ID)) return;
+    this.skillScrolls[skillId] = (this.skillScrolls[skillId] ?? 0) + qty;
+    this.emitChanged();
+    this.onPersist?.();
+  }
+
+  rollBossSkillScroll(): ActiveSkillId {
+    const unlearned = BOSS_DROP_SKILL_IDS.filter((id) => !this.learnedSkills.has(id));
+    if (unlearned.length > 0 && Math.random() < 0.85) {
+      return unlearned[Math.floor(Math.random() * unlearned.length)];
+    }
+    return BOSS_DROP_SKILL_IDS[Math.floor(Math.random() * BOSS_DROP_SKILL_IDS.length)];
+  }
+
+  getSkillRank(skillId: ActiveSkillId): number {
+    return this.learnedSkills.has(skillId) ? Math.max(1, this.skillRanks[skillId] ?? 1) : 0;
+  }
+
+  getTotalScrollCount(): number {
+    let n = 0;
+    for (const v of Object.values(this.skillScrolls)) n += v ?? 0;
+    return n;
+  }
+
+  useSkillScroll(skillId: ActiveSkillId): { ok: boolean; learned?: boolean; newRank?: number; reason?: string } {
+    const count = this.skillScrolls[skillId] ?? 0;
+    if (count <= 0) return { ok: false, reason: 'Không có Cuộn Sách kỹ năng này!' };
+    const cfg = SKILLS_BY_ID[skillId];
+    if (!this.learnedSkills.has(skillId)) {
+      this.skillScrolls[skillId] = count - 1;
+      if ((this.skillScrolls[skillId] ?? 0) <= 0) delete this.skillScrolls[skillId];
+      this.learnedSkills.add(skillId);
+      this.skillRanks[skillId] = 1;
+      this.equippedSkills[cfg.slot] = skillId; // Auto-equip newly learned Boss skill!
+      this.emitChanged();
+      this.onPersist?.();
+      return { ok: true, learned: true, newRank: 1 };
+    }
+    const curRank = this.skillRanks[skillId] ?? 1;
+    if (curRank >= MAX_SKILL_RANK) {
+      return { ok: false, reason: `Kỹ năng đã đạt Cấp Tối Đa (${MAX_SKILL_RANK})!` };
+    }
+    this.skillScrolls[skillId] = count - 1;
+    if ((this.skillScrolls[skillId] ?? 0) <= 0) delete this.skillScrolls[skillId];
+    this.skillRanks[skillId] = curRank + 1;
+    this.emitChanged();
+    this.onPersist?.();
+    return { ok: true, learned: false, newRank: curRank + 1 };
+  }
+
+  equipActiveSkill(skillId: ActiveSkillId): boolean {
+    if (!this.learnedSkills.has(skillId)) return false;
+    const cfg = SKILLS_BY_ID[skillId];
+    this.equippedSkills[cfg.slot] = skillId;
+    this.emitChanged();
+    this.onPersist?.();
+    return true;
   }
 
   socketRuneIntoItem(item: GearItem, runeId: RuneId): { ok: boolean; reason?: string } {

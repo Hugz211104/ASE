@@ -58,6 +58,7 @@ export class UIScene extends Phaser.Scene {
     window.addEventListener('keydown', this.onTabPrevent);
     this.input.keyboard?.on('keydown-ESC', this.handleEscKey, this);
     this.input.keyboard?.on('keydown-I', this.handleInvKey, this);
+    this.input.keyboard?.on('keydown-K', this.handleSkillsKey, this);
     this.input.keyboard?.on('keydown-M', this.handleMuteKey, this);
     this.input.keyboard?.on('keydown', this.unlockAudio, this);
     this.input.on('pointerdown', this.unlockAudio, this);
@@ -86,7 +87,32 @@ export class UIScene extends Phaser.Scene {
   update(_time: number, delta: number): void { this.saoHud.update(delta); }
   private unlockAudio(): void { AudioManager.unlock(); }
   private handleMuteKey(): void { AudioManager.unlock(); AudioManager.toggleMute(); this.saoHud.refreshMuteBadge(); }
-  private handleInvKey(): void { this.toggleModal('inventory'); }
+  private handleInvKey(): void {
+    if (this.overlays.isGameOver) return;
+    if (this.inventoryOverlay.isOpen && this.inventoryOverlay.currentTab === 'skills') {
+      this.inventoryOverlay.showTab('gear');
+      return;
+    }
+    if (!this.inventoryOverlay.isOpen) {
+      this.overlays.hidePause();
+      this.closeAllModals();
+      this.inventoryOverlay.showTab('gear');
+      this.setGamePaused(true);
+      return;
+    }
+    this.toggleModal('inventory', false);
+  }
+  private handleSkillsKey(): void {
+    if (this.overlays.isGameOver) return;
+    if (this.inventoryOverlay.isOpen && this.inventoryOverlay.currentTab === 'skills') {
+      this.toggleModal('inventory', false);
+      return;
+    }
+    this.overlays.hidePause();
+    this.closeAllModals();
+    this.inventoryOverlay.showTab('skills');
+    this.setGamePaused(true);
+  }
   private handleOpenInv(): void { this.toggleModal('inventory', true); }
   private handleOpenSmith(): void { this.toggleModal('blacksmith', true); }
   private handleOpenFloor(): void { this.toggleModal('floor', true); }
@@ -201,6 +227,7 @@ export class UIScene extends Phaser.Scene {
     window.removeEventListener('keydown', this.onTabPrevent);
     this.input.keyboard?.off('keydown-ESC', this.handleEscKey, this);
     this.input.keyboard?.off('keydown-I', this.handleInvKey, this);
+    this.input.keyboard?.off('keydown-K', this.handleSkillsKey, this);
     this.input.keyboard?.off('keydown-M', this.handleMuteKey, this);
     this.input.keyboard?.off('keydown', this.unlockAudio, this);
     this.input.off('pointerdown', this.unlockAudio, this);

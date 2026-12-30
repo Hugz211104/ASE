@@ -35,6 +35,10 @@ export interface PlayerActionHost {
   hasAspect(id: string): boolean;
   spawnAttackKick(angleRad: number, color: number): void;
   getEnemies(): readonly EnemyBase[];
+  getCursorWorldPos(): { x: number; y: number };
+  healFlat(amount: number, quiet?: boolean): number;
+  refillGuardFull(): void;
+  getMaxHp(): number;
   finishAction(): void;
 }
 

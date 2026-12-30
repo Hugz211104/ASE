@@ -41,6 +41,10 @@ export class ZoneManager {
   environment: EnvironmentState = { biomeId: 'emerald_forest', timeOfDay: 'day', weather: 'clear_sun' };
 
   private map?: WorldMapData;
+  private exploredGrid?: Uint8Array;
+  private exploredCount = 0;
+  private lastRevealTx = -999;
+  private lastRevealTy = -999;
   private rendered?: RenderedWorld;
   private camps?: CampSpawner;
   private harvest?: HarvestManager;
@@ -121,6 +125,10 @@ export class ZoneManager {
     this.bossTriggered = false; this.bossCleared = false;
     this.environment = rollRandomEnvironment(this.floor, zone, envOverride);
     this.map = generateWorldMap(zone, this.floor, this.environment.biomeId);
+    this.exploredGrid = zone === 'FIELD' ? new Uint8Array(this.map.cols * this.map.rows) : undefined;
+    this.exploredCount = 0;
+    this.lastRevealTx = -999;
+    this.lastRevealTy = -999;
     this.rendered = renderWorld(this.scene, this.map);
     const worldW = this.map.cols * TILE_SIZE;
     const worldH = this.map.rows * TILE_SIZE;
@@ -146,16 +154,27 @@ export class ZoneManager {
       biomeName = BIOME_CONFIGS[this.environment.biomeId].nameEn;
       const sp = spawnKey === 'north' ? f.northBossGate : f.southGate;
       spawnX = (sp.tx + 0.5) * TILE_SIZE; spawnY = (sp.ty + (spawnKey === 'north' ? 2.2 : -1.8)) * TILE_SIZE;
-      this.camps = new CampSpawner(this.scene, this.floor, this.vfx, (e, k, el) => { this.totalKills += 1; this.callbacks?.onEnemyKilled(e, k, el); });
+      this.camps = new CampSpawner(
+        this.scene,
+        this.floor,
+        this.vfx,
+        (e, k, el) => { this.totalKills += 1; this.callbacks?.onEnemyKilled(e, k, el); },
+        this.map.camps,
+      );
       this.harvest = new HarvestManager(
         this.scene, this.map, this.vfx,
         (k, x, y, tx, ty) => this.callbacks?.onHarvest(k, x, y, tx, ty),
         (tx, ty) => this.callbacks?.isChestOpened(this.floor, tx, ty) ?? false,
       );
-      this.fieldEvents = new FieldEventsManager(this.scene, this.floor, (gob) => {
-        this.totalKills += 1;
-        this.callbacks?.onGoblinKilled?.(gob);
-      });
+      this.fieldEvents = new FieldEventsManager(
+        this.scene,
+        this.floor,
+        (gob) => {
+          this.totalKills += 1;
+          this.callbacks?.onGoblinKilled?.(gob);
+        },
+        this.map.shrineSpots,
+      );
       this.interactables.push(
         new WorldPortal(this.scene, f.southGate.tx, f.southGate.ty, t('portal.to_town'), 0x22d3ee, () => { AudioManager.playPortalEnter(); this.loadZone('TOWN', this.floor, 'north'); }, false, true),
         new WorldPortal(this.scene, f.northBossGate.tx, f.northBossGate.ty, t('portal.boss_gate', { floor: this.floor }), 0xe63946, () => { AudioManager.playPortalEnter(); this.loadZone('BOSS_ARENA', this.floor, 'south'); }, false, true),
@@ -173,6 +192,7 @@ export class ZoneManager {
       this.player.setPosition(spawnX, spawnY); this.player.body.reset(spawnX, spawnY);
       this.scene.cameras.main.centerOn(spawnX, spawnY);
       this.bindColliders(this.player);
+      this.revealAroundPlayer(this.player);
     }
     BgmSynth.setPaused(false);
     this.callbacks?.onZoneChanged?.(this.zone, this.floor, this.environment, worldW, worldH);
@@ -259,17 +279,55 @@ export class ZoneManager {
     this.fieldEvents?.update(deltaMs, player, this.combat, this.vfx);
     if (this.zone === 'BOSS_ARENA' && !this.bossTriggered && player.hitboxCenterY <= WORLD_CONFIG.bossArena.triggerRow * TILE_SIZE) this.spawnBoss();
     if (this.boss?.alive) this.boss.update(deltaMs, player, this.combat, this.vfx);
+    if (this.zone === 'FIELD') this.revealAroundPlayer(player);
     if ((this.minimapTimerMs += deltaMs) >= WORLD_CONFIG.minimap.updateIntervalMs) { this.minimapTimerMs = 0; this.emitMinimap(); }
+  }
+
+  private revealAroundPlayer(player: Player): void {
+    if (!this.map || !this.exploredGrid) return;
+    const ptx = Math.floor(player.hitboxCenterX / TILE_SIZE);
+    const pty = Math.floor(player.hitboxCenterY / TILE_SIZE);
+    if (ptx === this.lastRevealTx && pty === this.lastRevealTy) return;
+    this.lastRevealTx = ptx;
+    this.lastRevealTy = pty;
+
+    const r = this.environment.timeOfDay === 'night' || BIOME_CONFIGS[this.environment.biomeId].isUnderground ? 7 : 9;
+    const r2 = r * r;
+    const { cols, rows } = this.map;
+    for (let dy = -r; dy <= r; dy += 1) {
+      const y = pty + dy;
+      if (y < 0 || y >= rows) continue;
+      const rowOff = y * cols;
+      for (let dx = -r; dx <= r; dx += 1) {
+        if (dx * dx + dy * dy > r2) continue;
+        const x = ptx + dx;
+        if (x < 0 || x >= cols) continue;
+        const idx = rowOff + x;
+        if (this.exploredGrid[idx] === 0) {
+          this.exploredGrid[idx] = 1;
+          this.exploredCount += 1;
+        }
+      }
+    }
   }
 
   private emitMinimap(): void {
     if (!this.map || !this.player) return;
+    const bCfg = BIOME_CONFIGS[this.environment.biomeId];
+    const totalTiles = Math.max(1, this.map.cols * this.map.rows);
+    const exploredPct = this.exploredGrid ? Math.min(100, Math.round((this.exploredCount / totalTiles) * 100)) : 100;
     EventBus.emit('minimap:update', {
+      mapId: this.map.mapId,
       zone: this.zone, cols: this.map.cols, rows: this.map.rows,
       playerTx: this.player.hitboxCenterX / TILE_SIZE, playerTy: this.player.hitboxCenterY / TILE_SIZE,
       pathCoords: this.map.pathCoords, camps: this.camps?.getMinimapCamps() ?? [], ores: this.harvest?.getMinimapOres() ?? [],
+      shrines: this.map.shrineSpots,
       townGate: this.zone === 'FIELD' ? { x: WORLD_CONFIG.field.southGate.tx, y: WORLD_CONFIG.field.southGate.ty } : undefined,
       bossGate: this.zone === 'FIELD' ? { x: WORLD_CONFIG.field.northBossGate.tx, y: WORLD_CONFIG.field.northBossGate.ty } : undefined,
+      exploredGrid: this.exploredGrid,
+      exploredPct,
+      biomeFloorColor: bCfg.minimapFloorColor,
+      biomePathColor: bCfg.minimapPathColor,
     });
   }
 

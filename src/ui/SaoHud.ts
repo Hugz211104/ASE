@@ -3,6 +3,7 @@ import { AudioManager } from '../audio/AudioManager';
 import { SHRINE_CONFIG, xpRequiredForLevel } from '../config/arpgConfig';
 import { BALANCE } from '../config/balance';
 import { RARITY_META } from '../config/itemsConfig';
+import { SKILLS_BY_ID, getSkillRankCdMult, type SkillSlotKey } from '../config/skillsConfig';
 import { getWeaponEvoStage, WEAPON_ARCHETYPES, WEAPON_EVO_META } from '../config/weaponsConfig';
 import type { BossStatsPayload, ComboHitPayload, PlayerStatsPayload } from '../core/EventBus';
 import { I18n, t } from '../core/I18n';
@@ -133,16 +134,19 @@ export class SaoHud {
         </div>`;
     }
 
-    // Update XP & Level row
+    // Update XP, Level, Talent & Boss Skill Scroll row
     const req = xpRequiredForLevel(InventorySystem.level);
     const pct = Math.min(100, Math.round((InventorySystem.xp / Math.max(1, req)) * 100));
     const tp = InventorySystem.talentPoints;
-    const tpHtml = tp > 0 ? `<span class="as-talent-pill">+${tp} THIÊN PHÚ [I]</span>` : '';
+    const scrolls = InventorySystem.getTotalScrollCount();
+    const tpHtml = tp > 0 ? `<span class="as-talent-pill">+${tp} TP [I]</span>` : '';
+    const scrollHtml = scrolls > 0 ? `<span class="as-scroll-pill">📜+${scrolls} [K]</span>` : '';
     this.xpRow.innerHTML = `
       <span style="color:#facc15">LV.${InventorySystem.level}</span>
       <div class="as-xp-track"><div class="as-xp-fill" style="width:${pct}%"></div></div>
       <span style="font-size:10px;color:#94a3b8">${InventorySystem.xp}/${req}</span>
-      ${tpHtml}`;
+      ${scrollHtml}${tpHtml}`;
+    if (this.lastStats) this.drawPlayerHud(this.lastStats);
   }
 
   showCombo(p: ComboHitPayload): void {
@@ -210,22 +214,31 @@ export class SaoHud {
       this.shrineEl.style.display = 'none';
     }
 
-    const setSlot = (idx: number, ready: boolean, ratio: number, readyLbl: string, cdSec: number, color: string): void => {
+    const isVi = I18n.getLang() === 'vi';
+    const cdrMult = 1 - Math.max(0, Math.min(0.55, InventorySystem.getComputedStats().cdr));
+    const renderSkillSlot = (idx: number, slot: SkillSlotKey, ready: boolean, ratio: number): void => {
+      const sid = InventorySystem.equippedSkills[slot];
+      const cfg = SKILLS_BY_ID[sid];
+      const rank = InventorySystem.getSkillRank(sid);
+      const maxCdSec = (cfg.cooldownMs * getSkillRankCdMult(rank) * cdrMult) / 1000;
+      const cdSec = ratio * maxCdSec;
+      let readyLbl = isVi ? cfg.shortVi : cfg.shortEn;
+      let color = cfg.color;
+      if (sid === 'crimson_tempest') {
+        readyLbl = s.dualBlades ? t('hud.r_dual') : t('hud.r_single');
+        color = s.dualBlades ? '#90e0ef' : '#ff4d6d';
+      }
+      const rankTag = rank > 1 ? `★${rank}` : '';
       const el = this.skEls[idx];
-      el.lbl.textContent = ready ? readyLbl : `${readyLbl.split(':')[0]} ${cdSec.toFixed(1)}s`;
+      el.lbl.textContent = ready ? `${readyLbl}${rankTag}` : `${slot.toUpperCase()} ${cdSec.toFixed(1)}s`;
       el.lbl.style.color = ready ? color : '#94a3b8';
       el.fill.style.width = `${Math.round((1 - ratio) * 100)}%`;
       el.fill.style.background = ready ? color : '#475569';
     };
 
-    setSlot(0, s.skillReady, s.skillCooldownRatio, t('hud.q'), (s.skillCooldownRatio * BALANCE.swordSkill.cooldownMs) / 1000, '#4cc9f0');
-    setSlot(1, s.skill2Ready, s.skill2CooldownRatio, t('hud.e'), (s.skill2CooldownRatio * BALANCE.swordSkill2.cooldownMs) / 1000, '#2ec4b6');
-    setSlot(
-      2, s.ultReady, s.ultCooldownRatio,
-      s.dualBlades ? t('hud.r_dual') : t('hud.r_single'),
-      (s.ultCooldownRatio * BALANCE.ultimate.cooldownMs) / 1000,
-      s.dualBlades ? '#90e0ef' : '#ff4d6d',
-    );
+    renderSkillSlot(0, 'q', s.skillReady, s.skillCooldownRatio);
+    renderSkillSlot(1, 'e', s.skill2Ready, s.skill2CooldownRatio);
+    renderSkillSlot(2, 'r', s.ultReady, s.ultCooldownRatio);
     const potEl = this.skEls[3];
     potEl.lbl.textContent = t('hud.pot', { n: s.potions });
     potEl.lbl.style.color = s.potionReady ? '#86efac' : '#94a3b8';

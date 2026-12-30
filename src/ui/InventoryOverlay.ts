@@ -2,6 +2,15 @@ import type Phaser from 'phaser';
 import { AudioManager } from '../audio/AudioManager';
 import { ALL_RUNE_IDS, LEGENDARY_ASPECTS, RUNES_CONFIG, TALENT_NODES } from '../config/arpgConfig';
 import { ITEMS_CONFIG, MATERIAL_META, RARITY_META } from '../config/itemsConfig';
+import {
+  ALL_ACTIVE_SKILLS,
+  MAX_SKILL_RANK,
+  SKILLS_BY_ID,
+  getSkillRankCdMult,
+  getSkillRankDamageMult,
+  type ActiveSkillId,
+  type SkillSlotKey,
+} from '../config/skillsConfig';
 import { getWeaponEvoStage, WEAPON_ARCHETYPES, WEAPON_EVO_META } from '../config/weaponsConfig';
 import { EventBus } from '../core/EventBus';
 import { I18n, t } from '../core/I18n';
@@ -13,11 +22,12 @@ import { getGearIconDataUrl, getRuneIconDataUrl } from '../items/WeaponSpriteRen
 import { bindClick, escHtml, getUiLayer } from './UiDom';
 
 type BagFilter = 'all' | 'weapon' | 'armor' | 'helm' | 'boots' | 'jewel';
+export type InventoryTab = 'gear' | 'skills' | 'talents' | 'materials';
 
 export class InventoryOverlay {
   private readonly root: HTMLDivElement;
   private open = false;
-  private tab: 'gear' | 'talents' | 'materials' = 'gear';
+  private tab: InventoryTab = 'gear';
   private filter: BagFilter = 'all';
   private selectedEquipSlot?: EquipSlot;
   private selectedBagId?: string;
@@ -30,7 +40,9 @@ export class InventoryOverlay {
   }
 
   get isOpen(): boolean { return this.open; }
+  get currentTab(): InventoryTab { return this.tab; }
   show(): void { this.open = true; this.root.style.display = 'flex'; this.render(); }
+  showTab(tab: InventoryTab): void { this.tab = tab; this.open = true; this.root.style.display = 'flex'; this.render(); }
   hide(): void { this.open = false; this.root.style.display = 'none'; }
   refreshIfOpen(): void { if (this.open) this.render(); }
 
@@ -285,6 +297,121 @@ export class InventoryOverlay {
     return `<div class="as-inv-shell">${leftHtml}${rightHtml}</div>`;
   }
 
+  private renderSkillsTab(): string {
+    const isVi = I18n.getLang() === 'vi';
+    const cdrMult = 1 - Math.max(0, Math.min(0.55, InventorySystem.getComputedStats().cdr));
+    const slots: Array<{ key: SkillSlotKey; title: string; accent: string }> = [
+      { key: 'q', title: isVi ? 'Ô [Q] — ĐỘT KÍCH / CƠ ĐỘNG' : 'SLOT [Q] — MOBILITY / STRIKE', accent: '#38bdf8' },
+      { key: 'e', title: isVi ? 'Ô [E] — DIỆN RỘNG / KHỐNG CHẾ' : 'SLOT [E] — AOE / CONTROL', accent: '#f97316' },
+      { key: 'r', title: isVi ? 'Ô [R] — TUYỆT KỸ TỐI THƯỢNG' : 'SLOT [R] — ULTIMATE', accent: '#facc15' },
+    ];
+
+    const loadoutHtml = slots.map(({ key }) => {
+      const sid = InventorySystem.equippedSkills[key];
+      const cfg = SKILLS_BY_ID[sid];
+      const rank = InventorySystem.getSkillRank(sid);
+      const cdSec = ((cfg.cooldownMs * getSkillRankCdMult(rank) * cdrMult) / 1000).toFixed(1);
+      return `
+        <div class="as-loadout-chip" style="border-color:${cfg.color}">
+          <span style="font-size:22px;line-height:1">${cfg.icon}</span>
+          <div style="flex:1;min-width:0">
+            <div style="font-size:10.5px;font-weight:800;color:#94a3b8">${isVi ? `ĐANG GẮN Ô [${key.toUpperCase()}]` : `ACTIVE [${key.toUpperCase()}]`} • CD ${cdSec}s</div>
+            <div style="font-size:13px;font-weight:800;color:${cfg.color};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">
+              ${escHtml(isVi ? cfg.nameVi : cfg.nameEn)} <span style="color:#fef08a">★${rank}/${MAX_SKILL_RANK}</span>
+            </div>
+          </div>
+        </div>`;
+    }).join('');
+
+    const ownedScrollEntries = (Object.entries(InventorySystem.skillScrolls) as Array<[ActiveSkillId, number]>)
+      .filter(([, qty]) => (qty ?? 0) > 0);
+    const scrollStripHtml = ownedScrollEntries.length > 0
+      ? `<div class="as-scroll-strip">
+           <b style="color:#f3e8ff">📜 ${isVi ? 'CUỘN SÁCH ĐANG CÓ:' : 'OWNED SCROLLS:'}</b>
+           ${ownedScrollEntries.map(([sid, qty]) => {
+             const cfg = SKILLS_BY_ID[sid];
+             const learned = InventorySystem.learnedSkills.has(sid);
+             const rank = InventorySystem.getSkillRank(sid);
+             const maxed = learned && rank >= MAX_SKILL_RANK;
+             const btnLbl = !learned
+               ? (isVi ? 'HỌC NGAY' : 'LEARN')
+               : maxed
+                 ? (isVi ? 'TỐI ĐA' : 'MAXED')
+                 : (isVi ? `NÂNG ★${rank + 1}` : `RANK ★${rank + 1}`);
+             return `<button class="as-btn ${maxed ? 'disabled' : 'purple'}" style="padding:3px 9px;font-size:11.5px" data-learn-skill="${sid}">
+               ${cfg.icon} ${escHtml(isVi ? cfg.nameVi : cfg.nameEn)} (×${qty}) — ${btnLbl}
+             </button>`;
+           }).join('')}
+         </div>`
+      : `<div class="as-scroll-strip" style="color:#cbd5e1">
+           <span>📜 ${isVi
+             ? 'Hạ <b>Boss Tầng</b> (100% rơi 1–2 Cuộn Sách), <b>Quái Tinh Anh</b> (35%) hoặc <b>Yêu Tinh Kho Báu</b> (45%) để học Tuyệt Kỹ mới & nâng cấp lên ★5!'
+             : 'Defeat <b>Floor Bosses</b> (guaranteed 1–2 Skill Scrolls), <b>Elites</b> (35%), or <b>Treasure Goblins</b> (45%) to unlock & rank up skills to ★5!'}</span>
+         </div>`;
+
+    const colsHtml = slots.map(({ key, title, accent }) => {
+      const cards = ALL_ACTIVE_SKILLS.filter((s) => s.slot === key).map((s) => {
+        const learned = InventorySystem.learnedSkills.has(s.id);
+        const equipped = InventorySystem.equippedSkills[key] === s.id;
+        const rank = InventorySystem.getSkillRank(s.id);
+        const scrolls = InventorySystem.skillScrolls[s.id] ?? 0;
+        const canUpgrade = learned && scrolls > 0 && rank < MAX_SKILL_RANK;
+        const canLearn = !learned && scrolls > 0;
+        const dmgBonusPct = Math.round((getSkillRankDamageMult(Math.max(1, rank)) - 1) * 100);
+        const cdSec = ((s.cooldownMs * getSkillRankCdMult(Math.max(1, rank)) * cdrMult) / 1000).toFixed(1);
+
+        const cls = `as-skill-card${equipped ? ' equipped' : canLearn ? ' learnable' : !learned ? ' locked' : ''}`;
+        const statusBadge = equipped
+          ? `<span class="as-evo-badge" style="color:#facc15">★${rank}/${MAX_SKILL_RANK}</span>`
+          : learned
+            ? `<span class="as-evo-badge" style="color:#38bdf8">★${rank}/${MAX_SKILL_RANK}</span>`
+            : scrolls > 0
+              ? `<span class="as-evo-badge" style="color:#c084fc">📜×${scrolls}</span>`
+              : `<span class="as-evo-badge" style="color:#64748b">🔒 ${isVi ? 'CHƯA HỌC' : 'LOCKED'}</span>`;
+
+        let actionHtml = '';
+        if (!learned) {
+          actionHtml = canLearn
+            ? `<button class="as-btn purple" style="padding:4px 8px;font-size:11.5px;flex:1" data-learn-skill="${s.id}">📜 ${isVi ? `DÙNG CUỘN SÁCH (×${scrolls})` : `LEARN SCROLL (×${scrolls})`}</button>`
+            : `<button class="as-btn disabled" style="padding:4px 8px;font-size:11px;flex:1" disabled>🔒 ${isVi ? 'HẠ BOSS RƠI CUỘN SÁCH' : 'DROP FROM BOSSES'}</button>`;
+        } else {
+          const eqBtn = equipped
+            ? `<button class="as-btn gold active" style="padding:4px 8px;font-size:11.5px;flex:1" disabled>✓ ${isVi ? `ĐANG TRANG BỊ [${key.toUpperCase()}]` : `EQUIPPED [${key.toUpperCase()}]`}</button>`
+            : `<button class="as-btn" style="padding:4px 8px;font-size:11.5px;flex:1" data-equip-skill="${s.id}">${isVi ? `TRANG BỊ Ô [${key.toUpperCase()}]` : `EQUIP [${key.toUpperCase()}]`}</button>`;
+          const upBtn = canUpgrade
+            ? `<button class="as-btn purple" style="padding:4px 8px;font-size:11.5px" data-learn-skill="${s.id}">⬆ ★${rank + 1} (×${scrolls})</button>`
+            : '';
+          actionHtml = `${eqBtn}${upBtn}`;
+        }
+
+        return `
+          <div class="${cls}" style="border-color:${learned ? `${s.color}99` : '#334155'}">
+            <div class="as-skill-hdr">
+              <div style="font-weight:800;font-size:13px;color:${s.color};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">
+                ${s.icon} ${escHtml(isVi ? s.nameVi : s.nameEn)}
+              </div>
+              ${statusBadge}
+            </div>
+            <div class="as-skill-desc">${escHtml(isVi ? s.descVi : s.descEn)}</div>
+            <div class="as-skill-meta">
+              <span>⏱ CD: <b style="color:#e2e8f0">${cdSec}s</b></span>
+              <span>${dmgBonusPct > 0 ? `<b style="color:#fde047">+${dmgBonusPct}% ST</b>` : s.starter ? (isVi ? 'Kỹ năng khởi đầu' : 'Starter') : (isVi ? 'Bí kíp Boss' : 'Boss Scroll')}</span>
+            </div>
+            <div class="as-skill-actions">${actionHtml}</div>
+          </div>`;
+      }).join('');
+
+      return `<div class="as-skill-col" style="border-color:${accent}66"><div class="as-sub" style="color:${accent};font-size:12px">${title}</div>${cards}</div>`;
+    }).join('');
+
+    return `
+      <div class="as-skill-shell">
+        <div class="as-skill-loadout">${loadoutHtml}</div>
+        ${scrollStripHtml}
+        <div class="as-skill-grid">${colsHtml}</div>
+      </div>`;
+  }
+
   private renderTalentsTab(): string {
     const isVi = I18n.getLang() === 'vi';
     const tp = InventorySystem.talentPoints;
@@ -373,7 +500,16 @@ export class InventoryOverlay {
   private render(): void {
     const tp = InventorySystem.talentPoints;
     const tpBadge = tp > 0 ? ` (+${tp})` : '';
-    const bodyHtml = this.tab === 'gear' ? this.renderGearTab() : this.tab === 'talents' ? this.renderTalentsTab() : this.renderMaterialsTab();
+    const scrollTotal = InventorySystem.getTotalScrollCount();
+    const scrollBadge = scrollTotal > 0 ? ` 📜+${scrollTotal}` : '';
+    const bodyHtml =
+      this.tab === 'gear'
+        ? this.renderGearTab()
+        : this.tab === 'skills'
+          ? this.renderSkillsTab()
+          : this.tab === 'talents'
+            ? this.renderTalentsTab()
+            : this.renderMaterialsTab();
 
     this.root.innerHTML = `
       <div class="as-modal">
@@ -381,6 +517,7 @@ export class InventoryOverlay {
           <div class="as-modal-title">${escHtml(t('inv.title'))}</div>
           <div class="as-tabs">
             <button class="as-btn ${this.tab === 'gear' ? 'active' : ''}" data-tab="gear">${escHtml(t('inv.tab_gear'))}</button>
+            <button class="as-btn purple ${this.tab === 'skills' ? 'active' : ''}" data-tab="skills">${escHtml(t('inv.tab_skills'))}${scrollBadge}</button>
             <button class="as-btn gold ${this.tab === 'talents' ? 'active' : ''}" data-tab="talents">${escHtml(t('inv.tab_talents'))}${tpBadge}</button>
             <button class="as-btn green ${this.tab === 'materials' ? 'active' : ''}" data-tab="materials">${escHtml(t('inv.tab_mat'))}</button>
             <button class="as-btn red" data-act="close">${escHtml(t('inv.close'))}</button>
@@ -391,8 +528,47 @@ export class InventoryOverlay {
 
     bindClick(this.root.querySelector('[data-act="close"]'), () => this.onClose());
     bindClick(this.root.querySelector('[data-tab="gear"]'), () => { this.tab = 'gear'; this.render(); });
+    bindClick(this.root.querySelector('[data-tab="skills"]'), () => { this.tab = 'skills'; this.render(); });
     bindClick(this.root.querySelector('[data-tab="talents"]'), () => { this.tab = 'talents'; this.render(); });
     bindClick(this.root.querySelector('[data-tab="materials"]'), () => { this.tab = 'materials'; this.render(); });
+
+    this.root.querySelectorAll<HTMLElement>('[data-learn-skill]').forEach((el) => {
+      bindClick(el, () => {
+        const sid = el.dataset.learnSkill as ActiveSkillId;
+        const cfg = SKILLS_BY_ID[sid];
+        const res = InventorySystem.useSkillScroll(sid);
+        if (!res.ok) {
+          EventBus.emit('ui:toast', { message: res.reason ?? 'Không thể dùng cuộn sách!', color: '#f87171' });
+          return;
+        }
+        AudioManager.playLevelUp();
+        const isVi = I18n.getLang() === 'vi';
+        const nm = isVi ? cfg.nameVi : cfg.nameEn;
+        EventBus.emit('ui:toast', {
+          message: res.learned
+            ? `📜 ${isVi ? `Đã lĩnh hội & gắn [${cfg.slot.toUpperCase()}]:` : `Learned & equipped [${cfg.slot.toUpperCase()}]:`} ${nm}!`
+            : `⬆ ${nm} ★${res.newRank}/${MAX_SKILL_RANK}!`,
+          color: cfg.color,
+        });
+        this.render();
+      });
+    });
+
+    this.root.querySelectorAll<HTMLElement>('[data-equip-skill]').forEach((el) => {
+      bindClick(el, () => {
+        const sid = el.dataset.equipSkill as ActiveSkillId;
+        if (InventorySystem.equipActiveSkill(sid)) {
+          const cfg = SKILLS_BY_ID[sid];
+          AudioManager.playChestOpen();
+          const isVi = I18n.getLang() === 'vi';
+          EventBus.emit('ui:toast', {
+            message: `✦ ${isVi ? `Đã trang bị ô [${cfg.slot.toUpperCase()}]:` : `Equipped [${cfg.slot.toUpperCase()}]:`} ${isVi ? cfg.nameVi : cfg.nameEn}`,
+            color: cfg.color,
+          });
+          this.render();
+        }
+      });
+    });
 
     this.root.querySelectorAll<HTMLElement>('[data-filter]').forEach((el) => {
       bindClick(el, () => { this.filter = el.dataset.filter as BagFilter; this.render(); });

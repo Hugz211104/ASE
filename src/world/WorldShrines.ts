@@ -3,7 +3,7 @@ import { AudioManager } from '../audio/AudioManager';
 import type { CombatSystem } from '../combat/CombatSystem';
 import type { VfxManager } from '../combat/VfxManager';
 import { SHRINE_CONFIG, type ShrineKind } from '../config/arpgConfig';
-import { DEPTH, TEXTURE_KEYS, TILE_SIZE } from '../config/constants';
+import { DEPTH, TEXTURE_KEYS, TILE_SIZE, type TileCoord } from '../config/constants';
 import { EventBus } from '../core/EventBus';
 import { I18n } from '../core/I18n';
 import { EnemyBase } from '../entities/EnemyBase';
@@ -97,12 +97,13 @@ export class FieldEventsManager {
     scene: Phaser.Scene,
     floor: number,
     private readonly onGoblinKilled: (goblin: EnemyBase) => void,
+    shrineSpots?: readonly TileCoord[],
   ) {
-    // Spawn 2 Diablo Shrines along scenic field quadrants
-    const spots: Array<[number, number]> = [
-      [18, 42],
-      [46, 22],
-    ];
+    // Spawn 2 Diablo Shrines at procedurally generated road junctions
+    const spots: Array<[number, number]> =
+      shrineSpots && shrineSpots.length > 0
+        ? shrineSpots.map((s) => [s.x, s.y])
+        : [[18, 42], [46, 22]];
     spots.forEach(([tx, ty], i) => {
       const kind = SHRINE_KINDS[(floor + i + Math.floor(Math.random() * 3)) % SHRINE_KINDS.length];
       const cfg = SHRINE_CONFIG[kind];

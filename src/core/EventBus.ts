@@ -49,6 +49,7 @@ export interface MinimapCampDot {
 }
 
 export interface MinimapUpdatePayload {
+  mapId?: string;
   zone: ZoneId;
   cols: number;
   rows: number;
@@ -57,8 +58,13 @@ export interface MinimapUpdatePayload {
   pathCoords: readonly TileCoord[];
   camps: readonly MinimapCampDot[];
   ores: readonly TileCoord[];
+  shrines?: readonly TileCoord[];
   townGate?: TileCoord;
   bossGate?: TileCoord;
+  exploredGrid?: Uint8Array;
+  exploredPct?: number;
+  biomeFloorColor?: number;
+  biomePathColor?: number;
 }
 
 export interface TravelPayload {

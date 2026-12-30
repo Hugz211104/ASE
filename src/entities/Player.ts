@@ -6,9 +6,11 @@ import type { VfxManager } from '../combat/VfxManager';
 import { SHRINE_CONFIG, type ShrineKind } from '../config/arpgConfig';
 import { BALANCE } from '../config/balance';
 import { DEPTH, TEXTURE_KEYS, type PlayerState, type ZoneId } from '../config/constants';
+import { getSkillRankCdMult, SKILLS_BY_ID, type SkillSlotKey } from '../config/skillsConfig';
 import { getWeaponEvoStage, WEAPON_ARCHETYPES, WEAPON_EVO_META, type WeaponEvoStage } from '../config/weaponsConfig';
 import { EventBus } from '../core/EventBus';
 import { StateMachine } from '../core/StateMachine';
+import { InventorySystem } from '../items/InventorySystem';
 import type { ComputedStats, GearItem, LegendaryAspectId, WeaponType } from '../items/ItemTypes';
 import { getItemWeaponType } from '../items/StatCalculator';
 import { ensureWeaponTexture } from '../items/WeaponSpriteRenderer';
@@ -233,7 +235,18 @@ export class Player extends Phaser.GameObjects.Container implements PlayerAction
     this.visualFx.spawnAttackKickDust(this.hitboxCenterX, this.hitboxCenterY, angleRad, color);
   }
   getEnemies(): readonly EnemyBase[] { return this.getEnemiesFn(); }
+  getMaxHp(): number { return this.maxHp; }
+  getCursorWorldPos(): { x: number; y: number } {
+    const wp = this.scene.input.activePointer.positionToCamera(this.scene.cameras.main) as Phaser.Math.Vector2;
+    return { x: wp.x, y: wp.y };
+  }
   refillGuardFull(): void { this.defense.refillFull(); }
+  private getSlotCdMs(slot: SkillSlotKey): number {
+    const sid = InventorySystem.equippedSkills[slot];
+    const base = SKILLS_BY_ID[sid].cooldownMs;
+    const rkMult = getSkillRankCdMult(InventorySystem.getSkillRank(sid));
+    return base * rkMult * this.cdMult();
+  }
   finishAction(): void { this.fsm.transition('IDLE'); }
   forceEmitStats(): void { this.emitStats(true); }
   getAimAngle(): number {
@@ -263,9 +276,9 @@ export class Player extends Phaser.GameObjects.Container implements PlayerAction
         onUpdate: (_c, dt) => this.actions.updateDash(this, dt),
       })
       .addState(k('PARRY'), { onEnter: () => { this.parryCooldownMs = BALANCE.parry.cooldownMs; this.actions.enterParry(this); this.emitStats(true); }, onExit: () => this.sword.clearTint(), onUpdate: (_c, dt) => this.actions.updateParry(this, dt) })
-      .addState(k('SWORD_SKILL'), { onEnter: () => { this.skillCooldownMs = BALANCE.swordSkill.cooldownMs * this.cdMult(); this.invulnMs = Math.max(this.invulnMs, BALANCE.swordSkill.windupMs + BALANCE.swordSkill.dashMs); this.actions.skills.enterSonicLeap(this); this.emitStats(true); }, onExit: () => this.visual.clearTint(), onUpdate: (_c, dt) => this.actions.skills.updateSonicLeap(this, dt) })
-      .addState(k('SKILL2'), { onEnter: () => { this.skill2CooldownMs = BALANCE.swordSkill2.cooldownMs * this.cdMult(); this.invulnMs = Math.max(this.invulnMs, BALANCE.swordSkill2.windupMs + 160); this.actions.skills.enterHorizontalSquare(this); this.emitStats(true); }, onExit: () => this.visual.clearTint(), onUpdate: (_c, dt) => this.actions.skills.updateHorizontalSquare(this, dt) })
-      .addState(k('ULTIMATE'), { onEnter: () => { this.ultCooldownMs = BALANCE.ultimate.cooldownMs * this.cdMult(); if (!this.dualBlades) this.invulnMs = Math.max(this.invulnMs, BALANCE.ultimate.vorpal.windupMs + BALANCE.ultimate.vorpal.dashMs); this.actions.skills.enterUltimate(this); this.emitStats(true); }, onExit: () => { this.visual.clearTint(); this.sword.setScale(this.mainBaseScale).clearTint(); this.offSword.setScale(this.offBaseScale).clearTint(); }, onUpdate: (_c, dt) => this.actions.skills.updateUltimate(this, dt) })
+      .addState(k('SWORD_SKILL'), { onEnter: () => { this.skillCooldownMs = this.getSlotCdMs('q'); this.invulnMs = Math.max(this.invulnMs, BALANCE.swordSkill.windupMs + BALANCE.swordSkill.dashMs); this.actions.skills.enterSonicLeap(this); this.emitStats(true); }, onExit: () => this.visual.clearTint(), onUpdate: (_c, dt) => this.actions.skills.updateSonicLeap(this, dt) })
+      .addState(k('SKILL2'), { onEnter: () => { this.skill2CooldownMs = this.getSlotCdMs('e'); this.invulnMs = Math.max(this.invulnMs, BALANCE.swordSkill2.windupMs + 160); this.actions.skills.enterHorizontalSquare(this); this.emitStats(true); }, onExit: () => this.visual.clearTint(), onUpdate: (_c, dt) => this.actions.skills.updateHorizontalSquare(this, dt) })
+      .addState(k('ULTIMATE'), { onEnter: () => { this.ultCooldownMs = this.getSlotCdMs('r'); if (!this.dualBlades) this.invulnMs = Math.max(this.invulnMs, BALANCE.ultimate.vorpal.windupMs + BALANCE.ultimate.vorpal.dashMs); this.actions.skills.enterUltimate(this); this.emitStats(true); }, onExit: () => { this.visual.clearTint(); this.sword.setScale(this.mainBaseScale).clearTint(); this.offSword.setScale(this.offBaseScale).clearTint(); }, onUpdate: (_c, dt) => this.actions.skills.updateUltimate(this, dt) })
       .addState(k('GUARD_BREAK'), { onEnter: () => { this.stateTimerMs = BALANCE.block.breakStunMs; this.animator.setBaseTint(0xf4c542); this.animator.setStretchPose(0, 1.18, 0.84); this.visualFx.spawnGuardBreakShards(this.hitboxCenterX, this.hitboxCenterY); this.body.setVelocity(this.kbVx, this.kbVy); }, onExit: () => this.animator.setBaseTint(undefined), onUpdate: (_c, dt) => { this.body.setVelocity(this.body.velocity.x * 0.9, this.body.velocity.y * 0.9); if ((this.stateTimerMs -= dt) <= 0) this.fsm.transition('IDLE'); } })
       .addState(k('HURT'), { onEnter: () => { this.stateTimerMs = BALANCE.player.hurtDurationMs; this.animator.triggerFlash(110, 0xff4d6d); this.animator.setStretchPose(this.kbVx >= 0 ? 14 : -14, 1.2, 0.82); this.body.setVelocity(this.kbVx, this.kbVy); }, onExit: () => this.visual.clearTint(), onUpdate: (_c, dt) => { this.body.setVelocity(this.body.velocity.x * 0.88, this.body.velocity.y * 0.88); if ((this.stateTimerMs -= dt) <= 0) this.fsm.transition('IDLE'); } })
       .addState(k('DEAD'), { onEnter: () => { this.body.setVelocity(0, 0); this.visual.setVisible(false); this.sword.setVisible(false); this.offSword.setVisible(false); this.vfx.spawnShatter(this.hitboxCenterX, this.hitboxCenterY, 24); AudioManager.playShatter(true); const lostSummary = this.hooks?.onDeathLoss() ?? ''; EventBus.emit('player:died', { floor: this.currentFloor, zone: this.currentZone, totalKills: this.totalKills, lostSummary }); this.emitStats(true); } });
@@ -431,15 +444,15 @@ export class Player extends Phaser.GameObjects.Container implements PlayerAction
 
   private emitStats(force: boolean): void {
     if (!force && this.lastStatsEmitMs < 50) return;
-    this.lastStatsEmitMs = 0; const cm = this.cdMult();
+    this.lastStatsEmitMs = 0;
     EventBus.emit('player:stats', {
       hp: this.hp, maxHp: this.maxHp, atk: this.atk, critChance: this.getCritChance(), cdr: this.cdr,
       potions: this.potions, maxPotions: BALANCE.potion.maxCount,
       potionCooldownRatio: Math.min(1, this.potionCooldownMs / BALANCE.potion.cooldownMs), potionReady: this.potionCooldownMs <= 0 && this.potions > 0,
       guard: Math.round(this.defense.guard), maxGuard: this.defense.maxGuard, guardBroken: this.defense.isBroken,
-      skillCooldownRatio: Math.min(1, this.skillCooldownMs / (BALANCE.swordSkill.cooldownMs * cm)), skillReady: this.skillCooldownMs <= 0,
-      skill2CooldownRatio: Math.min(1, this.skill2CooldownMs / (BALANCE.swordSkill2.cooldownMs * cm)), skill2Ready: this.skill2CooldownMs <= 0,
-      ultCooldownRatio: Math.min(1, this.ultCooldownMs / (BALANCE.ultimate.cooldownMs * cm)), ultReady: this.ultCooldownMs <= 0,
+      skillCooldownRatio: Math.min(1, this.skillCooldownMs / Math.max(1, this.getSlotCdMs('q'))), skillReady: this.skillCooldownMs <= 0,
+      skill2CooldownRatio: Math.min(1, this.skill2CooldownMs / Math.max(1, this.getSlotCdMs('e'))), skill2Ready: this.skill2CooldownMs <= 0,
+      ultCooldownRatio: Math.min(1, this.ultCooldownMs / Math.max(1, this.getSlotCdMs('r'))), ultReady: this.ultCooldownMs <= 0,
       parryReady: this.parryCooldownMs <= 0, dualBlades: this.dualBlades, dead: this.isDead,
       zone: this.currentZone, floor: this.currentFloor, playerName: BALANCE.player.name, totalKills: this.totalKills,
       shrineKind: this.activeShrine ?? undefined,

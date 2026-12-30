@@ -349,6 +349,8 @@
 .as-bag-icon img { max-width: 100%; max-height: 26px; }
 .as-evo-badge {
   display: inline-block;
+  white-space: nowrap;
+  flex-shrink: 0;
   font-size: 10.5px;
   font-weight: 800;
   padding: 1px 6px;
@@ -696,4 +698,108 @@
   flex-direction: column;
   justify-content: space-between;
   gap: 8px;
+}
+
+/* Boss Skill Grimoire & Scrolls */
+.as-scroll-pill {
+  background: rgba(192, 132, 252, 0.25);
+  border: 1px solid #c084fc;
+  color: #f3e8ff;
+  border-radius: 4px;
+  padding: 1px 6px;
+  font-size: 10.5px;
+  font-weight: 800;
+  animation: as-pulse 0.9s infinite alternate;
+}
+.as-skill-shell {
+  width: 940px;
+  max-width: 94vw;
+  max-height: 76vh;
+  overflow-y: auto;
+}
+.as-skill-loadout {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.as-loadout-chip {
+  background: rgba(15, 25, 48, 0.95);
+  border: 1.5px solid #334155;
+  border-radius: 7px;
+  padding: 7px 10px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.as-scroll-strip {
+  background: linear-gradient(90deg, rgba(192, 132, 252, 0.16), rgba(250, 204, 21, 0.12));
+  border: 1px solid rgba(192, 132, 252, 0.45);
+  border-radius: 7px;
+  padding: 7px 11px;
+  margin-bottom: 10px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 12px;
+}
+.as-skill-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+.as-skill-col {
+  background: rgba(11, 19, 36, 0.92);
+  border: 1.5px solid #334155;
+  border-radius: 8px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.as-skill-card {
+  background: rgba(17, 28, 52, 0.94);
+  border: 1.5px solid #334155;
+  border-radius: 7px;
+  padding: 8px 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  transition: border-color 0.12s, box-shadow 0.12s;
+}
+.as-skill-card.equipped {
+  border-color: #facc15 !important;
+  box-shadow: 0 0 12px rgba(250, 204, 21, 0.28), inset 0 0 10px rgba(250, 204, 21, 0.1);
+}
+.as-skill-card.learnable {
+  border-color: #c084fc !important;
+  box-shadow: 0 0 14px rgba(192, 132, 252, 0.34);
+}
+.as-skill-card.locked {
+  opacity: 0.72;
+  background: rgba(12, 18, 34, 0.85);
+}
+.as-skill-hdr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.as-skill-desc {
+  font-size: 11.5px;
+  line-height: 1.38;
+  color: #cbd5e1;
+}
+.as-skill-meta {
+  font-size: 11px;
+  color: #94a3b8;
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+}
+.as-skill-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 2px;
 }

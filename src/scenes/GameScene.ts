@@ -130,6 +130,9 @@ export class GameScene extends Phaser.Scene {
         for (const m of drop.materials) this.loot.spawnMaterial(enemy.hitboxCenterX, enemy.hitboxCenterY, m.id, m.qty);
         if (drop.gear) this.loot.spawnGear(enemy.hitboxCenterX, enemy.hitboxCenterY, drop.gear);
         if (drop.rune) this.loot.spawnRune(enemy.hitboxCenterX, enemy.hitboxCenterY, drop.rune);
+        if (isElite && Math.random() < 0.35) {
+          this.loot.spawnSkillScroll(enemy.hitboxCenterX, enemy.hitboxCenterY, InventorySystem.rollBossSkillScroll());
+        }
         const baseXp = isElite ? 85 : kind === 'shield' ? 36 : 22;
         this.grantXp(Math.round(baseXp * (1 + (this.zones.floor - 1) * 0.35)));
         if (isElite) EventBus.emit('ui:toast', { message: t('toast.elite_down'), color: '#c084fc' });
@@ -145,6 +148,9 @@ export class GameScene extends Phaser.Scene {
         this.loot.spawnGear(gob.hitboxCenterX, gob.hitboxCenterY, rollGearItem(this.zones.floor, 'rare', undefined, undefined, mf));
         this.loot.spawnRune(gob.hitboxCenterX, gob.hitboxCenterY, ALL_RUNE_IDS[Math.floor(Math.random() * ALL_RUNE_IDS.length)]);
         this.loot.spawnRune(gob.hitboxCenterX, gob.hitboxCenterY, ALL_RUNE_IDS[Math.floor(Math.random() * ALL_RUNE_IDS.length)]);
+        if (Math.random() < 0.45) {
+          this.loot.spawnSkillScroll(gob.hitboxCenterX, gob.hitboxCenterY, InventorySystem.rollBossSkillScroll());
+        }
         this.loot.spawnMaterial(gob.hitboxCenterX, gob.hitboxCenterY, 'crystal_shard', 3);
         this.loot.spawnMaterial(gob.hitboxCenterX, gob.hitboxCenterY, 'iron_ore', 6);
         this.grantXp(Math.round(115 * (1 + (this.zones.floor - 1) * 0.35)));
@@ -162,6 +168,11 @@ export class GameScene extends Phaser.Scene {
         this.loot.spawnMaterial(boss.hitboxCenterX, boss.hitboxCenterY, 'boss_core', coreQty);
         this.loot.spawnGear(boss.hitboxCenterX, boss.hitboxCenterY, rollGearItem(floor, Math.random() < 0.45 ? 'legendary' : 'epic', undefined, undefined, mf));
         this.loot.spawnRune(boss.hitboxCenterX, boss.hitboxCenterY, ALL_RUNE_IDS[Math.floor(Math.random() * ALL_RUNE_IDS.length)]);
+        // Boss GUARANTEES dropping a Skill Scroll (2 scrolls on Floor 2+ chance)!
+        this.loot.spawnSkillScroll(boss.hitboxCenterX, boss.hitboxCenterY, InventorySystem.rollBossSkillScroll());
+        if (floor >= 2 && Math.random() < 0.4) {
+          this.loot.spawnSkillScroll(boss.hitboxCenterX + 18, boss.hitboxCenterY, InventorySystem.rollBossSkillScroll());
+        }
         this.grantXp(Math.round(240 * (1 + (floor - 1) * 0.4)));
         SaveSystem.saveSnapshot(InventorySystem.toSnapshot());
         this.syncPlayerFromInventory(false);

@@ -35,8 +35,8 @@ const DICT: Record<string, { vi: string; en: string }> = {
   'hud.r_dual': { vi: 'R:LIÊN TRẢM', en: 'R:FLURRY' },
   'hud.pot': { vi: '1:MÁU({n})', en: '1:POT({n})' },
   'hud.controls': {
-    vi: 'WASD:Đi | LMB/J:Đánh | RMB:Phản đòn | M4/C:Đỡ | Q/E/R:Chiêu | 1:Máu | Space:Lướt | F:Dùng | I/Tab:Túi | T:Làng | ESC',
-    en: 'WASD:Move | LMB/J:Atk | RMB:Parry | M4/C:Block | Q/E/R:Skills | 1:Pot | Space:Dash | F:Use | I/Tab:Bag | T:Town | ESC',
+    vi: 'WASD:Đi | LMB/J:Đánh | RMB:Phản đòn | M4/C:Đỡ | Q/E/R:Chiêu | 1:Máu | Space:Lướt | F:Dùng | I:Túi | K:Kỹ Năng | T:Làng | ESC',
+    en: 'WASD:Move | LMB/J:Atk | RMB:Parry | M4/C:Block | Q/E/R:Skills | 1:Pot | Space:Dash | F:Use | I:Bag | K:Skills | T:Town | ESC',
   },
   'minimap.town': { vi: 'THỊ TRẤN', en: 'TOWN' },
   'minimap.field': { vi: 'CÁNH ĐỒNG 64x64', en: 'FIELD 64x64' },
@@ -122,6 +122,7 @@ const DICT: Record<string, { vi: string; en: string }> = {
   'inv.title': { vi: 'TÚI ĐỒ & TRANG BỊ', en: 'INVENTORY & EQUIPMENT' },
   'inv.close': { vi: 'ĐÓNG', en: 'CLOSE' },
   'inv.tab_gear': { vi: 'TRANG BỊ', en: 'GEAR' },
+  'inv.tab_skills': { vi: 'KỸ NĂNG [K]', en: 'SKILLS [K]' },
   'inv.tab_talents': { vi: 'THIÊN PHÚ', en: 'TALENTS' },
   'inv.tab_mat': { vi: 'NGỌC & NGUYÊN LIỆU', en: 'RUNES & MATS' },
   'inv.filter_all': { vi: 'Tất Cả', en: 'All' },

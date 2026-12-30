@@ -33,11 +33,12 @@ export class CampSpawner {
     floor: number,
     private readonly vfx: VfxManager,
     private readonly onEnemyKilled: (enemy: EnemyBase, kind: EnemyKind, isElite: boolean) => void,
+    camps: readonly CampConfig[] = WORLD_CONFIG.field.camps,
   ) {
     this.enemiesGroup = scene.physics.add.group({ allowGravity: false });
     this.floorScale = 1 + (Math.max(1, floor) - 1) * ENEMY_BALANCE.floorScalePerFloor;
 
-    for (const camp of WORLD_CONFIG.field.camps) {
+    for (const camp of camps) {
       const homeX = (camp.tx + 0.5) * TILE_SIZE;
       const homeY = (camp.ty + 0.5) * TILE_SIZE;
       const total = camp.members.length;

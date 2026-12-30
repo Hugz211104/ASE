@@ -1,3 +1,5 @@
+import type { ActiveSkillId, SkillSlotKey } from '../config/skillsConfig';
+
 export type MaterialId =
   | 'iron_ore'
   | 'monster_fang'
@@ -156,6 +158,10 @@ export interface SaveSnapshot {
   xp?: number;
   talentPoints?: number;
   talents?: TalentRanks;
+  learnedSkills?: ActiveSkillId[];
+  equippedSkills?: Record<SkillSlotKey, ActiveSkillId>;
+  skillScrolls?: Partial<Record<ActiveSkillId, number>>;
+  skillRanks?: Partial<Record<ActiveSkillId, number>>;
   openedChests?: string[];
   stats: {
     bestFloor: number;

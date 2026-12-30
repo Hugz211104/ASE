@@ -8,8 +8,11 @@ vi.mock('../core/EventBus', () => ({
   },
 }));
 
+import { WorldTileKind } from '../config/constants';
 import { getUpgradeCost } from '../config/itemsConfig';
 import { ALL_WEAPON_TYPES, getWeaponEvoStage, inferWeaponType } from '../config/weaponsConfig';
+import { WORLD_CONFIG } from '../config/worldConfig';
+import { generateWorldMap } from '../world/WorldMapGenerator';
 import { InventorySystem } from './InventorySystem';
 import { createSpecialItem } from './ItemGenerator';
 import type { GearItem, SaveSnapshot } from './ItemTypes';
@@ -202,5 +205,71 @@ describe('InventorySystem & Economy Logic', () => {
     expect(InventorySystem.talentPoints).toBeGreaterThanOrEqual(1);
     expect(InventorySystem.spendTalent('brutal_might')).toBe(true);
     expect(InventorySystem.resetTalents()).toBe(true);
+  });
+
+  it('generates randomized organic road networks with 5 camps, shrines, chests, and reachable portals', () => {
+    const mapA = generateWorldMap('FIELD', 1, 'emerald_forest', 101);
+    const mapB = generateWorldMap('FIELD', 1, 'emerald_forest', 99991);
+
+    expect(mapA.camps).toHaveLength(5);
+    expect(mapA.shrineSpots).toHaveLength(2);
+    expect(mapA.chestSpots).toHaveLength(2);
+    expect(mapA.mapId).not.toBe(mapB.mapId);
+
+    // Every portal, camp center, shrine, and chest tile must be walkable (non-solid)
+    const isWalkable = (m: typeof mapA, tx: number, ty: number) => m.solidGrid[ty]?.[tx] === false;
+
+    expect(isWalkable(mapA, WORLD_CONFIG.field.southGate.tx, WORLD_CONFIG.field.southGate.ty)).toBe(true);
+    expect(isWalkable(mapA, WORLD_CONFIG.field.northBossGate.tx, WORLD_CONFIG.field.northBossGate.ty)).toBe(true);
+    for (const c of mapA.camps) expect(isWalkable(mapA, c.tx, c.ty)).toBe(true);
+    for (const sh of mapA.shrineSpots) expect(isWalkable(mapA, sh.x, sh.y)).toBe(true);
+    for (const ch of mapA.chestSpots) expect(isWalkable(mapA, ch.x, ch.y)).toBe(true);
+
+    // Road layouts across different seeds should differ meaningfully
+    let diffPaths = 0;
+    for (let y = 0; y < mapA.rows; y += 1) {
+      for (let x = 0; x < mapA.cols; x += 1) {
+        if ((mapA.tiles[y][x] === WorldTileKind.Dirt) !== (mapB.tiles[y][x] === WorldTileKind.Dirt)) {
+          diffPaths += 1;
+        }
+      }
+    }
+    expect(diffPaths).toBeGreaterThan(80);
+  });
+
+  it('learns, auto-equips, ranks up, swaps, and persists Boss Skill Scrolls', () => {
+    expect(InventorySystem.equippedSkills).toEqual({
+      q: 'gale_dash',
+      e: 'quad_nova',
+      r: 'crimson_tempest',
+    });
+    expect(InventorySystem.equipActiveSkill('thunder_blink')).toBe(false);
+
+    InventorySystem.addSkillScroll('thunder_blink', 2);
+    InventorySystem.addSkillScroll('meteor_cataclysm', 1);
+    expect(InventorySystem.getTotalScrollCount()).toBe(3);
+
+    // First scroll learns & auto-equips to Q
+    const learnRes = InventorySystem.useSkillScroll('thunder_blink');
+    expect(learnRes).toEqual({ ok: true, learned: true, newRank: 1 });
+    expect(InventorySystem.equippedSkills.q).toBe('thunder_blink');
+    expect(InventorySystem.getSkillRank('thunder_blink')).toBe(1);
+
+    // Second scroll upgrades rank 1 -> 2
+    const upRes = InventorySystem.useSkillScroll('thunder_blink');
+    expect(upRes).toEqual({ ok: true, learned: false, newRank: 2 });
+    expect(InventorySystem.getSkillRank('thunder_blink')).toBe(2);
+    expect(InventorySystem.getTotalScrollCount()).toBe(1);
+
+    // Can swap back to starter & persist via SaveSnapshot
+    expect(InventorySystem.equipActiveSkill('gale_dash')).toBe(true);
+    const snap = InventorySystem.toSnapshot();
+    InventorySystem.initNewGame();
+    expect(InventorySystem.learnedSkills.has('thunder_blink')).toBe(false);
+    expect(InventorySystem.loadSnapshot(snap)).toBe(false);
+    expect(InventorySystem.learnedSkills.has('thunder_blink')).toBe(true);
+    expect(InventorySystem.getSkillRank('thunder_blink')).toBe(2);
+    expect(InventorySystem.equippedSkills.q).toBe('gale_dash');
+    expect(InventorySystem.skillScrolls.meteor_cataclysm).toBe(1);
   });
 });
