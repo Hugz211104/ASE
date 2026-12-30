@@ -45,8 +45,16 @@ export class VfxManager {
   private hitstopRemainingMs = 0;
   private readonly activeObjects = new Set<Phaser.GameObjects.GameObject>();
   private zoomTween?: Phaser.Tweens.Tween;
+  private baseZoom = 1;
 
   constructor(private readonly scene: Phaser.Scene) {}
+
+  setBaseZoom(zoom: number): void {
+    this.baseZoom = Math.max(1, zoom);
+    if (!this.zoomTween || !this.zoomTween.isPlaying()) {
+      this.scene.cameras?.main?.setZoom(this.baseZoom);
+    }
+  }
 
   triggerHitstop(durationMs: number = BALANCE.vfx.hitstopMs): void {
     this.hitstopRemainingMs = Math.max(this.hitstopRemainingMs, durationMs);
@@ -69,10 +77,10 @@ export class VfxManager {
   punchZoom(peakZoom = 1.055, durationMs = 210): void {
     const cam = this.scene.cameras.main;
     if (this.zoomTween) this.zoomTween.stop();
-    cam.setZoom(peakZoom);
+    cam.setZoom(this.baseZoom * peakZoom);
     this.zoomTween = this.scene.tweens.add({
       targets: cam,
-      zoom: 1,
+      zoom: this.baseZoom,
       duration: durationMs,
       ease: 'Cubic.Out',
     });
@@ -625,7 +633,7 @@ export class VfxManager {
   destroy(): void {
     this.hitstopRemainingMs = 0;
     if (this.zoomTween) this.zoomTween.stop();
-    this.scene.cameras?.main?.setZoom(1);
+    this.scene.cameras?.main?.setZoom(this.baseZoom);
     for (const obj of this.activeObjects) {
       this.scene.tweens.killTweensOf(obj);
       if (obj.active) obj.destroy();

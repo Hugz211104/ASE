@@ -1,16 +1,16 @@
 import Phaser from 'phaser';
 import { BALANCE } from '../config/balance';
-import { GAME_WIDTH } from '../config/constants';
 import { WORLD_CONFIG } from '../config/worldConfig';
 import type { MinimapUpdatePayload } from '../core/EventBus';
 import { t } from '../core/I18n';
+import { MobileInput } from '../core/MobileInput';
 
 /**
  * Diablo / PoE2 Fog-of-War Exploration Minimap.
- * Field starts shrouded in dark fog and smoothly uncovers terrain, winding roads,
- * camps, shrines, ores, and gates only as the player explores!
+ * Anchored dynamically to the true top-right edge of the expanded edge-to-edge screen.
  */
 export class WorldMinimap {
+  private readonly scene: Phaser.Scene;
   private readonly staticG: Phaser.GameObjects.Graphics;
   private readonly fogG: Phaser.GameObjects.Graphics;
   private readonly dynamicG: Phaser.GameObjects.Graphics;
@@ -20,13 +20,19 @@ export class WorldMinimap {
   private pathSet = new Set<number>();
   private lastData?: MinimapUpdatePayload;
 
+  private readonly onResize = (): void => {
+    this.lastMapId = '';
+    if (this.lastData) this.draw(this.lastData);
+  };
+
   constructor(scene: Phaser.Scene) {
+    this.scene = scene;
     this.staticG = scene.add.graphics().setScrollFactor(0).setDepth(20);
     this.fogG = scene.add.graphics().setScrollFactor(0).setDepth(20.5);
     this.dynamicG = scene.add.graphics().setScrollFactor(0).setDepth(21);
-    const { marginRight, marginTop, width } = WORLD_CONFIG.minimap;
+    const dim = this.getMetrics();
     this.label = scene.add
-      .text(GAME_WIDTH - marginRight - width / 2, marginTop + WORLD_CONFIG.minimap.height + 3, '', {
+      .text(dim.ox + dim.width / 2, dim.oy + dim.height + 3, '', {
         fontFamily: '"Pixelify Sans", "Courier New", monospace',
         fontSize: '8.5px',
         fontStyle: 'bold',
@@ -40,6 +46,18 @@ export class WorldMinimap {
       .setOrigin(0.5, 0)
       .setScrollFactor(0)
       .setDepth(21);
+    scene.scale.on('resize', this.onResize);
+  }
+
+  private getMetrics(): { ox: number; oy: number; width: number; height: number; padding: number } {
+    const cfg = WORLD_CONFIG.minimap;
+    const compact = MobileInput.enabled || this.scene.scale.height < 350;
+    const width = compact ? 74 : cfg.width;
+    const height = compact ? 74 : cfg.height;
+    const marginRight = compact ? 8 : cfg.marginRight;
+    const marginTop = compact ? 6 : cfg.marginTop;
+    const ox = Math.max(8, this.scene.scale.width - marginRight - width);
+    return { ox, oy: marginTop, width, height, padding: cfg.padding };
   }
 
   refreshLang(): void {
@@ -47,10 +65,10 @@ export class WorldMinimap {
     if (this.lastData) this.draw(this.lastData);
   }
 
-  private resetMapFrame(data: MinimapUpdatePayload, ox: number, oy: number, sx: number, sy: number): void {
+  private resetMapFrame(data: MinimapUpdatePayload, ox: number, oy: number, sx: number, sy: number, width: number, height: number, padding: number): void {
     this.staticG.clear();
     this.fogG.clear();
-    const { width, height, padding } = WORLD_CONFIG.minimap;
+    this.label.setPosition(ox + width / 2, oy + height + 3);
     const innerW = width - padding * 2;
     const innerH = height - padding * 2;
     const px = (tx: number) => ox + padding + tx * sx;
@@ -141,18 +159,16 @@ export class WorldMinimap {
 
   draw(data: MinimapUpdatePayload): void {
     this.lastData = data;
-    const { marginRight, marginTop, width, height, padding } = WORLD_CONFIG.minimap;
-    const ox = GAME_WIDTH - marginRight - width;
-    const oy = marginTop;
+    const { ox, oy, width, height, padding } = this.getMetrics();
     const sx = (width - padding * 2) / Math.max(1, data.cols);
     const sy = (height - padding * 2) / Math.max(1, data.rows);
     const px = (tx: number) => ox + padding + tx * sx;
     const py = (ty: number) => oy + padding + ty * sy;
 
-    const mapKey = data.mapId ?? `${data.zone}:${data.cols}:${data.rows}:${data.pathCoords.length}`;
+    const mapKey = `${data.mapId ?? data.zone}:${data.cols}:${data.rows}:${width}:${Math.round(ox)}`;
     if (mapKey !== this.lastMapId) {
       this.lastMapId = mapKey;
-      this.resetMapFrame(data, ox, oy, sx, sy);
+      this.resetMapFrame(data, ox, oy, sx, sy, width, height, padding);
     }
 
     if (data.zone === 'FIELD') {
@@ -195,6 +211,7 @@ export class WorldMinimap {
   }
 
   destroy(): void {
+    this.scene.scale.off('resize', this.onResize);
     this.staticG.destroy();
     this.fogG.destroy();
     this.dynamicG.destroy();

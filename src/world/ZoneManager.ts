@@ -61,9 +61,29 @@ export class ZoneManager {
   private transitioning = false;
   private player?: Player;
   private callbacks?: ZoneCallbacks;
+  private currentWorldW = 960;
+  private currentWorldH = 768;
+
+  private readonly onScaleResize = (): void => {
+    this.fitCameraToWorld(this.currentWorldW, this.currentWorldH);
+  };
 
   constructor(private readonly scene: Phaser.Scene, private readonly combat: CombatSystem, private readonly vfx: VfxManager) {
     this.bossGroup = scene.physics.add.group({ allowGravity: false });
+    scene.scale.on('resize', this.onScaleResize);
+  }
+
+  private fitCameraToWorld(worldW: number, worldH: number): void {
+    this.currentWorldW = worldW;
+    this.currentWorldH = worldH;
+    const cam = this.scene.cameras?.main;
+    if (!cam) return;
+    const sw = Math.max(1, this.scene.scale.width);
+    const sh = Math.max(1, this.scene.scale.height);
+    // Ensure world always fills 100% of ultrawide / tall viewports with ZERO black borders!
+    const minZoom = Math.max(1, sw / worldW, sh / worldH);
+    this.vfx.setBaseZoom(minZoom);
+    cam.setZoom(minZoom);
   }
 
   get currentHarvest(): HarvestManager | undefined { return this.harvest; }
@@ -134,6 +154,7 @@ export class ZoneManager {
     const worldH = this.map.rows * TILE_SIZE;
     this.scene.physics.world.setBounds(0, 0, worldW, worldH);
     this.scene.cameras.main.setBounds(0, 0, worldW, worldH);
+    this.fitCameraToWorld(worldW, worldH);
     EventBus.emit('boss:stats', { visible: false, name: '', hp: 0, maxHp: 1, phase2: false });
 
     let spawnX = worldW / 2; let spawnY = worldH / 2; let biomeName = 'SAFE TOWN';
@@ -336,5 +357,9 @@ export class ZoneManager {
     });
   }
 
-  destroy(): void { this.clearZone(); this.bossGroup.destroy(true); }
+  destroy(): void {
+    this.scene.scale.off('resize', this.onScaleResize);
+    this.clearZone();
+    this.bossGroup.destroy(true);
+  }
 }

@@ -1,10 +1,14 @@
 import { AudioManager } from '../audio/AudioManager';
 import { SKILLS_BY_ID, getSkillRankCdMult, type SkillSlotKey } from '../config/skillsConfig';
 import type { PlayerStatsPayload } from '../core/EventBus';
+import { isFullscreen, onFullscreenChange, toggleFullscreen } from '../core/Fullscreen';
 import { I18n, t } from '../core/I18n';
 import { MobileInput, type MobileAction } from '../core/MobileInput';
 import { InventorySystem } from '../items/InventorySystem';
 import { getUiLayer } from './UiDom';
+
+const FS_ICON_EXPAND = `<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4"/></svg>`;
+const FS_ICON_EXIT = `<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square"><path d="M6 2v4H2M10 2v4h4M14 10h-4v4M2 10h4v4"/></svg>`;
 
 export interface MobileControlCallbacks {
   onOpenInventory: () => void;
@@ -28,6 +32,7 @@ export class MobileControls {
   private readonly skillsBadge: HTMLSpanElement;
   private readonly potCountEl: HTMLSpanElement;
   private readonly tpBtn: HTMLButtonElement;
+  private readonly fsBtn: HTMLButtonElement;
   private readonly guardBtn: HTMLButtonElement;
   private readonly atkBtn: HTMLButtonElement;
   private readonly skillBtns: Record<SkillSlotKey, {
@@ -44,6 +49,7 @@ export class MobileControls {
   private modalHidden = false;
   private rotateDismissed = false;
   private readonly unsubMobile: () => void;
+  private readonly unsubFs: () => void;
 
   constructor(private readonly cbs: MobileControlCallbacks) {
     this.root = document.createElement('div');
@@ -57,6 +63,7 @@ export class MobileControls {
         <button class="as-mob-mini-btn" data-menu="inv" type="button" title="Bag"><img class="as-inline-px" src="assets/icons/raven/bag.png" alt="" /></button>
         <button class="as-mob-mini-btn purple" data-menu="skills" type="button" title="Skills"><img class="as-inline-px" src="assets/icons/raven/grimoire.png" alt="" /><span class="as-mob-badge" data-el="sk-badge" style="display:none"></span></button>
         <button class="as-mob-mini-btn" data-menu="pause" type="button" title="Menu"><img class="as-inline-px" src="assets/gui/opt_norm.png" alt="" /></button>
+        <button class="as-mob-mini-btn fs" data-el="fs" type="button" title="Fullscreen">${FS_ICON_EXPAND}</button>
       </div>
       <div class="as-mob-joy-zone" data-el="joy-zone">
         <div class="as-mob-joy-base" data-el="joy-base">
@@ -88,6 +95,7 @@ export class MobileControls {
     this.skillsBadge = this.root.querySelector('[data-el="sk-badge"]')!;
     this.potCountEl = this.root.querySelector('[data-el="pot-n"]')!;
     this.tpBtn = this.root.querySelector('[data-el="tp"]')!;
+    this.fsBtn = this.root.querySelector('[data-el="fs"]')!;
     this.guardBtn = this.root.querySelector('[data-el="guard"]')!;
     this.atkBtn = this.root.querySelector('[data-el="atk"]')!;
 
@@ -104,8 +112,16 @@ export class MobileControls {
     this.bindEvents();
     this.refreshLang();
     this.refreshSkills();
+    this.refreshFsIcon();
     this.syncVisibility();
     this.unsubMobile = MobileInput.onChange(() => this.syncVisibility());
+    this.unsubFs = onFullscreenChange(() => this.refreshFsIcon());
+  }
+
+  private refreshFsIcon(): void {
+    const active = isFullscreen();
+    this.fsBtn.innerHTML = active ? FS_ICON_EXIT : FS_ICON_EXPAND;
+    this.fsBtn.classList.toggle('active', active);
   }
 
   private bindEvents(): void {
@@ -130,6 +146,13 @@ export class MobileControls {
     bindMenu('[data-menu="inv"]', this.cbs.onOpenInventory);
     bindMenu('[data-menu="skills"]', this.cbs.onOpenSkills);
     bindMenu('[data-menu="pause"]', this.cbs.onOpenMenu);
+
+    this.fsBtn.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      AudioManager.unlock();
+      void toggleFullscreen();
+    });
 
     this.root.querySelectorAll<HTMLButtonElement>('[data-act]').forEach((btn) => {
       const act = btn.dataset.act as MobileAction;
@@ -313,6 +336,7 @@ export class MobileControls {
   destroy(): void {
     if (this.guardHoldTimer) window.clearTimeout(this.guardHoldTimer);
     this.unsubMobile();
+    this.unsubFs();
     this.root.remove();
   }
 }

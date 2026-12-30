@@ -33,15 +33,15 @@ const TORCH_MASK_KEY = '__env_dark_torch_mask';
 
 function ensureTorchMaskTexture(scene: Phaser.Scene): void {
   if (scene.textures.exists(TORCH_MASK_KEY)) return;
-  const w = GAME_WIDTH * 2;
-  const h = GAME_HEIGHT * 2;
+  const w = 2200;
+  const h = 1400;
   const c = document.createElement('canvas');
   c.width = w;
   c.height = h;
   const ctx = c.getContext('2d')!;
   const cx = w / 2;
   const cy = h / 2;
-  const grad = ctx.createRadialGradient(cx, cy, 42, cx, cy, 240);
+  const grad = ctx.createRadialGradient(cx, cy, 48, cx, cy, 260);
   grad.addColorStop(0, 'rgba(6, 10, 24, 0)');
   grad.addColorStop(0.45, 'rgba(6, 10, 24, 0.25)');
   grad.addColorStop(0.78, 'rgba(6, 10, 24, 0.78)');
@@ -75,11 +75,19 @@ export class WeatherSystem {
   private gustTimerMs = 1400;
   private biomeFxTimerMs = 1600;
 
+  private readonly onResize = (): void => {
+    const sw = this.scene.scale.width;
+    const sh = this.scene.scale.height;
+    this.tintOverlay.setPosition(sw / 2, sh / 2).setSize(sw * 2, sh * 2);
+  };
+
   constructor(
     private readonly scene: Phaser.Scene,
     private readonly vfx: VfxManager,
   ) {
     ensureTorchMaskTexture(scene);
+    const sw = scene.scale.width;
+    const sh = scene.scale.height;
 
     this.sunRays = scene.add
       .graphics()
@@ -88,15 +96,17 @@ export class WeatherSystem {
       .setBlendMode(Phaser.BlendModes.ADD);
 
     this.tintOverlay = scene.add
-      .rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x000000, 0)
+      .rectangle(sw / 2, sh / 2, sw * 2, sh * 2, 0x000000, 0)
       .setScrollFactor(0)
       .setDepth(DEPTH.vfx + 4);
 
+    // World-space radial torchlight centered directly on Kael (zero aspect/zoom drift!)
     this.darkMask = scene.add
-      .image(GAME_WIDTH / 2, GAME_HEIGHT / 2, TORCH_MASK_KEY)
-      .setScrollFactor(0)
+      .image(sw / 2, sh / 2, TORCH_MASK_KEY)
       .setDepth(DEPTH.vfx + 5)
       .setAlpha(0);
+
+    scene.scale.on('resize', this.onResize);
   }
 
   configure(env: EnvironmentState, zone: ZoneId, worldW: number, worldH: number): void {
@@ -127,30 +137,33 @@ export class WeatherSystem {
     this.darkMask.setAlpha(darkAlpha);
 
     // Diagonal golden sunbeams for Dawn / Day / Dusk when sunny
+    const sw = this.scene.scale.width;
+    const sh = this.scene.scale.height;
     this.sunRays.clear();
     if (!biome.isUnderground && timeCfg.sunRays && env.weather === 'clear_sun') {
       const rayCol = env.timeOfDay === 'dawn' ? 0xfda4af : env.timeOfDay === 'dusk' ? 0xfb923c : 0xfef08a;
-      for (let i = 0; i < 4; i += 1) {
+      const rayCount = Math.max(4, Math.ceil(sw / 160));
+      for (let i = 0; i < rayCount; i += 1) {
         const bx = 65 + i * 165;
         this.sunRays.fillStyle(rayCol, 0.085);
         this.sunRays.fillPoints(
           [
             { x: bx, y: 0 },
             { x: bx + 64, y: 0 },
-            { x: bx - 78, y: GAME_HEIGHT },
-            { x: bx - 134, y: GAME_HEIGHT },
+            { x: bx - 78, y: sh },
+            { x: bx - 134, y: sh },
           ],
           true,
         );
       }
     }
 
-    // Spawn weather particles
+    // Spawn weather particles across dynamic expanded viewport
     if (env.weather === 'rain' || env.weather === 'thunderstorm') {
-      const count = env.weather === 'thunderstorm' ? 78 : 52;
+      const count = env.weather === 'thunderstorm' ? 84 : 56;
       for (let i = 0; i < count; i += 1) {
         const r = this.scene.add
-          .rectangle(Phaser.Math.Between(0, GAME_WIDTH), Phaser.Math.Between(0, GAME_HEIGHT), 1.5, env.weather === 'thunderstorm' ? 12 : 9, 0xbae6fd, 0.52)
+          .rectangle(Phaser.Math.Between(0, sw), Phaser.Math.Between(0, sh), 1.5, env.weather === 'thunderstorm' ? 12 : 9, 0xbae6fd, 0.52)
           .setScrollFactor(0)
           .setRotation(0.24)
           .setDepth(DEPTH.vfx + 4);
@@ -162,10 +175,10 @@ export class WeatherSystem {
         });
       }
     } else if (env.weather === 'blizzard') {
-      for (let i = 0; i < 64; i += 1) {
+      for (let i = 0; i < 68; i += 1) {
         const sz = i % 3 === 0 ? 3 : 2;
         const r = this.scene.add
-          .rectangle(Phaser.Math.Between(0, GAME_WIDTH), Phaser.Math.Between(0, GAME_HEIGHT), sz, sz, i % 4 === 0 ? 0x7dd3fc : 0xffffff, 0.78)
+          .rectangle(Phaser.Math.Between(0, sw), Phaser.Math.Between(0, sh), sz, sz, i % 4 === 0 ? 0x7dd3fc : 0xffffff, 0.78)
           .setScrollFactor(0)
           .setDepth(DEPTH.vfx + 4);
         this.drops.push({
@@ -176,10 +189,10 @@ export class WeatherSystem {
         });
       }
     } else if (env.weather === 'tornado') {
-      for (let i = 0; i < 42; i += 1) {
+      for (let i = 0; i < 46; i += 1) {
         const col = i % 3 === 0 ? biome.ambientA : 0xe2e8f0;
         const r = this.scene.add
-          .rectangle(Phaser.Math.Between(0, GAME_WIDTH), Phaser.Math.Between(0, GAME_HEIGHT), Phaser.Math.Between(4, 9), 2, col, 0.65)
+          .rectangle(Phaser.Math.Between(0, sw), Phaser.Math.Between(0, sh), Phaser.Math.Between(4, 9), 2, col, 0.65)
           .setScrollFactor(0)
           .setRotation(-0.18)
           .setDepth(DEPTH.vfx + 4);
@@ -220,7 +233,7 @@ export class WeatherSystem {
       for (let i = 0; i < 5; i += 1) {
         const band = this.scene.add
           .rectangle(
-            Phaser.Math.Between(0, GAME_WIDTH),
+            Phaser.Math.Between(0, sw),
             55 + i * 70,
             Phaser.Math.Between(240, 390),
             Phaser.Math.Between(42, 68),
@@ -243,12 +256,9 @@ export class WeatherSystem {
     const dt = deltaMs / 1000;
     this.clock += dt;
 
-    // 1. Keep radial torchlight darkness centered smoothly on Kael's screen position!
+    // 1. Keep radial torchlight darkness centered directly on Kael in world space!
     if (this.darkMask.alpha > 0.01) {
-      const cam = this.scene.cameras.main;
-      const sx = player.hitboxCenterX - cam.scrollX;
-      const sy = player.hitboxCenterY - cam.scrollY;
-      this.darkMask.setPosition(sx, sy);
+      this.darkMask.setPosition(player.hitboxCenterX, player.hitboxCenterY);
     }
 
     // 2. Gentle breathing god-rays
@@ -256,18 +266,20 @@ export class WeatherSystem {
       this.sunRays.setAlpha(0.75 + Math.sin(this.clock * 1.1) * 0.25);
     }
 
-    // 3. Move rain / snow / wind debris
+    // 3. Move rain / snow / wind debris across dynamic expanded viewport
+    const sw = this.scene.scale.width;
+    const sh = this.scene.scale.height;
     for (const d of this.drops) {
       const wob = d.wobble ? Math.sin(this.clock * 3.5 + d.wobble) * 32 : 0;
       d.rect.x += (d.vx + wob) * dt;
       d.rect.y += d.vy * dt;
-      if (d.rect.y > GAME_HEIGHT + 12) {
+      if (d.rect.y > sh + 12) {
         d.rect.y = -12;
-        d.rect.x = Phaser.Math.Between(0, GAME_WIDTH + 90);
+        d.rect.x = Phaser.Math.Between(0, sw + 90);
       }
       if (d.rect.x < -16) {
-        d.rect.x = GAME_WIDTH + 16;
-        d.rect.y = Phaser.Math.Between(0, GAME_HEIGHT);
+        d.rect.x = sw + 16;
+        d.rect.y = Phaser.Math.Between(0, sh);
       }
     }
 
@@ -275,7 +287,7 @@ export class WeatherSystem {
     for (let i = 0; i < this.fogBands.length; i += 1) {
       const b = this.fogBands[i];
       b.x += (16 + i * 5) * dt;
-      if (b.x - b.width / 2 > GAME_WIDTH + 20) b.x = -b.width / 2 - 20;
+      if (b.x - b.width / 2 > sw + 20) b.x = -b.width / 2 - 20;
     }
 
     // 5. Rain splashes (`vfx_water_splash`)
@@ -425,6 +437,7 @@ export class WeatherSystem {
   }
 
   destroy(): void {
+    this.scene.scale.off('resize', this.onResize);
     this.clearDynamic();
     this.sunRays.destroy();
     this.tintOverlay.destroy();

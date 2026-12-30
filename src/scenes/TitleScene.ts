@@ -1,7 +1,8 @@
 import Phaser from 'phaser';
 import { AudioManager } from '../audio/AudioManager';
-import { GAME_HEIGHT, GAME_WIDTH, SCENE_KEYS } from '../config/constants';
+import { SCENE_KEYS } from '../config/constants';
 import { EventBus } from '../core/EventBus';
+import { isFullscreen, onFullscreenChange, toggleFullscreen } from '../core/Fullscreen';
 import { I18n, t } from '../core/I18n';
 import { SaveSystem } from '../core/SaveSystem';
 import { InventorySystem } from '../items/InventorySystem';
@@ -14,11 +15,27 @@ interface LightMote {
 
 export class TitleScene extends Phaser.Scene {
   private readonly motes: LightMote[] = [];
+  private gridG?: Phaser.GameObjects.Graphics;
   private uiEl?: HTMLDivElement;
   private starting = false;
   private confirmReset = false;
+  private unsubFs?: () => void;
+
+  private readonly onResize = (): void => {
+    this.redrawBgGrid();
+  };
 
   constructor() { super(SCENE_KEYS.title); }
+
+  private redrawBgGrid(): void {
+    if (!this.gridG) return;
+    const sw = this.scale.width;
+    const sh = this.scale.height;
+    this.gridG.clear();
+    this.gridG.lineStyle(1, 0x1e2d4d, 0.38);
+    for (let x = 0; x < sw; x += 32) this.gridG.lineBetween(x, 0, x, sh);
+    for (let y = 0; y < sh; y += 32) this.gridG.lineBetween(0, y, sw, y);
+  }
 
   create(): void {
     this.starting = false;
@@ -26,16 +43,17 @@ export class TitleScene extends Phaser.Scene {
     this.motes.length = 0;
     this.cameras.main.setBackgroundColor(0x070a12);
 
-    const g = this.add.graphics();
-    g.lineStyle(1, 0x1e2d4d, 0.38);
-    for (let x = 0; x < GAME_WIDTH; x += 32) g.lineBetween(x, 0, x, GAME_HEIGHT);
-    for (let y = 0; y < GAME_HEIGHT; y += 32) g.lineBetween(0, y, GAME_WIDTH, y);
+    this.gridG = this.add.graphics();
+    this.redrawBgGrid();
+    this.scale.on('resize', this.onResize);
 
-    for (let i = 0; i < 34; i += 1) {
+    const sw = this.scale.width;
+    const sh = this.scale.height;
+    for (let i = 0; i < 38; i += 1) {
       const size = Phaser.Math.Between(2, 4);
       const rect = this.add.rectangle(
-        Phaser.Math.Between(0, GAME_WIDTH),
-        Phaser.Math.Between(0, GAME_HEIGHT),
+        Phaser.Math.Between(0, sw),
+        Phaser.Math.Between(0, sh),
         size, size * 3,
         i % 3 === 0 ? 0xe0fbfc : 0x4cc9f0,
         Phaser.Math.FloatBetween(0.24, 0.65),
@@ -47,6 +65,7 @@ export class TitleScene extends Phaser.Scene {
     this.uiEl.style.cssText = 'position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:auto;';
     getUiLayer().appendChild(this.uiEl);
     this.renderDom();
+    this.unsubFs = onFullscreenChange(() => this.renderDom());
 
     this.input.keyboard?.on('keydown-ENTER', this.onKeyStart, this);
     this.input.keyboard?.on('keydown-SPACE', this.onKeyStart, this);
@@ -60,9 +79,16 @@ export class TitleScene extends Phaser.Scene {
     const hasSave = SaveSystem.hasSave();
     const rec = SaveSystem.load();
     const langLabel = I18n.getLang() === 'vi' ? 'VI / EN' : 'EN / VI';
+    const fsActive = isFullscreen();
+    const fsLabel = I18n.getLang() === 'vi'
+      ? (fsActive ? 'THOÁT FULL' : 'TOÀN MÀN HÌNH')
+      : (fsActive ? 'EXIT FULL' : 'FULLSCREEN');
 
     this.uiEl.innerHTML = `
-      <button class="as-btn" data-act="lang" style="position:absolute;top:12px;right:14px"><img class="as-inline-px" src="assets/icons/raven/grimoire.png" alt="" />${langLabel}</button>
+      <div style="position:absolute;top:12px;right:14px;display:flex;gap:8px">
+        <button class="as-btn ${fsActive ? 'gold' : ''}" data-act="fs">⛶ ${fsLabel}</button>
+        <button class="as-btn" data-act="lang"><img class="as-inline-px" src="assets/icons/raven/grimoire.png" alt="" />${langLabel}</button>
+      </div>
       <div style="display:flex;align-items:center;gap:12px;justify-content:center">
         <img class="as-wpn-thumb" src="assets/icons/weapons/h10.png" style="width:44px;height:44px" alt="" />
         <div style="font-size:clamp(28px, 6.2vw, 52px);font-weight:700;color:#fef3c7;letter-spacing:3px;text-align:center;text-shadow:3px 4px 0 #1c1231, 0 0 18px rgba(244,180,27,0.45)">AETHER SPIRE</div>
@@ -74,6 +100,7 @@ export class TitleScene extends Phaser.Scene {
       <div class="as-card" style="margin-top:clamp(12px, 3.5vh, 30px);padding:4px 16px;font-size:clamp(12px, 2.2vw, 14px);font-weight:700;color:#fde68a;text-align:center">${escHtml(t('title.records', { floor: rec.bestFloor, kills: rec.bestKills }))}</div>
       <div style="position:absolute;bottom:10px;font-size:12.5px;color:#e0c389;text-align:center;padding:0 12px;text-shadow:1px 1px 0 #120a24">${escHtml(hasSave ? t('title.hint_save') : t('title.hint_new'))}</div>`;
 
+    bindClick(this.uiEl.querySelector('[data-act="fs"]'), () => { void toggleFullscreen(); });
     bindClick(this.uiEl.querySelector('[data-act="lang"]'), () => { I18n.toggleLang(); this.renderDom(); });
     bindClick(this.uiEl.querySelector('[data-act="start"]'), () => this.launchGame(false));
     bindClick(this.uiEl.querySelector('[data-act="new"]'), () => {
@@ -122,13 +149,17 @@ export class TitleScene extends Phaser.Scene {
 
   update(_time: number, delta: number): void {
     const dt = delta / 1000;
+    const sw = this.scale.width;
+    const sh = this.scale.height;
     for (const m of this.motes) {
       m.rect.y -= m.speed * dt;
-      if (m.rect.y < -12) { m.rect.y = GAME_HEIGHT + 12; m.rect.x = Phaser.Math.Between(0, GAME_WIDTH); }
+      if (m.rect.y < -12) { m.rect.y = sh + 12; m.rect.x = Phaser.Math.Between(0, sw); }
     }
   }
 
   private cleanup(): void {
+    this.scale.off('resize', this.onResize);
+    this.unsubFs?.();
     this.input.keyboard?.off('keydown-ENTER', this.onKeyStart, this);
     this.input.keyboard?.off('keydown-SPACE', this.onKeyStart, this);
     this.uiEl?.remove();

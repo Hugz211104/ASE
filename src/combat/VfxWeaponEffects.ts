@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { DEPTH, GAME_HEIGHT, GAME_WIDTH } from '../config/constants';
+import { DEPTH } from '../config/constants';
 import type { WeaponEvoStage } from '../config/weaponsConfig';
 import type { TrackTweenFn } from './VfxEffects';
 
@@ -34,8 +34,10 @@ export function spawnScreenFlash(
   alpha = 0.22,
   durationMs = 150,
 ): void {
+  const sw = scene.scale.width;
+  const sh = scene.scale.height;
   const rect = scene.add
-    .rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, color, alpha)
+    .rectangle(sw / 2, sh / 2, sw * 2, sh * 2, color, alpha)
     .setScrollFactor(0)
     .setDepth(DEPTH.popup + 4)
     .setBlendMode(Phaser.BlendModes.ADD);

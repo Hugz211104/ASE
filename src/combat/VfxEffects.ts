@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { DEPTH, GAME_HEIGHT, GAME_WIDTH } from '../config/constants';
+import { DEPTH } from '../config/constants';
 
 export type TrackTweenFn = (
   obj: Phaser.GameObjects.GameObject,
@@ -142,10 +142,12 @@ export class AmbientAtmosphere {
   private clock = 0;
 
   constructor(private readonly scene: Phaser.Scene) {
-    for (let i = 0; i < 16; i += 1) {
+    const sw = scene.scale.width;
+    const sh = scene.scale.height;
+    for (let i = 0; i < 18; i += 1) {
       const size = i % 3 === 0 ? 3 : 2;
       const rect = scene.add
-        .rectangle(Phaser.Math.Between(0, GAME_WIDTH), Phaser.Math.Between(0, GAME_HEIGHT), size, size, 0x90e0ef, 0.4)
+        .rectangle(Phaser.Math.Between(0, sw), Phaser.Math.Between(0, sh), size, size, 0x90e0ef, 0.4)
         .setScrollFactor(0)
         .setDepth(DEPTH.vfx - 2);
       this.dots.push({
@@ -163,16 +165,17 @@ export class AmbientAtmosphere {
 
   update(deltaMs: number): void {
     const dt = deltaMs / 1000;
+    const sw = this.scene.scale.width;
+    const sh = this.scene.scale.height;
     this.clock += dt * 2.5;
     for (const d of this.dots) {
       d.rect.x += d.vx * dt;
       d.rect.y += d.vy * dt;
       d.rect.alpha = 0.22 + (Math.sin(this.clock + d.phase) + 1) * 0.22;
-      if (d.rect.y < -6) { d.rect.y = GAME_HEIGHT + 6; d.rect.x = Phaser.Math.Between(0, GAME_WIDTH); }
-      if (d.rect.x < -6) d.rect.x = GAME_WIDTH + 6;
-      if (d.rect.x > GAME_WIDTH + 6) d.rect.x = -6;
+      if (d.rect.y < -6) { d.rect.y = sh + 6; d.rect.x = Phaser.Math.Between(0, sw); }
+      if (d.rect.x < -6) d.rect.x = sw + 6;
+      if (d.rect.x > sw + 6) d.rect.x = -6;
     }
-    void this.scene;
   }
 
   destroy(): void {

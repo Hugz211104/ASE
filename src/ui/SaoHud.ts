@@ -7,6 +7,7 @@ import { RARITY_META } from '../config/itemsConfig';
 import { SKILLS_BY_ID, getSkillRankCdMult, type SkillSlotKey } from '../config/skillsConfig';
 import { getWeaponEvoStage, WEAPON_ARCHETYPES, WEAPON_EVO_META } from '../config/weaponsConfig';
 import type { BossStatsPayload, ComboHitPayload, PlayerStatsPayload } from '../core/EventBus';
+import { isFullscreen, onFullscreenChange, toggleFullscreen } from '../core/Fullscreen';
 import { I18n, t } from '../core/I18n';
 import { InventorySystem } from '../items/InventorySystem';
 import { getItemElement, getItemWeaponType } from '../items/StatCalculator';
@@ -24,6 +25,8 @@ export class SaoHud {
 
   private readonly nameSpan: HTMLElement;
   private readonly muteBtn: HTMLButtonElement;
+  private readonly fsBtn: HTMLButtonElement;
+  private readonly unsubFs: () => void;
   private readonly hpTrail: HTMLElement;
   private readonly hpFill: HTMLElement;
   private readonly guardFill: HTMLElement;
@@ -50,7 +53,10 @@ export class SaoHud {
           <img class="as-hud-crest" src="assets/icons/raven/shield.png" alt="" />
           <span data-el="name">KAEL • T1</span>
         </span>
-        <button class="as-mute-btn" data-el="mute" tabindex="-1"><img class="as-inline-px" src="assets/icons/raven/sound_note.png" alt="" /><span data-el="mutetxt">ÂM</span></button>
+        <span style="display:inline-flex;align-items:center;gap:5px">
+          <button class="as-fs-btn" data-el="fs" tabindex="-1" title="Fullscreen">⛶</button>
+          <button class="as-mute-btn" data-el="mute" tabindex="-1"><img class="as-inline-px" src="assets/icons/raven/sound_note.png" alt="" /><span data-el="mutetxt">ÂM</span></button>
+        </span>
       </div>
       <div class="as-bar-row">
         <img class="as-bar-icon" src="assets/gui/heart_red.png" alt="" />
@@ -89,6 +95,7 @@ export class SaoHud {
 
     this.nameSpan = this.hudEl.querySelector('[data-el="name"]')!;
     this.muteBtn = this.hudEl.querySelector('[data-el="mute"]')!;
+    this.fsBtn = this.hudEl.querySelector('[data-el="fs"]')!;
     this.hpTrail = this.hudEl.querySelector('[data-el="trail"]')!;
     this.hpFill = this.hudEl.querySelector('[data-el="hpfill"]')!;
     this.guardFill = this.hudEl.querySelector('[data-el="guard"]')!;
@@ -108,8 +115,17 @@ export class SaoHud {
       AudioManager.toggleMute();
       this.refreshMuteBadge();
     });
+    bindClick(this.fsBtn, () => { void toggleFullscreen(); });
+    this.unsubFs = onFullscreenChange(() => this.refreshFsBadge());
+    this.refreshFsBadge();
     this.refreshMuteBadge();
     this.refreshWeaponBadge();
+  }
+
+  private refreshFsBadge(): void {
+    const active = isFullscreen();
+    this.fsBtn.classList.toggle('active', active);
+    this.fsBtn.textContent = active ? '⤢' : '⛶';
   }
 
   refreshMuteBadge(): void {
@@ -274,6 +290,7 @@ export class SaoHud {
 
   destroy(): void {
     if (this.comboPopTimer) window.clearTimeout(this.comboPopTimer);
+    this.unsubFs();
     this.lowHpEl.remove();
     this.hudEl.remove();
     this.zoneEl.remove();
