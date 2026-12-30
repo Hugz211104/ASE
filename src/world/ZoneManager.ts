@@ -89,7 +89,7 @@ export class ZoneManager {
     this.arenaSigil?.destroy(); this.arenaSigil = undefined;
     this.rendered?.wallGroup.clear(true, true);
     this.rendered?.renderTexture.destroy();
-    if (this.rendered) { for (const o of this.rendered.overlayProps) o.destroy(); this.rendered = undefined; }
+    if (this.rendered) { for (const o of this.rendered.overlayProps) { this.scene.tweens.killTweensOf(o); o.destroy(); } this.rendered = undefined; }
   }
 
   private buildZoneNow(zone: ZoneId, floor: number, spawnKey: 'center' | 'north' | 'south'): void {
