@@ -1,0 +1,138 @@
+import Phaser from 'phaser';
+import type { TileCoord, ZoneId } from '../config/constants';
+
+export interface PlayerStatsPayload {
+  hp: number;
+  maxHp: number;
+  atk: number;
+  critChance: number;
+  cdr: number;
+  potions: number;
+  maxPotions: number;
+  potionCooldownRatio: number;
+  potionReady: boolean;
+  skillCooldownRatio: number;
+  skillReady: boolean;
+  skill2CooldownRatio: number;
+  skill2Ready: boolean;
+  ultCooldownRatio: number;
+  ultReady: boolean;
+  guard: number;
+  maxGuard: number;
+  guardBroken: boolean;
+  parryReady: boolean;
+  dualBlades: boolean;
+  dead: boolean;
+  zone: ZoneId;
+  floor: number;
+  playerName: string;
+  totalKills: number;
+}
+
+export interface BossStatsPayload {
+  visible: boolean;
+  name: string;
+  hp: number;
+  maxHp: number;
+  phase2: boolean;
+}
+
+export interface MinimapCampDot {
+  x: number;
+  y: number;
+  alive: boolean;
+  isElite: boolean;
+}
+
+export interface MinimapUpdatePayload {
+  zone: ZoneId;
+  cols: number;
+  rows: number;
+  playerTx: number;
+  playerTy: number;
+  pathCoords: readonly TileCoord[];
+  camps: readonly MinimapCampDot[];
+  ores: readonly TileCoord[];
+  townGate?: TileCoord;
+  bossGate?: TileCoord;
+}
+
+export interface TravelPayload {
+  zone: ZoneId;
+  floor?: number;
+  spawnKey?: 'center' | 'north' | 'south';
+}
+
+export interface GameEventMap {
+  'zone:changed': {
+    zone: ZoneId;
+    floor: number;
+    biomeName: string;
+  };
+  'minimap:update': MinimapUpdatePayload;
+  'player:stats': PlayerStatsPayload;
+  'boss:stats': BossStatsPayload;
+  'floor:cleared': {
+    floor: number;
+    bossName: string;
+  };
+  'player:died': {
+    floor: number;
+    zone: ZoneId;
+    totalKills: number;
+    lostSummary: string;
+  };
+  'world:travel': TravelPayload;
+  'world:respawn_town': Record<string, never>;
+  'world:save_and_title': Record<string, never>;
+  'ui:open_inventory': Record<string, never>;
+  'ui:open_blacksmith': Record<string, never>;
+  'ui:open_floor_select': Record<string, never>;
+  'inventory:changed': Record<string, never>;
+  'dual_blades:unlocked': Record<string, never>;
+  'ui:toast': {
+    message: string;
+    color: string;
+  };
+}
+
+class TypedEventBus {
+  private readonly emitter = new Phaser.Events.EventEmitter();
+  private lastZone?: GameEventMap['zone:changed'];
+  private lastMinimap?: MinimapUpdatePayload;
+  private lastPlayerStats?: PlayerStatsPayload;
+  private lastBossStats?: BossStatsPayload;
+
+  on<K extends keyof GameEventMap>(
+    event: K,
+    listener: (payload: GameEventMap[K]) => void,
+    context?: unknown,
+  ): this {
+    this.emitter.on(event, listener, context);
+    return this;
+  }
+
+  off<K extends keyof GameEventMap>(
+    event: K,
+    listener: (payload: GameEventMap[K]) => void,
+    context?: unknown,
+  ): this {
+    this.emitter.off(event, listener, context);
+    return this;
+  }
+
+  emit<K extends keyof GameEventMap>(event: K, payload: GameEventMap[K]): boolean {
+    if (event === 'zone:changed') this.lastZone = payload as GameEventMap['zone:changed'];
+    else if (event === 'minimap:update') this.lastMinimap = payload as MinimapUpdatePayload;
+    else if (event === 'player:stats') this.lastPlayerStats = payload as PlayerStatsPayload;
+    else if (event === 'boss:stats') this.lastBossStats = payload as BossStatsPayload;
+    return this.emitter.emit(event, payload);
+  }
+
+  getLastZone(): GameEventMap['zone:changed'] | undefined { return this.lastZone; }
+  getLastMinimap(): MinimapUpdatePayload | undefined { return this.lastMinimap; }
+  getLastPlayerStats(): PlayerStatsPayload | undefined { return this.lastPlayerStats; }
+  getLastBossStats(): BossStatsPayload | undefined { return this.lastBossStats; }
+}
+
+export const EventBus = new TypedEventBus();

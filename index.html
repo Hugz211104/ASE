@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Aether Spire — Semi-Open World Pixel Action RPG</title>
+    <meta name="description" content="Aether Spire: fast-paced 2D pixel semi-open world Action RPG with parrying, sword skills, forging, and towering floor bosses." />
+    <meta property="og:title" content="Aether Spire — Pixel Action RPG" />
+    <meta property="og:description" content="Explore open meadows, mine crystal ore, forge blades, and conquer towering Floor Bosses." />
+    <meta property="og:type" content="website" />
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' fill='%230b0d14'/><rect x='7' y='2' width='2' height='10' fill='%234cc9f0'/><rect x='5' y='10' width='6' height='2' fill='%23f4c542'/></svg>" />
+    <style>
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        width: 100%;
+        height: 100%;
+        background: #0b0d14;
+        overflow: hidden;
+      }
+      #game-container {
+        width: 100%;
+        height: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      canvas {
+        image-rendering: -moz-crisp-edges;
+        image-rendering: -webkit-crisp-edges;
+        image-rendering: pixelated;
+        image-rendering: crisp-edges;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="game-container"></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

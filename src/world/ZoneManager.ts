@@ -1,0 +1,240 @@
+import Phaser from 'phaser';
+import { AudioManager } from '../audio/AudioManager';
+import { BgmSynth } from '../audio/BgmSynth';
+import type { CombatSystem } from '../combat/CombatSystem';
+import type { VfxManager } from '../combat/VfxManager';
+import { DEPTH, TEXTURE_KEYS, TILE_SIZE, type EnemyKind, type ZoneId } from '../config/constants';
+import { ENEMY_BALANCE } from '../config/enemyBalance';
+import { WORLD_CONFIG } from '../config/worldConfig';
+import { EventBus, type TravelPayload } from '../core/EventBus';
+import { BossFloor1 } from '../entities/BossFloor1';
+import { BossFloor2 } from '../entities/BossFloor2';
+import type { EnemyBase } from '../entities/EnemyBase';
+import { BlacksmithNpc, HealingFountain, WorldPortal, type WorldInteractable } from '../entities/NpcEntity';
+import type { Player } from '../entities/Player';
+import { CampSpawner } from './CampSpawner';
+import { HarvestManager, type HarvestKind } from './HarvestManager';
+import { generateWorldMap, type WorldMapData } from './WorldMapGenerator';
+import { renderWorld, type RenderedWorld } from './WorldRenderer';
+
+export interface ZoneCallbacks {
+  onEnemyKilled: (enemy: EnemyBase, kind: EnemyKind, isElite: boolean) => void;
+  onBossKilled: (boss: EnemyBase, floor: number) => void;
+  onHarvest: (kind: HarvestKind, x: number, y: number, tx: number, ty: number) => void;
+  isChestOpened: (floor: number, tx: number, ty: number) => boolean;
+  onEnterTown: () => void;
+  onZoneChanged?: (zone: ZoneId, floor: number) => void;
+  onZoneClear?: () => void;
+  onTryPickupLoot: (player: Player) => boolean;
+}
+
+export class ZoneManager {
+  zone: ZoneId = 'TOWN';
+  floor = 1;
+  maxUnlockedFloor = 1;
+  dualBladesUnlocked = false;
+  totalKills = 0;
+
+  private map?: WorldMapData;
+  private rendered?: RenderedWorld;
+  private camps?: CampSpawner;
+  private harvest?: HarvestManager;
+  private interactables: WorldInteractable[] = [];
+  private boss?: EnemyBase;
+  private bossGroup: Phaser.Physics.Arcade.Group;
+  private bossTriggered = false;
+  private bossCleared = false;
+  private southLockBarrier?: Phaser.GameObjects.Rectangle;
+  private arenaSigil?: Phaser.GameObjects.Image;
+  private colliders: Phaser.Physics.Arcade.Collider[] = [];
+  private minimapTimerMs = 0;
+  private transitioning = false;
+  private player?: Player;
+  private callbacks?: ZoneCallbacks;
+
+  constructor(private readonly scene: Phaser.Scene, private readonly combat: CombatSystem, private readonly vfx: VfxManager) {
+    this.bossGroup = scene.physics.add.group({ allowGravity: false });
+  }
+
+  get currentHarvest(): HarvestManager | undefined { return this.harvest; }
+  attach(player: Player, callbacks: ZoneCallbacks): void { this.player = player; this.callbacks = callbacks; }
+  getEnemies(): readonly EnemyBase[] { return this.boss?.alive ? [this.boss] : (this.camps?.getEnemies() ?? []); }
+
+  loadZone(zone: ZoneId, floor: number, spawnKey: 'center' | 'north' | 'south' = 'center', withFade = true): void {
+    if (this.transitioning) return;
+    if (!withFade) { this.buildZoneNow(zone, floor, spawnKey); return; }
+    this.transitioning = true;
+    const cam = this.scene.cameras.main;
+    cam.fadeOut(170, 7, 10, 18);
+    cam.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
+      this.buildZoneNow(zone, floor, spawnKey);
+      this.transitioning = false;
+      cam.fadeIn(170, 7, 10, 18);
+    });
+  }
+
+  private clearZone(): void {
+    for (const c of this.colliders) c.destroy();
+    this.colliders = [];
+    this.combat.clearBullets();
+    this.callbacks?.onZoneClear?.();
+    this.camps?.destroy(); this.camps = undefined;
+    this.harvest?.destroy(); this.harvest = undefined;
+    for (const i of this.interactables) i.destroy();
+    this.interactables = [];
+    this.boss?.destroy(); this.boss = undefined;
+    this.bossGroup.clear(true, true);
+    this.southLockBarrier?.destroy(); this.southLockBarrier = undefined;
+    this.arenaSigil?.destroy(); this.arenaSigil = undefined;
+    this.rendered?.wallGroup.clear(true, true);
+    this.rendered?.renderTexture.destroy();
+    if (this.rendered) { for (const o of this.rendered.overlayProps) o.destroy(); this.rendered = undefined; }
+  }
+
+  private buildZoneNow(zone: ZoneId, floor: number, spawnKey: 'center' | 'north' | 'south'): void {
+    this.clearZone();
+    this.zone = zone; this.floor = Math.max(1, floor);
+    this.bossTriggered = false; this.bossCleared = false;
+    this.map = generateWorldMap(zone, this.floor);
+    this.rendered = renderWorld(this.scene, this.map);
+    const worldW = this.map.cols * TILE_SIZE;
+    const worldH = this.map.rows * TILE_SIZE;
+    this.scene.physics.world.setBounds(0, 0, worldW, worldH);
+    this.scene.cameras.main.setBounds(0, 0, worldW, worldH);
+    EventBus.emit('boss:stats', { visible: false, name: '', hp: 0, maxHp: 1, phase2: false });
+
+    let spawnX = worldW / 2; let spawnY = worldH / 2; let biomeName = 'SAFE TOWN';
+    if (zone === 'TOWN') {
+      const t = WORLD_CONFIG.town;
+      const sp = spawnKey === 'north' ? t.spawnFromNorth : t.spawnCenter;
+      spawnX = (sp.tx + 0.5) * TILE_SIZE; spawnY = (sp.ty + 0.5) * TILE_SIZE;
+      this.interactables.push(
+        new HealingFountain(this.scene, t.fountain.tx, t.fountain.ty),
+        new BlacksmithNpc(this.scene, t.blacksmith.tx, t.blacksmith.ty, t.blacksmith.anvilTx, t.blacksmith.anvilTy, () => EventBus.emit('ui:open_blacksmith', {})),
+        new WorldPortal(this.scene, t.teleportGate.tx, t.teleportGate.ty, 'Floor Select', 0x38bdf8, () => EventBus.emit('ui:open_floor_select', {})),
+        new WorldPortal(this.scene, 15, t.northExit.ty, `To Field F${this.floor}`, 0x86efac, () => this.loadZone('FIELD', this.floor, 'south'), true, true),
+      );
+      BgmSynth.setMode('DUNGEON');
+      this.callbacks?.onEnterTown();
+    } else if (zone === 'FIELD') {
+      const f = WORLD_CONFIG.field;
+      biomeName = f.biomes[this.map.biomeIndex].name;
+      const sp = spawnKey === 'north' ? f.northBossGate : f.southGate;
+      spawnX = (sp.tx + 0.5) * TILE_SIZE; spawnY = (sp.ty + (spawnKey === 'north' ? 2.2 : -1.8)) * TILE_SIZE;
+      this.camps = new CampSpawner(this.scene, this.floor, this.vfx, (e, k, el) => { this.totalKills += 1; this.callbacks?.onEnemyKilled(e, k, el); });
+      this.harvest = new HarvestManager(
+        this.scene, this.map, this.vfx,
+        (k, x, y, tx, ty) => this.callbacks?.onHarvest(k, x, y, tx, ty),
+        (tx, ty) => this.callbacks?.isChestOpened(this.floor, tx, ty) ?? false,
+      );
+      this.interactables.push(
+        new WorldPortal(this.scene, f.southGate.tx, f.southGate.ty, 'Return to Town', 0x22d3ee, () => { AudioManager.playPortalEnter(); this.loadZone('TOWN', this.floor, 'north'); }, false, true),
+        new WorldPortal(this.scene, f.northBossGate.tx, f.northBossGate.ty, `Boss Gate F${this.floor}`, 0xe63946, () => { AudioManager.playPortalEnter(); this.loadZone('BOSS_ARENA', this.floor, 'south'); }, false, true),
+      );
+      BgmSynth.setMode('DUNGEON');
+    } else {
+      const b = WORLD_CONFIG.bossArena;
+      biomeName = `FLOOR ${this.floor} BOSS`;
+      spawnX = (b.playerSpawn.tx + 0.5) * TILE_SIZE; spawnY = (b.playerSpawn.ty + 0.5) * TILE_SIZE;
+      this.arenaSigil = this.scene.add.image((b.bossSpawn.tx + 0.5) * TILE_SIZE, (b.bossSpawn.ty + 0.5) * TILE_SIZE, TEXTURE_KEYS.bossSigil).setDepth(DEPTH.landmark);
+      this.interactables.push(new WorldPortal(this.scene, 12, b.rows - 2, 'Leave Arena', 0x94a3b8, () => this.loadZone('FIELD', this.floor, 'north'), false, true));
+    }
+
+    if (this.player) {
+      this.player.setPosition(spawnX, spawnY); this.player.body.reset(spawnX, spawnY);
+      this.scene.cameras.main.centerOn(spawnX, spawnY);
+      this.bindColliders(this.player);
+    }
+    BgmSynth.setPaused(false);
+    this.callbacks?.onZoneChanged?.(this.zone, this.floor);
+    EventBus.emit('zone:changed', { zone: this.zone, floor: this.floor, biomeName });
+    this.emitMinimap();
+  }
+
+  private bindColliders(player: Player): void {
+    const wg = this.rendered!.wallGroup;
+    const hitWall = (b: Phaser.GameObjects.GameObject) => this.combat.handleBulletWallHit(b);
+    this.colliders.push(
+      this.scene.physics.add.collider(player, wg),
+      this.scene.physics.add.collider(this.combat.enemyBullets, wg, (b) => hitWall(b as Phaser.GameObjects.GameObject)),
+      this.scene.physics.add.collider(this.combat.playerBullets, wg, (b) => hitWall(b as Phaser.GameObjects.GameObject)),
+      this.scene.physics.add.overlap(player, this.combat.enemyBullets, (_p, b) => this.combat.handlePlayerBulletOverlap(player, b as Phaser.GameObjects.GameObject)),
+      this.scene.physics.add.collider(this.bossGroup, wg),
+      this.scene.physics.add.overlap(this.combat.playerBullets, this.bossGroup, (b, e) => this.combat.handleReflectedBulletEnemyHit(b as Phaser.GameObjects.GameObject, e as Phaser.GameObjects.GameObject)),
+    );
+    if (this.camps) {
+      this.colliders.push(
+        this.scene.physics.add.collider(this.camps.enemiesGroup, wg),
+        this.scene.physics.add.overlap(this.combat.playerBullets, this.camps.enemiesGroup, (b, e) => this.combat.handleReflectedBulletEnemyHit(b as Phaser.GameObjects.GameObject, e as Phaser.GameObjects.GameObject)),
+      );
+    }
+  }
+
+  private spawnBoss(): void {
+    if (this.bossTriggered || this.bossCleared) return;
+    this.bossTriggered = true;
+    const b = WORLD_CONFIG.bossArena;
+    const bx = (b.bossSpawn.tx + 0.5) * TILE_SIZE; const by = (b.bossSpawn.ty + 0.5) * TILE_SIZE;
+    const scale = 1 + (this.floor - 1) * b.floorScalePerFloor;
+    for (const i of this.interactables) i.destroy();
+    this.interactables = [];
+    this.southLockBarrier = this.scene.add.rectangle((b.cols / 2) * TILE_SIZE, (b.rows - 0.5) * TILE_SIZE, b.cols * TILE_SIZE, TILE_SIZE, 0xe63946, 0.25).setDepth(DEPTH.wall);
+
+    const bossName = this.floor % 2 === 1 ? ENEMY_BALANCE.bossFloor1.name : ENEMY_BALANCE.bossFloor2.name;
+    const onDeath = (dead: EnemyBase): void => {
+      this.bossGroup.remove(dead, false, false);
+      this.bossCleared = true; this.totalKills += 1;
+      this.vfx.spawnShatter(dead.hitboxCenterX, dead.hitboxCenterY, 36); AudioManager.playShatter(true);
+      this.southLockBarrier?.destroy(); this.southLockBarrier = undefined;
+      this.maxUnlockedFloor = Math.max(this.maxUnlockedFloor, this.floor + 1);
+      if (this.floor === 1 && !this.dualBladesUnlocked) {
+        this.dualBladesUnlocked = true;
+        EventBus.emit('dual_blades:unlocked', {});
+        EventBus.emit('ui:toast', { message: 'DUAL BLADES SLOT UNLOCKED!', color: '#4cc9f0' });
+      }
+      EventBus.emit('boss:stats', { visible: false, name: bossName, hp: 0, maxHp: 1, phase2: false });
+      EventBus.emit('floor:cleared', { floor: this.floor, bossName });
+      this.callbacks?.onBossKilled(dead, this.floor);
+      dead.destroy(); this.boss = undefined; BgmSynth.setMode('DUNGEON');
+      this.interactables.push(
+        new WorldPortal(this.scene, b.townPortal.tx, b.townPortal.ty, 'Return to Town', 0xf8fafc, () => { AudioManager.playPortalEnter(); this.loadZone('TOWN', this.floor + 1, 'center'); }, false, true),
+        new WorldPortal(this.scene, b.nextFloorPortal.tx, b.nextFloorPortal.ty, `Advance to F${this.floor + 1}`, 0x38bdf8, () => { AudioManager.playPortalEnter(); this.loadZone('FIELD', this.floor + 1, 'south'); }, false, true),
+      );
+    };
+
+    this.boss = this.floor % 2 === 1 ? new BossFloor1(this.scene, bx, by, scale, onDeath) : new BossFloor2(this.scene, bx, by, scale, onDeath);
+    this.bossGroup.add(this.boss);
+    BgmSynth.setMode('BOSS');
+    EventBus.emit('ui:toast', { message: bossName, color: '#ff4d6d' });
+  }
+
+  tryInteractF(player: Player): boolean {
+    if (this.callbacks?.onTryPickupLoot(player)) return true;
+    for (const i of this.interactables) if (i.tryInteract(player)) return true;
+    return Boolean(this.harvest?.tryInteractF(player));
+  }
+
+  handleTravel(payload: TravelPayload): void { this.loadZone(payload.zone, payload.floor ?? this.floor, payload.spawnKey ?? 'south'); }
+
+  update(deltaMs: number, player: Player): void {
+    for (const i of this.interactables) i.update(deltaMs, player);
+    this.camps?.update(deltaMs, player, this.combat);
+    this.harvest?.update(deltaMs, player);
+    if (this.zone === 'BOSS_ARENA' && !this.bossTriggered && player.hitboxCenterY <= WORLD_CONFIG.bossArena.triggerRow * TILE_SIZE) this.spawnBoss();
+    if (this.boss?.alive) this.boss.update(deltaMs, player, this.combat, this.vfx);
+    if ((this.minimapTimerMs += deltaMs) >= WORLD_CONFIG.minimap.updateIntervalMs) { this.minimapTimerMs = 0; this.emitMinimap(); }
+  }
+
+  private emitMinimap(): void {
+    if (!this.map || !this.player) return;
+    EventBus.emit('minimap:update', {
+      zone: this.zone, cols: this.map.cols, rows: this.map.rows,
+      playerTx: this.player.hitboxCenterX / TILE_SIZE, playerTy: this.player.hitboxCenterY / TILE_SIZE,
+      pathCoords: this.map.pathCoords, camps: this.camps?.getMinimapCamps() ?? [], ores: this.harvest?.getMinimapOres() ?? [],
+      townGate: this.zone === 'FIELD' ? { x: WORLD_CONFIG.field.southGate.tx, y: WORLD_CONFIG.field.southGate.ty } : undefined,
+      bossGate: this.zone === 'FIELD' ? { x: WORLD_CONFIG.field.northBossGate.tx, y: WORLD_CONFIG.field.northBossGate.ty } : undefined,
+    });
+  }
+
+  destroy(): void { this.clearZone(); this.bossGroup.destroy(true); }
+}

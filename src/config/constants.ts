@@ -1,0 +1,114 @@
+export const GAME_WIDTH = 640;
+export const GAME_HEIGHT = 360;
+export const TILE_SIZE = 32;
+
+export const TOWN_COLS = 30;
+export const TOWN_ROWS = 24;
+export const FIELD_COLS = 64;
+export const FIELD_ROWS = 64;
+export const BOSS_COLS = 24;
+export const BOSS_ROWS = 18;
+
+export type ZoneId = 'TOWN' | 'FIELD' | 'BOSS_ARENA';
+
+export const enum WorldTileKind {
+  Grass = 0,
+  Dirt = 1,
+  Stone = 2,
+  Tree = 3,
+  Wall = 4,
+  Pillar = 5,
+}
+
+export type PlayerState =
+  | 'IDLE'
+  | 'MOVE'
+  | 'ATTACK'
+  | 'DASH'
+  | 'PARRY'
+  | 'BLOCK'
+  | 'GUARD_BREAK'
+  | 'SWORD_SKILL'
+  | 'SKILL2'
+  | 'ULTIMATE'
+  | 'TELEPORTING'
+  | 'HURT'
+  | 'DEAD';
+
+export type BossState =
+  | 'IDLE'
+  | 'CHASE'
+  | 'CLEAVE_WINDUP'
+  | 'CLEAVE_STRIKE'
+  | 'LEAP_WINDUP'
+  | 'LEAP_AIR'
+  | 'DOUBLE_DASH_WINDUP'
+  | 'DOUBLE_DASH_STRIKE'
+  | 'RECOVER'
+  | 'DEAD';
+
+export type Boss2State =
+  | 'CHASE'
+  | 'SWEEP_WIND'
+  | 'SWEEP_2'
+  | 'BREATH_WIND'
+  | 'BREATH_FIRE'
+  | 'LEAP_WIND'
+  | 'LEAP_AIR'
+  | 'ERUPTIONS'
+  | 'RECOVER';
+
+export type EnemyKind = 'melee' | 'ranged' | 'shield';
+
+export interface TileCoord {
+  x: number;
+  y: number;
+}
+
+export const TEXTURE_KEYS = {
+  floor: 'floor_tile_01',
+  wall: 'wall_tile',
+  grassTile: 'grass_tile_01',
+  dirtPath: 'dirt_path_01',
+  treeObstacle: 'tree_obstacle',
+  oreNode: 'ore_node',
+  herbNode: 'herb_node',
+  fountain: 'healing_fountain',
+  anvil: 'smith_anvil',
+  chest: 'chest_icon',
+  chestOpen: 'chest_open',
+  portal: 'floor_portal',
+  player: 'player_idle',
+  enemyMelee: 'enemy_melee',
+  enemyRanged: 'enemy_ranged',
+  enemyShield: 'enemy_shield',
+  enemyBullet: 'enemy_bullet',
+  blueFlame: 'blue_flame',
+  bossFloor1: 'boss_floor1',
+  bossGleamEyes: 'boss_gleameyes',
+  npcSmith: 'npc_smith',
+  bossSigil: 'boss_sigil',
+  iconSonicLeap: 'icon_sonic_leap',
+  swordBlade: 'sword_blade',
+  darkRepulser: 'dark_repulser',
+  reflectedBullet: 'reflected_bullet',
+} as const;
+
+export const SCENE_KEYS = {
+  boot: 'BootScene',
+  title: 'TitleScene',
+  game: 'GameScene',
+  ui: 'UIScene',
+} as const;
+
+export const DEPTH = {
+  floor: 0,
+  landmark: 5,
+  telegraph: 6,
+  loot: 8,
+  wall: 10,
+  entity: 20,
+  projectile: 22,
+  vfx: 30,
+  popup: 40,
+} as const;
