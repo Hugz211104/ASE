@@ -129,7 +129,7 @@ export class CombatSystem {
       const nx = next.hitboxCenterX;
       const ny = next.hitboxCenterY;
       this.drawLightningBolt(curX, curY, nx, ny, 0x38bdf8);
-      const res = next.takeHit(baseDmg * 0.65, 0, 0, curX, curY, true, false);
+      const res = next.takeHit(baseDmg * 0.42, 0, 0, curX, curY, true, false);
       if (res.appliedDamage > 0) {
         this.vfx.spawnDamagePopup(nx, next.y, res.appliedDamage, '#38bdf8', '10.5px', false);
         this.bumpCombo(false, '#38bdf8');
@@ -331,10 +331,10 @@ export class CombatSystem {
     const critMult = player ? player.getCritDamageMult() : BALANCE.player.critDamageMult;
     const isCrit = Math.random() < critChance;
 
-    // Legendary Aspect: Executioner (+55% dmg below 38% HP)
-    const isExecute = Boolean(player?.hasAspect('executioner') && enemy.hpRatio < 0.38);
+    // Legendary Aspect: Executioner (+28% dmg below 35% HP)
+    const isExecute = Boolean(player?.hasAspect('executioner') && enemy.hpRatio < 0.35);
     let rawAmount = isCrit ? baseDamage * critMult : baseDamage;
-    if (isExecute) rawAmount *= 1.55;
+    if (isExecute) rawAmount *= 1.28;
 
     const ex = enemy.hitboxCenterX;
     const ey = enemy.y;

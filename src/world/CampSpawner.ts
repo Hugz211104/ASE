@@ -1,8 +1,8 @@
 import Phaser from 'phaser';
 import type { CombatSystem } from '../combat/CombatSystem';
 import type { VfxManager } from '../combat/VfxManager';
-import { ENEMY_BALANCE } from '../config/enemyBalance';
 import { TILE_SIZE, type EnemyKind } from '../config/constants';
+import { getEnemyAtkScale, getEnemyHpScale } from '../config/enemyBalance';
 import { WORLD_CONFIG, type CampConfig } from '../config/worldConfig';
 import type { MinimapCampDot } from '../core/EventBus';
 import type { EnemyBase } from '../entities/EnemyBase';
@@ -26,7 +26,8 @@ interface CampSlot {
 export class CampSpawner {
   readonly enemiesGroup: Phaser.Physics.Arcade.Group;
   private readonly slots: CampSlot[] = [];
-  private readonly floorScale: number;
+  private readonly hpScale: number;
+  private readonly atkScale: number;
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -34,9 +35,11 @@ export class CampSpawner {
     private readonly vfx: VfxManager,
     private readonly onEnemyKilled: (enemy: EnemyBase, kind: EnemyKind, isElite: boolean) => void,
     camps: readonly CampConfig[] = WORLD_CONFIG.field.camps,
+    playerAtk = 0,
   ) {
     this.enemiesGroup = scene.physics.add.group({ allowGravity: false });
-    this.floorScale = 1 + (Math.max(1, floor) - 1) * ENEMY_BALANCE.floorScalePerFloor;
+    this.hpScale = getEnemyHpScale(floor, playerAtk);
+    this.atkScale = getEnemyAtkScale(floor);
 
     for (const camp of camps) {
       const homeX = (camp.tx + 0.5) * TILE_SIZE;
@@ -80,11 +83,11 @@ export class CampSpawner {
 
     let enemy: EnemyBase;
     if (slot.kind === 'ranged') {
-      enemy = new RangedEnemy(this.scene, slot.spawnX, slot.spawnY, onDeath, this.floorScale, campCfg);
+      enemy = new RangedEnemy(this.scene, slot.spawnX, slot.spawnY, onDeath, this.hpScale, campCfg, this.atkScale);
     } else if (slot.kind === 'shield') {
-      enemy = new ShieldEnemy(this.scene, slot.spawnX, slot.spawnY, onDeath, this.floorScale, campCfg);
+      enemy = new ShieldEnemy(this.scene, slot.spawnX, slot.spawnY, onDeath, this.hpScale, campCfg, this.atkScale);
     } else {
-      enemy = new MeleeEnemy(this.scene, slot.spawnX, slot.spawnY, onDeath, this.floorScale, campCfg);
+      enemy = new MeleeEnemy(this.scene, slot.spawnX, slot.spawnY, onDeath, this.hpScale, campCfg, this.atkScale);
     }
 
     slot.enemy = enemy;

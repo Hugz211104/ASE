@@ -21,3 +21,11 @@ All VFX sprite sheets in `public/assets/vfx/` are sourced from free, commercial-
    - Author: **Foozle**
    - Source: https://foozlecc.itch.io/pixel-magic-sprite-effects
    - License: **CC0 1.0 (Public Domain)**
+
+## UI, Weapon & RPG Icon Packs (v1.4+)
+- **Hedgy's Swordtember 2020** by TheWiseHedgehog (`https://thewisehedgehog.itch.io/hs2020`) — CC BY 4.0 (`public/assets/icons/weapons/h00.png..h29.png`)
+- **Tiny Wonder RPG Icon Pack (Free)** by Butterymilk (`https://butterymilk.itch.io/tiny-wonder-rpg-icons`) — Non-commercial Free License (`public/assets/icons/rpg/*.png`)
+- **Basic Pixel Health Bar and Scroll Bar (Pixel UI Pack 3)** by BDragon1727 (`https://bdragon1727.itch.io/basic-pixel-health-bar-and-scroll-bar`) — Non-commercial Free License (`public/assets/ui/frame_*.png`, `shield_*.png`, `badge_*.png`, `bar_frame_*.png`)
+- **Pixel Art App Icons v5** by Reff Pixels (`https://reffpixels.itch.io/appicons`) — Personal Use (`public/assets/ui/reff_battle.png`)
+- **Pixel Magic Effects 1.0** by FoozleCC (`https://foozlecc.itch.io/pixel-magic-sprite-effects`) — CC0 (`public/assets/vfx/vfx_magic_*.png`, `public/assets/skills/*.png`)
+- **Free Magic Animated Effects Pixel Art** by Free Game Assets / CraftPix (`https://free-game-assets.itch.io/free-pixel-magic-sprite-effects-pack`) — CraftPix Free License (`public/assets/vfx/vfx_magic_*.png`, `public/assets/skills/*.png`)

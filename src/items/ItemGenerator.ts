@@ -29,11 +29,11 @@ export function isWeaponSlot(slot: EquipSlot): boolean {
 }
 
 function rollRarity(weights: Record<Rarity, number>, magicFindPct = 0): Rarity {
-  const mf = 1 + Math.max(0, magicFindPct);
+  const mf = 1 + Math.min(0.45, Math.max(0, magicFindPct));
   const wCommon = weights.common;
   const wRare = weights.rare * mf;
-  const wEpic = weights.epic * mf * 1.15;
-  const wLeg = (weights.legendary ?? 0) * mf * 1.3;
+  const wEpic = weights.epic * mf * 1.08;
+  const wLeg = (weights.legendary ?? 0) * mf * 1.15;
   const total = wCommon + wRare + wEpic + wLeg;
   const r = Math.random() * total;
   if (r < wCommon) return 'common';
@@ -200,9 +200,9 @@ export function rollGearItem(
   }
 
   const aspectId: LegendaryAspectId | undefined =
-    rarity === 'legendary' || (rarity === 'epic' && Math.random() < 0.35) ? pick(ALL_ASPECT_IDS) : undefined;
+    rarity === 'legendary' || (rarity === 'epic' && Math.random() < 0.18) ? pick(ALL_ASPECT_IDS) : undefined;
   const hasSocket =
-    rarity === 'legendary' || rarity === 'epic' || (rarity === 'rare' && Math.random() < 0.55);
+    rarity === 'legendary' || (rarity === 'epic' && Math.random() < 0.7) || (rarity === 'rare' && Math.random() < 0.25);
 
   return {
     id: makeId(),
@@ -253,10 +253,10 @@ export function rollEnemyDrops(
     materials.push({ id: 'healing_herb', qty: 1 });
   }
 
-  const gearChance = Math.min(1, table.gearChance * (1 + magicFindPct * 0.5));
+  const gearChance = Math.min(0.65, table.gearChance * (1 + Math.min(0.35, magicFindPct) * 0.4));
   const gear = Math.random() < gearChance ? rollGearItem(floor, rollRarity(table.weights, magicFindPct), undefined, undefined, magicFindPct) : undefined;
-  const runeChance = kind === 'elite' ? 0.65 : kind === 'shield' ? 0.16 : 0.06;
-  const rune = Math.random() < runeChance * (1 + magicFindPct * 0.5) ? pick(ALL_RUNE_IDS) : undefined;
+  const runeChance = kind === 'elite' ? 0.25 : kind === 'shield' ? 0.05 : 0.02;
+  const rune = Math.random() < runeChance * (1 + Math.min(0.35, magicFindPct) * 0.4) ? pick(ALL_RUNE_IDS) : undefined;
 
   return { materials, gear, rune };
 }

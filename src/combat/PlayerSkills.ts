@@ -203,11 +203,11 @@ export class PlayerSkillController {
         AudioManager.playThunder();
         AudioManager.playLightningZap();
 
-        const dmg = host.getAttackDamage() * 2.8 * this.activeRankMult;
+        const dmg = host.getAttackDamage() * 1.85 * this.activeRankMult;
         this.combat.performCircleHit(destX, destY, 68, dmg, 240, true, this.hitIds, host.getEnemies(), true, true, {
           isHeavy: true, impactColor: 0x38bdf8, impactCss: '#38bdf8', hitstopMs: 65,
         });
-        this.combat.triggerConduitBolt(destX, destY, host.getAttackDamage() * 1.2 * this.activeRankMult, host.getEnemies());
+        this.combat.triggerConduitBolt(destX, destY, host.getAttackDamage() * 0.75 * this.activeRankMult, host.getEnemies());
         this.phase = 'RECOVER';
         this.stateTimerMs = 110;
       }
@@ -241,7 +241,7 @@ export class PlayerSkillController {
         AudioManager.playWeaponSlash('battleaxe', this.stepIdx, this.stepIdx === 4);
         this.combat.performCircleHit(
           cx, cy, 62,
-          host.getAttackDamage() * 0.95 * this.activeRankMult, 120, true, this.hitIds, host.getEnemies(), true, this.stepIdx === 4,
+          host.getAttackDamage() * 0.48 * this.activeRankMult, 120, true, this.hitIds, host.getEnemies(), true, this.stepIdx === 4,
           { isHeavy: this.stepIdx === 4, impactColor: 0x34d399, impactCss: '#34d399', hitstopMs: 32 },
         );
         this.stepIdx += 1;
@@ -294,7 +294,7 @@ export class PlayerSkillController {
           });
           this.combat.performCircleHit(
             fx, fy, isExplode ? 44 : 34,
-            host.getAttackDamage() * 1.15 * this.activeRankMult, 150, true, this.hitIds, host.getEnemies(), true, isExplode,
+            host.getAttackDamage() * 0.68 * this.activeRankMult, 150, true, this.hitIds, host.getEnemies(), true, isExplode,
             { isHeavy: isExplode, impactColor: 0xfb923c, impactCss: '#fb923c', hitstopMs: isExplode ? 52 : 20 },
           );
         }
@@ -319,7 +319,7 @@ export class PlayerSkillController {
       if (this.stateTimerMs <= 0) {
         const ox = host.body.center.x;
         const oy = host.body.center.y;
-        const dmg = host.getAttackDamage() * 3.0 * this.activeRankMult;
+        const dmg = host.getAttackDamage() * 1.95 * this.activeRankMult;
         this.vfx.shakeCamera(210, 0.01);
         this.vfx.flashScreen(0xf97316, 0.18, 160);
         AudioManager.playVorpalThrust();
@@ -487,7 +487,7 @@ export class PlayerSkillController {
         AudioManager.playShatter(true);
         this.combat.performCircleHit(
           tx, ty, 78,
-          host.getAttackDamage() * 3.6 * this.activeRankMult, 280, true, this.hitIds, host.getEnemies(), true, true,
+          host.getAttackDamage() * 2.3 * this.activeRankMult, 280, true, this.hitIds, host.getEnemies(), true, true,
           { isHeavy: true, impactColor: 0xf97316, impactCss: '#fb923c', hitstopMs: 80 },
         );
         this.phase = 'RECOVER';
@@ -518,7 +518,7 @@ export class PlayerSkillController {
         const enemies = host.getEnemies();
         this.combat.performCircleHit(
           cx, cy, 88,
-          host.getAttackDamage() * 2.9 * this.activeRankMult, 180, true, this.hitIds, enemies, true, true,
+          host.getAttackDamage() * 1.9 * this.activeRankMult, 180, true, this.hitIds, enemies, true, true,
           { isHeavy: true, impactColor: 0x67e8f9, impactCss: '#67e8f9', hitstopMs: 65 },
         );
         for (const e of enemies) {
@@ -556,7 +556,7 @@ export class PlayerSkillController {
         const prevCount = this.hitIds.size;
         this.combat.performCircleHit(
           px, py, 44,
-          host.getAttackDamage() * 2.95 * this.activeRankMult, 140, true, this.hitIds, enemies, true, true,
+          host.getAttackDamage() * 1.95 * this.activeRankMult, 140, true, this.hitIds, enemies, true, true,
           { isHeavy: true, impactColor: 0xd97706, impactCss: '#f59e0b', hitstopMs: 42 },
         );
         if (this.hitIds.size > prevCount) {
@@ -582,7 +582,7 @@ export class PlayerSkillController {
       if (this.stateTimerMs <= 0) {
         const cx = host.body.center.x;
         const cy = host.body.center.y;
-        const healAmt = Math.round(host.getMaxHp() * 0.3);
+        const healAmt = Math.round(host.getMaxHp() * 0.25);
         host.healFlat(healAmt);
         host.refillGuardFull();
         this.vfx.playSprite({ key: 'vfx_magic_heal', x: cx, y: cy - 4, scale: 1.55, additive: true, depth: DEPTH.vfx + 3 });
@@ -594,7 +594,7 @@ export class PlayerSkillController {
 
         this.combat.performCircleHit(
           cx, cy, 86,
-          host.getAttackDamage() * 2.2 * this.activeRankMult, 310, true, this.hitIds, host.getEnemies(), true, true,
+          host.getAttackDamage() * 1.5 * this.activeRankMult, 310, true, this.hitIds, host.getEnemies(), true, true,
           { isHeavy: true, impactColor: 0x4ade80, impactCss: '#4ade80', hitstopMs: 45 },
         );
         this.phase = 'RECOVER';
@@ -697,7 +697,7 @@ export class PlayerSkillController {
       if (this.stateTimerMs <= 0) {
         this.phase = 'ACTIVE';
         this.stateTimerMs = 0;
-        const healAmt = Math.round(host.getMaxHp() * 0.22);
+        const healAmt = Math.round(host.getMaxHp() * 0.18);
         host.healFlat(healAmt);
         this.vfx.spawnTextPopup(host.body.center.x, host.y - 22, `+${healAmt} HP`, '#86efac');
       }
@@ -726,7 +726,7 @@ export class PlayerSkillController {
         AudioManager.playThunder();
         this.combat.performCircleHit(
           px, py, 68,
-          host.getAttackDamage() * 1.2 * this.activeRankMult, 160, true, this.hitIds, host.getEnemies(), true, true,
+          host.getAttackDamage() * 0.72 * this.activeRankMult, 160, true, this.hitIds, host.getEnemies(), true, true,
           { isHeavy: true, impactColor: 0xfacc15, impactCss: '#fde047', hitstopMs: 42 },
         );
         this.stepIdx += 1;
@@ -765,7 +765,7 @@ export class PlayerSkillController {
         this.vfx.shakeCamera(95, 0.007);
         AudioManager.playWeaponSlash('katana', this.stepIdx, this.stepIdx === 5);
 
-        const dmg = host.getAttackDamage() * 1.15 * 1.5 * this.activeRankMult; // guaranteed crit-tier burst!
+        const dmg = host.getAttackDamage() * 0.68 * 1.25 * this.activeRankMult;
         this.combat.performCircleHit(
           cx, cy, 165,
           dmg, 120, true, this.hitIds, host.getEnemies(), true, true,
@@ -775,7 +775,7 @@ export class PlayerSkillController {
         if (this.stepIdx >= 6) {
           this.vfx.playSprite({ key: 'vfx_boss_explosion', x: cx, y: cy, scale: 1.5, tint: 0xc084fc, additive: true });
           this.vfx.flashScreen(0xc084fc, 0.25, 220);
-          const drain = Math.round(host.getMaxHp() * 0.12);
+          const drain = Math.round(host.getMaxHp() * 0.1);
           host.healFlat(drain, true);
           this.vfx.spawnTextPopup(cx, host.y - 22, `+${drain} HP`, '#e879f9');
           AudioManager.playHeavySlam();
@@ -830,7 +830,7 @@ export class PlayerSkillController {
           });
           this.combat.performCircleHit(
             bx, by, 42,
-            host.getAttackDamage() * 1.35 * this.activeRankMult, isLast ? 260 : 120, true, this.hitIds, host.getEnemies(), true, true,
+            host.getAttackDamage() * 0.82 * this.activeRankMult, isLast ? 260 : 120, true, this.hitIds, host.getEnemies(), true, true,
             { isHeavy: isLast, impactColor: 0xfef08a, impactCss: '#fef08a', hitstopMs: isLast ? 75 : 22 },
           );
         }
@@ -876,7 +876,7 @@ export class PlayerSkillController {
         const allEnemies = host.getEnemies();
         this.combat.performCircleHit(
           px, py, 66,
-          host.getAttackDamage() * 1.0 * this.activeRankMult, 175, true, this.hitIds, allEnemies, true, true,
+          host.getAttackDamage() * 0.62 * this.activeRankMult, 175, true, this.hitIds, allEnemies, true, true,
           { isHeavy: this.stepIdx === 5, impactColor: 0x38bdf8, impactCss: '#38bdf8', hitstopMs: 36 },
         );
         for (const e of allEnemies) {

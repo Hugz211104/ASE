@@ -4,7 +4,7 @@ import { BgmSynth } from '../audio/BgmSynth';
 import type { CombatSystem } from '../combat/CombatSystem';
 import type { VfxManager } from '../combat/VfxManager';
 import { DEPTH, TEXTURE_KEYS, TILE_SIZE, type EnemyKind, type ZoneId } from '../config/constants';
-import { ENEMY_BALANCE } from '../config/enemyBalance';
+import { ENEMY_BALANCE, getEnemyAtkScale, getEnemyHpScale } from '../config/enemyBalance';
 import { BIOME_CONFIGS, rollRandomEnvironment, type EnvironmentState } from '../config/environmentConfig';
 import { WORLD_CONFIG } from '../config/worldConfig';
 import { EventBus, type TravelPayload } from '../core/EventBus';
@@ -160,6 +160,7 @@ export class ZoneManager {
         this.vfx,
         (e, k, el) => { this.totalKills += 1; this.callbacks?.onEnemyKilled(e, k, el); },
         this.map.camps,
+        this.player?.getAttackDamage() ?? 0,
       );
       this.harvest = new HarvestManager(
         this.scene, this.map, this.vfx,
@@ -228,7 +229,8 @@ export class ZoneManager {
     this.bossTriggered = true;
     const b = WORLD_CONFIG.bossArena;
     const bx = (b.bossSpawn.tx + 0.5) * TILE_SIZE; const by = (b.bossSpawn.ty + 0.5) * TILE_SIZE;
-    const scale = 1 + (this.floor - 1) * b.floorScalePerFloor;
+    const hpScale = getEnemyHpScale(this.floor, this.player?.getAttackDamage() ?? 0);
+    const atkScale = getEnemyAtkScale(this.floor);
     for (const i of this.interactables) i.destroy();
     this.interactables = [];
     this.southLockBarrier = this.scene.add.rectangle((b.cols / 2) * TILE_SIZE, (b.rows - 0.5) * TILE_SIZE, b.cols * TILE_SIZE, TILE_SIZE, 0xe63946, 0.25).setDepth(DEPTH.wall);
@@ -255,7 +257,9 @@ export class ZoneManager {
       );
     };
 
-    this.boss = this.floor % 2 === 1 ? new BossFloor1(this.scene, bx, by, scale, onDeath) : new BossFloor2(this.scene, bx, by, scale, onDeath);
+    this.boss = this.floor % 2 === 1
+      ? new BossFloor1(this.scene, bx, by, hpScale, onDeath, atkScale)
+      : new BossFloor2(this.scene, bx, by, hpScale, onDeath, atkScale);
     this.bossGroup.add(this.boss);
     BgmSynth.setMode('BOSS');
     EventBus.emit('ui:toast', { message: bossName, color: '#ff4d6d' });

@@ -1,12 +1,18 @@
 export const ENEMY_BALANCE = {
   knockbackDecay: 0.86,
-  floorScalePerFloor: 0.25,
+  floorScalePerFloor: 0.35,
   projectileLifetimeMs: 2600,
+  /** Hard per-hit damage ceiling (% of target maxHp) — prevents 1-2 hit mobs or 1-shot bosses at any floor! */
+  damageCapRatio: {
+    normal: 0.3,
+    elite: 0.14,
+    boss: 0.06,
+  },
   melee: {
-    maxHp: 55,
-    speed: 78,
+    maxHp: 115,
+    speed: 80,
     patrolSpeed: 42,
-    damage: 14,
+    damage: 15,
     attackRange: 44,
     telegraphMs: 400,
     lungeSpeed: 230,
@@ -17,10 +23,10 @@ export const ENEMY_BALANCE = {
     hitRadius: 24,
   },
   ranged: {
-    maxHp: 40,
+    maxHp: 92,
     speed: 62,
     patrolSpeed: 36,
-    damage: 12,
+    damage: 13,
     preferredMinDist: 105,
     preferredMaxDist: 175,
     fireCooldownMs: 1650,
@@ -30,10 +36,10 @@ export const ENEMY_BALANCE = {
     hitboxHeight: 16,
   },
   shield: {
-    maxHp: 78,
+    maxHp: 165,
     speed: 62,
     patrolSpeed: 34,
-    damage: 16,
+    damage: 17,
     attackRange: 46,
     telegraphMs: 420,
     lungeSpeed: 210,
@@ -50,11 +56,11 @@ export const ENEMY_BALANCE = {
   },
   bossFloor1: {
     name: 'GORGATH THE IRON FANG',
-    maxHp: 320,
-    speed: 74,
+    maxHp: 980,
+    speed: 76,
     hitboxWidth: 32,
     hitboxHeight: 24,
-    phase2Threshold: 0.4,
+    phase2Threshold: 0.45,
     phase2SpeedMult: 1.25,
     shatterShards: 36,
     chaseDecisionRange: 115,
@@ -62,17 +68,17 @@ export const ENEMY_BALANCE = {
       range: 86,
       arcDeg: 135,
       windupMs: 600,
-      damage: 22,
+      damage: 24,
       recoverMs: 550,
     },
     leapSlam: {
       windupMs: 650,
       airMs: 360,
       slamRadius: 68,
-      damage: 26,
+      damage: 28,
       bulletCount: 8,
       bulletSpeed: 120,
-      bulletDamage: 14,
+      bulletDamage: 15,
       recoverMs: 700,
     },
     doubleDash: {
@@ -81,14 +87,14 @@ export const ENEMY_BALANCE = {
       dashMs: 190,
       gapMs: 180,
       hitRadius: 34,
-      damage: 20,
+      damage: 22,
       recoverMs: 650,
     },
   },
   bossFloor2: {
     name: 'AZURATH THE ABYSSAL',
-    maxHp: 420,
-    speed: 72,
+    maxHp: 1280,
+    speed: 74,
     hitboxWidth: 34,
     hitboxHeight: 24,
     phase2Threshold: 0.45,
@@ -99,7 +105,7 @@ export const ENEMY_BALANCE = {
       arcDeg: 160,
       windupMs: 550,
       secondDelayMs: 350,
-      damage: 24,
+      damage: 26,
       recoverMs: 550,
     },
     flameBreath: {
@@ -110,14 +116,14 @@ export const ENEMY_BALANCE = {
       waveIntervalMs: 220,
       bulletsPerWave: 5,
       bulletSpeed: 135,
-      bulletDamage: 15,
+      bulletDamage: 16,
       recoverMs: 650,
     },
     leapCrush: {
       windupMs: 650,
       airMs: 340,
       radius: 56,
-      damage: 28,
+      damage: 30,
       recoverMs: 650,
     },
     eruptions: {
@@ -127,8 +133,31 @@ export const ENEMY_BALANCE = {
       intervalMs: 450,
       warnMs: 600,
       radius: 46,
-      damage: 24,
+      damage: 26,
       recoverMs: 650,
     },
   },
 } as const;
+
+/**
+ * Exponential + dynamic anti-overgear HP scaling so mobs & bosses remain challenging
+ * from Floor 1 through endless endgame (never 1-2 hit trivialized!).
+ */
+export function getEnemyHpScale(floor: number, playerAtk = 0): number {
+  const f = Math.max(1, floor);
+  const floorMult = Math.pow(1.32, f - 1) * (1 + (f - 1) * 0.12);
+  const expectedAtk = 22 * Math.pow(1.22, f - 1);
+  const overgearMult = playerAtk > expectedAtk * 1.15 ? Math.max(1, (playerAtk / expectedAtk) * 0.8) : 1;
+  return Number((floorMult * overgearMult).toFixed(3));
+}
+
+export function getEnemyAtkScale(floor: number): number {
+  const f = Math.max(1, floor);
+  return Number((1 + (f - 1) * 0.22).toFixed(3));
+}
+
+/** Pure helper enforcing the anti-1-shot / anti-2-shot cap per single hit/tick. */
+export function capEnemyHitDamage(rawDamage: number, maxHp: number, tier: 'normal' | 'elite' | 'boss'): number {
+  const cap = Math.max(1, Math.floor(maxHp * ENEMY_BALANCE.damageCapRatio[tier]));
+  return Math.max(1, Math.min(Math.round(rawDamage), cap));
+}

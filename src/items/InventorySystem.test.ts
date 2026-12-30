@@ -9,7 +9,8 @@ vi.mock('../core/EventBus', () => ({
 }));
 
 import { WorldTileKind } from '../config/constants';
-import { getUpgradeCost } from '../config/itemsConfig';
+import { capEnemyHitDamage, ENEMY_BALANCE, getEnemyHpScale } from '../config/enemyBalance';
+import { getUpgradeCost, ITEMS_CONFIG } from '../config/itemsConfig';
 import { ALL_ACTIVE_SKILLS, BOSS_DROP_SKILL_IDS } from '../config/skillsConfig';
 import { ALL_WEAPON_TYPES, getWeaponEvoStage, inferWeaponType } from '../config/weaponsConfig';
 import { WORLD_CONFIG } from '../config/worldConfig';
@@ -19,6 +20,7 @@ import { InventorySystem } from './InventorySystem';
 import { createSpecialItem } from './ItemGenerator';
 import type { GearItem, SaveSnapshot } from './ItemTypes';
 import { computePlayerStats } from './StatCalculator';
+import { getWeaponPackIconUrl } from './WeaponSpriteRenderer';
 
 describe('InventorySystem & Economy Logic', () => {
   beforeEach(() => {
@@ -68,16 +70,16 @@ describe('InventorySystem & Economy Logic', () => {
     expect(getUpgradeCost(9)).toEqual({ iron_ore: 50, monster_fang: 30, crystal_shard: 4, boss_core: 1 });
   });
 
-  it('computePlayerStats applies upgrade mult, 60% offHand Dual Blades ratio, and glow tiers', () => {
+  it('computePlayerStats applies balanced upgrade mult, 45% offHand Dual Blades ratio, and glow tiers', () => {
     const main = createSpecialItem('obsidian_fang', 2);
-    main.upgradeLevel = 5; // mult = 1.6 -> atk round(38 * 1.6) = 61
+    main.upgradeLevel = 5; // mult = 1 + 5*0.08 = 1.4 -> atk round(26 * 1.4) = 36
     const off = createSpecialItem('azure_edge', 2);
-    off.upgradeLevel = 0; // atk 34 * 0.6 = round(20.4) = 20
+    off.upgradeLevel = 0; // atk 24 * 0.45 = round(10.8) = 11
     const armor = createSpecialItem('shadowscale_coat', 2);
 
     const stats = computePlayerStats({ mainHand: main, offHand: off, armor });
     expect(stats.dualBladesActive).toBe(true);
-    expect(stats.atk).toBe(18 + 61 + 20);
+    expect(stats.atk).toBe(14 + 36 + 11);
     expect(stats.maxHp).toBe(100 + 60);
     expect(stats.maxGuard).toBe(100 + 35);
     expect(stats.parryWindowMs).toBe(220 + 40);
@@ -194,10 +196,10 @@ describe('InventorySystem & Economy Logic', () => {
     expect(InventorySystem.unsocketRuneFromItem(InventorySystem.equipped.mainHand!)).toBe(true);
     expect(InventorySystem.runes.ruby).toBe(1);
 
-    // Exalted Promote & XP/Talents
-    InventorySystem.stashedMaterials.iron_ore = 20;
-    InventorySystem.stashedMaterials.crystal_shard = 10;
-    InventorySystem.stashedMaterials.boss_core = 3;
+    // Exalted Promote & XP/Talents (new anti-inflation orb costs: 18 ore, 10 crystal, 3 core per promote)
+    InventorySystem.stashedMaterials.iron_ore = 40;
+    InventorySystem.stashedMaterials.crystal_shard = 25;
+    InventorySystem.stashedMaterials.boss_core = 8;
     expect(InventorySystem.exaltedPromote('mainHand').newRarity).toBe('epic');
     expect(InventorySystem.exaltedPromote('mainHand').newRarity).toBe('legendary');
     expect(InventorySystem.equipped.mainHand?.aspectId).toBeTruthy();
@@ -315,5 +317,32 @@ describe('InventorySystem & Economy Logic', () => {
     expect(MobileInput.attackHeld).toBe(false);
     expect(MobileInput.blockHeld).toBe(false);
     MobileInput.setEnabled(false, false);
+  });
+
+  it('enforces anti-1-shot / anti-2-shot damage caps, dynamic HP scaling, anti-inflation loot rates, and Hedgy weapon icons', () => {
+    // Even with astronomical 99999 raw damage, normal mobs take >=4 hits, elites >=8 hits, bosses >=17 hits!
+    expect(capEnemyHitDamage(99999, 115, 'normal')).toBe(Math.floor(115 * ENEMY_BALANCE.damageCapRatio.normal));
+    expect(capEnemyHitDamage(99999, 115, 'normal') * 2).toBeLessThan(115);
+
+    expect(capEnemyHitDamage(99999, 450, 'elite')).toBe(Math.floor(450 * ENEMY_BALANCE.damageCapRatio.elite));
+    expect(capEnemyHitDamage(99999, 450, 'elite') * 7).toBeLessThan(450);
+
+    expect(capEnemyHitDamage(99999, 980, 'boss')).toBe(Math.floor(980 * ENEMY_BALANCE.damageCapRatio.boss));
+    expect(capEnemyHitDamage(99999, 980, 'boss') * 16).toBeLessThan(980);
+
+    // Dynamic HP scale lifts HP smoothly per floor & against overgeared players
+    expect(getEnemyHpScale(1, 20)).toBe(1);
+    expect(getEnemyHpScale(5, 20)).toBeGreaterThan(4);
+    expect(getEnemyHpScale(1, 140)).toBeGreaterThan(4);
+
+    // Anti-inflation loot table: normal & shield mobs cannot drop Legendaries; elite <= 50% gear chance
+    expect(ITEMS_CONFIG.dropRates.melee.weights.legendary).toBe(0);
+    expect(ITEMS_CONFIG.dropRates.shield.weights.legendary).toBe(0);
+    expect(ITEMS_CONFIG.dropRates.melee.gearChance).toBeLessThanOrEqual(0.12);
+    expect(ITEMS_CONFIG.dropRates.elite.gearChance).toBeLessThanOrEqual(0.5);
+
+    // Hedgy 32x32 weapon icon mapping
+    const fang = createSpecialItem('obsidian_fang', 1);
+    expect(getWeaponPackIconUrl(fang)).toBe('assets/icons/weapons/h29.png');
   });
 });

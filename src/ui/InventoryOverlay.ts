@@ -18,7 +18,7 @@ import { InventorySystem } from '../items/InventorySystem';
 import { isWeaponSlot } from '../items/ItemGenerator';
 import { ALL_MATERIALS, type EquipSlot, type GearItem, type RuneId, type TalentId } from '../items/ItemTypes';
 import { formatGearStats, getEffectiveGearStats, getGearPowerScore, getItemWeaponType } from '../items/StatCalculator';
-import { getGearIconDataUrl, getRuneIconDataUrl } from '../items/WeaponSpriteRenderer';
+import { getGearIconDataUrl, getRuneIconDataUrl, MATERIAL_ICON_URL } from '../items/WeaponSpriteRenderer';
 import { bindClick, escHtml, getUiLayer } from './UiDom';
 
 type BagFilter = 'all' | 'weapon' | 'armor' | 'helm' | 'boots' | 'jewel';
@@ -79,16 +79,27 @@ export class InventoryOverlay {
         ? `<span class="as-rune-dot" style="background:#0f172a;border-color:#38bdf8" title="Lỗ Khảm Trống"></span>`
         : '';
 
-    let imgHtml = `<span style="font-size:11px;color:#475569">${locked ? '🔒' : '+'}</span>`;
+    const emptySlotIcon: Record<EquipSlot, string> = {
+      mainHand: 'assets/icons/rpg/iron_sword.png',
+      offHand: 'assets/icons/rpg/dagger.png',
+      armor: 'assets/icons/rpg/plate.png',
+      helm: 'assets/icons/rpg/helm.png',
+      boots: 'assets/icons/rpg/boots.png',
+      ring: 'assets/ui/badge_3.png',
+      amulet: 'assets/icons/rpg/boss_core.png',
+    };
+    let imgHtml = locked
+      ? `<span style="font-size:13px;color:#475569">🔒</span>`
+      : `<img class="as-wpn-thumb" src="${emptySlotIcon[slot]}" style="width:22px;height:22px;opacity:0.25;filter:grayscale(1)" alt="" />`;
     let nameHtml = `<div class="doll-name" style="color:#64748b">${escHtml(locked ? 'KHÓA' : t('inv.empty'))}</div>`;
     if (item) {
       const lvl = item.upgradeLevel > 0 ? ` +${item.upgradeLevel}` : '';
-      imgHtml = `<img class="as-wpn-thumb" src="${getGearIconDataUrl(item)}" alt="" />`;
+      imgHtml = `<img class="as-wpn-thumb" src="${getGearIconDataUrl(item)}" style="width:32px;height:32px" alt="" />`;
       nameHtml = `<div class="doll-name" style="color:${RARITY_META[item.rarity].color}">${item.aspectId ? '★' : ''}${escHtml(item.name)}${lvl}</div>`;
     }
 
     return `
-      <div class="${cls}" data-eq-slot="${slot}" style="border-color:${border}">
+      <div class="${cls} rar-${item ? item.rarity : 'empty'}" data-eq-slot="${slot}" style="border-color:${border}">
         ${runeDot}
         <div class="doll-lbl">${escHtml(t(`slot.${slot}`))}</div>
         <div class="doll-img">${imgHtml}</div>
@@ -478,9 +489,13 @@ export class InventoryOverlay {
 
     const matRows = ALL_MATERIALS.map((id) => {
       const meta = MATERIAL_META[id];
+      const icon = MATERIAL_ICON_URL[id];
       return `
         <div class="as-mat-row" style="border-left-color:${meta.color}">
-          <span style="font-weight:700;color:${meta.color}">${escHtml(t(`mat.${id}`))}</span>
+          <span style="display:flex;align-items:center;gap:9px;font-weight:700;color:${meta.color}">
+            ${icon ? `<img class="as-wpn-thumb" src="${icon}" style="width:22px;height:22px" alt="" />` : ''}
+            ${escHtml(t(`mat.${id}`))}
+          </span>
           <span>
             <span style="color:#cbd5e1">${escHtml(t('inv.stash'))}: <b style="color:#fff">${InventorySystem.stashedMaterials[id]}</b></span>
             &nbsp;&nbsp;|&nbsp;&nbsp;

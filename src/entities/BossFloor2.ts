@@ -32,8 +32,9 @@ export class BossFloor2 extends EnemyBase {
     scene: Phaser.Scene,
     x: number,
     y: number,
-    scaleFactor: number,
+    hpScale: number,
     onDeath: (enemy: EnemyBase) => void,
+    atkScale = hpScale,
   ) {
     const cfg = ENEMY_BALANCE.bossFloor2;
     super(
@@ -42,14 +43,15 @@ export class BossFloor2 extends EnemyBase {
       y,
       {
         textureKey: TEXTURE_KEYS.bossGleamEyes,
-        maxHp: Math.round(cfg.maxHp * scaleFactor),
+        maxHp: Math.round(cfg.maxHp * hpScale),
         hitboxWidth: cfg.hitboxWidth,
         hitboxHeight: cfg.hitboxHeight,
         showMiniHpBar: false,
+        isBoss: true,
       },
       onDeath,
     );
-    this.scaleFactor = scaleFactor;
+    this.scaleFactor = atkScale;
     this.phase2Aura = scene.add.graphics().setDepth(this.depth - 1).setVisible(false);
     this.fsm = new StateMachine<Boss2State, BossFloor2>(this);
     this.setupStates();
@@ -245,8 +247,8 @@ export class BossFloor2 extends EnemyBase {
     this.blastTimers.push(timer);
   }
 
-  takeDamage(amount: number, kbX: number, kbY: number): void {
-    super.takeDamage(amount, kbX * 0.15, kbY * 0.15);
+  takeDamage(amount: number, kbX: number, kbY: number): number {
+    const applied = super.takeDamage(amount, kbX * 0.15, kbY * 0.15);
     if (!this.phase2 && this.isAlive && this.hp / this.maxHp <= ENEMY_BALANCE.bossFloor2.phase2Threshold) {
       this.phase2 = true;
       this.restingTint = 0x93c5fd;
@@ -261,6 +263,7 @@ export class BossFloor2 extends EnemyBase {
       EventBus.emit('ui:toast', { message: t('boss.enraged', { name: ENEMY_BALANCE.bossFloor2.name }), color: '#60a5fa' });
     }
     this.emitBossStats(this.isAlive);
+    return applied;
   }
 
   protected updateAI(deltaMs: number, player: Player, combat: CombatSystem, vfx: VfxManager): void {

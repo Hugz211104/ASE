@@ -885,11 +885,63 @@ export function getRuneIconDataUrl(runeId: RuneId): string {
   return url;
 }
 
+const HEDGY_TIER_MAP: Record<WeaponType, readonly [string, string, string, string]> = {
+  longsword: ['h24', 'h01', 'h12', 'h10'],
+  greatsword: ['h18', 'h14', 'h07', 'h11'],
+  katana: ['h28', 'h05', 'h26', 'h23'],
+  battleaxe: ['h21', 'h17', 'h16', 'h00'],
+  spear: ['h09', 'h25', 'h13', 'h27'],
+  twin_daggers: ['h02', 'h20', 'h22', 'h06'],
+};
+
+const HEDGY_SPECIAL_MAP: Partial<Record<SpecialItemId, string>> = {
+  obsidian_fang: 'h29',
+  azure_edge: 'h08',
+  titan_cleaver: 'h04',
+  eclipse_katana: 'h15',
+  bloodreaver_axe: 'h16',
+  tempest_halberd: 'h13',
+  nightfang_daggers: 'h03',
+};
+
+export const MATERIAL_ICON_URL: Record<string, string> = {
+  iron_ore: 'assets/icons/rpg/iron_ore.png',
+  monster_fang: 'assets/icons/rpg/monster_fang.png',
+  healing_herb: 'assets/icons/rpg/healing_herb.png',
+  crystal_shard: 'assets/icons/rpg/crystal_shard.png',
+  boss_core: 'assets/icons/rpg/boss_core.png',
+};
+
+export function getWeaponPackIconUrl(item: GearItem, overrideUpgradeLevel?: number): string {
+  const lvl = overrideUpgradeLevel ?? item.upgradeLevel;
+  const stage = getWeaponEvoStage(lvl);
+  if (item.specialId && HEDGY_SPECIAL_MAP[item.specialId] && stage < 3) {
+    return `assets/icons/weapons/${HEDGY_SPECIAL_MAP[item.specialId]}.png`;
+  }
+  const wt = getItemWeaponType(item);
+  const rarityBoost = item.rarity === 'legendary' ? 3 : item.rarity === 'epic' ? 2 : item.rarity === 'rare' ? 1 : 0;
+  const tier = Math.min(3, Math.max(stage, rarityBoost)) as 0 | 1 | 2 | 3;
+  return `assets/icons/weapons/${HEDGY_TIER_MAP[wt][tier]}.png`;
+}
+
 export function getGearIconDataUrl(item: GearItem, overrideUpgradeLevel?: number): string {
-  if (item.slot === 'armor') return getArmorIconDataUrl(item, overrideUpgradeLevel);
-  if (item.slot === 'helm') return getHelmIconDataUrl(item, overrideUpgradeLevel);
-  if (item.slot === 'boots') return getBootsIconDataUrl(item, overrideUpgradeLevel);
+  if (item.slot === 'armor') {
+    const lvl = overrideUpgradeLevel ?? item.upgradeLevel;
+    if (item.rarity === 'common' && lvl < 3) return 'assets/icons/rpg/tunic.png';
+    if (item.rarity === 'rare' && lvl < 3) return 'assets/icons/rpg/plate.png';
+    return getArmorIconDataUrl(item, overrideUpgradeLevel);
+  }
+  if (item.slot === 'helm') {
+    const lvl = overrideUpgradeLevel ?? item.upgradeLevel;
+    if (item.rarity === 'common' && lvl < 3) return 'assets/icons/rpg/helm.png';
+    return getHelmIconDataUrl(item, overrideUpgradeLevel);
+  }
+  if (item.slot === 'boots') {
+    const lvl = overrideUpgradeLevel ?? item.upgradeLevel;
+    if (item.rarity === 'common' && lvl < 3) return 'assets/icons/rpg/boots.png';
+    return getBootsIconDataUrl(item, overrideUpgradeLevel);
+  }
   if (item.slot === 'ring') return getRingIconDataUrl(item, overrideUpgradeLevel);
   if (item.slot === 'amulet') return getAmuletIconDataUrl(item, overrideUpgradeLevel);
-  return getWeaponIconDataUrl(item, overrideUpgradeLevel);
+  return getWeaponPackIconUrl(item, overrideUpgradeLevel);
 }

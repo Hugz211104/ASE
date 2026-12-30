@@ -62,8 +62,8 @@ export const LEGENDARY_ASPECTS: Record<LegendaryAspectId, AspectConfig> = {
     tint: 0xfacc15,
     nameVi: 'Án Tử Hành Quyết',
     nameEn: 'Executioner Verdict',
-    descVi: 'Gây thêm +55% sát thương lên mục tiêu dưới 38% Máu (kể cả Boss!).',
-    descEn: 'Deal +55% bonus damage to enemies below 38% HP (works on Bosses!).',
+    descVi: 'Gây thêm +28% sát thương lên mục tiêu dưới 35% Máu (kể cả Boss!).',
+    descEn: 'Deal +28% bonus damage to enemies below 35% HP (works on Bosses!).',
   },
   tempest_dash: {
     id: 'tempest_dash',
@@ -105,9 +105,9 @@ export const RUNES_CONFIG: Record<RuneId, RuneConfig> = {
     tint: 0xef4444,
     nameVi: 'Ngọc Hỏa (Ruby)',
     nameEn: 'Ruby of Fury',
-    bonusTextVi: '+14 CÔNG • +6% Chí Mạng',
-    bonusTextEn: '+14 ATK • +6% Crit',
-    stats: { atk: 14, critChance: 0.06 },
+    bonusTextVi: '+7 CÔNG • +4% Chí Mạng',
+    bonusTextEn: '+7 ATK • +4% Crit',
+    stats: { atk: 7, critChance: 0.04 },
   },
   topaz: {
     id: 'topaz',
@@ -115,9 +115,9 @@ export const RUNES_CONFIG: Record<RuneId, RuneConfig> = {
     tint: 0xfacc15,
     nameVi: 'Ngọc Lôi (Topaz)',
     nameEn: 'Topaz of Haste',
-    bonusTextVi: '+14% Tốc Đánh • +7% Chí Mạng',
-    bonusTextEn: '+14% Atk Speed • +7% Crit',
-    stats: { attackSpeedPct: 0.14, critChance: 0.07 },
+    bonusTextVi: '+10% Tốc Đánh • +4% Chí Mạng',
+    bonusTextEn: '+10% Atk Speed • +4% Crit',
+    stats: { attackSpeedPct: 0.1, critChance: 0.04 },
   },
   sapphire: {
     id: 'sapphire',
@@ -125,9 +125,9 @@ export const RUNES_CONFIG: Record<RuneId, RuneConfig> = {
     tint: 0x38bdf8,
     nameVi: 'Ngọc Băng (Sapphire)',
     nameEn: 'Sapphire of Flow',
-    bonusTextVi: '+14% Giảm Hồi Chiêu • +30 Guard',
-    bonusTextEn: '+14% CDR • +30 Guard',
-    stats: { cdr: 0.14, maxHp: 20 },
+    bonusTextVi: '+9% Giảm Hồi Chiêu • +20 HP',
+    bonusTextEn: '+9% CDR • +20 HP',
+    stats: { cdr: 0.09, maxHp: 20 },
   },
   amethyst: {
     id: 'amethyst',
@@ -135,9 +135,9 @@ export const RUNES_CONFIG: Record<RuneId, RuneConfig> = {
     tint: 0xc084fc,
     nameVi: 'Ngọc Huyết (Amethyst)',
     nameEn: 'Amethyst of Leech',
-    bonusTextVi: '+6% Hút Máu • +40 Max HP',
-    bonusTextEn: '+6% Lifesteal • +40 Max HP',
-    stats: { lifesteal: 0.06, maxHp: 40 },
+    bonusTextVi: '+4% Hút Máu • +30 Max HP',
+    bonusTextEn: '+4% Lifesteal • +30 Max HP',
+    stats: { lifesteal: 0.04, maxHp: 30 },
   },
   emerald: {
     id: 'emerald',
@@ -145,9 +145,9 @@ export const RUNES_CONFIG: Record<RuneId, RuneConfig> = {
     tint: 0x22c55e,
     nameVi: 'Ngọc Gió (Emerald)',
     nameEn: 'Emerald of Gale',
-    bonusTextVi: '+14% Tốc Chạy • +55ms Phản Đòn',
-    bonusTextEn: '+14% Move Speed • +55ms Parry',
-    stats: { moveSpeedPct: 0.14, parryBonusMs: 55 },
+    bonusTextVi: '+10% Tốc Chạy • +40ms Phản Đòn',
+    bonusTextEn: '+10% Move Speed • +40ms Parry',
+    stats: { moveSpeedPct: 0.1, parryBonusMs: 40 },
   },
 };
 
@@ -171,8 +171,8 @@ export const TALENT_NODES: readonly TalentNodeConfig[] = [
     color: '#f97316',
     nameVi: 'Sức Mạnh Cuồng Chiến',
     nameEn: 'Brutal Might',
-    descVi: '+8% tổng CÔNG mỗi bậc.',
-    descEn: '+8% total ATK per rank.',
+    descVi: '+5% tổng CÔNG mỗi bậc.',
+    descEn: '+5% total ATK per rank.',
   },
   {
     id: 'lethal_edge',
@@ -181,8 +181,8 @@ export const TALENT_NODES: readonly TalentNodeConfig[] = [
     color: '#facc15',
     nameVi: 'Lưỡi Kiếm Tử Thần',
     nameEn: 'Lethal Edge',
-    descVi: '+4% Tỉ Lệ Chí Mạng & +12% Sát Thương Chí Mạng mỗi bậc.',
-    descEn: '+4% Crit Chance & +12% Crit Damage per rank.',
+    descVi: '+3% Tỉ Lệ Chí Mạng & +8% Sát Thương Chí Mạng mỗi bậc.',
+    descEn: '+3% Crit Chance & +8% Crit Damage per rank.',
   },
   {
     id: 'blood_thirst',
@@ -253,15 +253,15 @@ export const TALENT_NODES: readonly TalentNodeConfig[] = [
     color: '#fb923c',
     nameVi: 'Thợ Săn Kho Báu',
     nameEn: 'Fortune Hunter',
-    descVi: '+15% tỉ lệ rơi đồ Hiếm/Sử Thi/Huyền Thoại & +20% Kinh Nghiệm mỗi bậc.',
-    descEn: '+15% Magic Find (Rare/Epic/Legendary) & +20% XP gain per rank.',
+    descVi: '+8% tỉ lệ rơi đồ Hiếm/Sử Thi/Huyền Thoại & +15% Kinh Nghiệm mỗi bậc.',
+    descEn: '+8% Magic Find (Rare/Epic/Legendary) & +15% XP gain per rank.',
   },
 ];
 
 export const ORB_COSTS = {
-  chaosReforge: { crystal_shard: 2, monster_fang: 4 },
-  exaltedPromote: { iron_ore: 8, crystal_shard: 4, boss_core: 1 },
-  vaalCorrupt: { crystal_shard: 3, boss_core: 1 },
+  chaosReforge: { crystal_shard: 4, monster_fang: 8 },
+  exaltedPromote: { iron_ore: 18, crystal_shard: 10, boss_core: 3 },
+  vaalCorrupt: { crystal_shard: 6, boss_core: 2 },
 } as const;
 
 export function xpRequiredForLevel(level: number): number {

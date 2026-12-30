@@ -20,8 +20,9 @@ export class MeleeEnemy extends EnemyBase {
     x: number,
     y: number,
     onDeath: (enemy: EnemyBase) => void,
-    scale = 1,
+    hpScale = 1,
     camp?: CampHomeConfig,
+    atkScale = hpScale,
   ) {
     const cfg = ENEMY_BALANCE.melee;
     super(
@@ -30,14 +31,14 @@ export class MeleeEnemy extends EnemyBase {
       y,
       {
         textureKey: TEXTURE_KEYS.enemyMelee,
-        maxHp: Math.round(cfg.maxHp * scale),
+        maxHp: Math.round(cfg.maxHp * hpScale),
         hitboxWidth: cfg.hitboxWidth,
         hitboxHeight: cfg.hitboxHeight,
         camp,
       },
       onDeath,
     );
-    this.scaledDamage = Math.round(cfg.damage * scale * this.eliteAtkMult);
+    this.scaledDamage = Math.round(cfg.damage * atkScale * this.eliteAtkMult);
   }
 
   protected updateAI(

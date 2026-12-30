@@ -1,9 +1,9 @@
 import Phaser from 'phaser';
 import type { CombatSystem } from '../combat/CombatSystem';
 import type { VfxManager } from '../combat/VfxManager';
-import { ENEMY_BALANCE } from '../config/enemyBalance';
 import { BALANCE } from '../config/balance';
 import { DEPTH, TILE_SIZE } from '../config/constants';
+import { capEnemyHitDamage, ENEMY_BALANCE } from '../config/enemyBalance';
 import { WORLD_CONFIG } from '../config/worldConfig';
 import { EntityAnimator } from './EntityAnimator';
 import type { Player } from './Player';
@@ -25,6 +25,7 @@ export interface EnemyConfig {
   hitboxWidth: number;
   hitboxHeight: number;
   showMiniHpBar?: boolean;
+  isBoss?: boolean;
   camp?: CampHomeConfig;
 }
 
@@ -33,6 +34,7 @@ export abstract class EnemyBase extends Phaser.GameObjects.Container {
   readonly enemyId: number;
   readonly visual: Phaser.GameObjects.Sprite;
   readonly isElite: boolean;
+  readonly isBoss: boolean;
 
   protected hp: number;
   protected readonly maxHp: number;
@@ -65,6 +67,7 @@ export abstract class EnemyBase extends Phaser.GameObjects.Container {
     this.enemyId = nextEnemyId++;
     this.campHome = config.camp;
     this.isElite = Boolean(config.camp?.isElite);
+    this.isBoss = Boolean(config.isBoss);
     this.maxHp = this.isElite
       ? Math.round(config.maxHp * WORLD_CONFIG.field.eliteHpMult)
       : config.maxHp;
@@ -138,16 +141,17 @@ export abstract class EnemyBase extends Phaser.GameObjects.Container {
     _breaksShield = false,
   ): { appliedDamage: number; blocked: boolean } {
     if (this.campState === 'LEASH_RETURN') return { appliedDamage: 0, blocked: true };
-    const finalDmg = this.isStaggered ? amount * BALANCE.parry.staggerDamageMult : amount;
-    this.takeDamage(amount, kbX, kbY);
-    return { appliedDamage: finalDmg, blocked: false };
+    const applied = this.takeDamage(amount, kbX, kbY);
+    return { appliedDamage: applied, blocked: false };
   }
 
-  takeDamage(amount: number, kbX: number, kbY: number): void {
-    if (!this.isAlive || this.campState === 'LEASH_RETURN') return;
+  takeDamage(amount: number, kbX: number, kbY: number): number {
+    if (!this.isAlive || this.campState === 'LEASH_RETURN') return 0;
     if (this.campState === 'PATROL') this.forceAggro();
 
-    const finalDmg = this.isStaggered ? amount * BALANCE.parry.staggerDamageMult : amount;
+    const raw = this.isStaggered ? amount * BALANCE.parry.staggerDamageMult : amount;
+    const tier = this.isBoss ? 'boss' : this.isElite ? 'elite' : 'normal';
+    const finalDmg = capEnemyHitDamage(raw, this.maxHp, tier);
     this.hp = Math.max(0, this.hp - finalDmg);
     this.knockbackVx = kbX;
     this.knockbackVy = kbY;
@@ -158,6 +162,7 @@ export abstract class EnemyBase extends Phaser.GameObjects.Container {
       this.isAlive = false;
       this.onDeath(this);
     }
+    return finalDmg;
   }
 
   private updateHpBar(): void {

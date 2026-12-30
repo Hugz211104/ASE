@@ -45,7 +45,10 @@ export class SaoHud {
     this.hudEl.className = 'as-hud';
     this.hudEl.innerHTML = `
       <div class="as-hud-top">
-        <span data-el="name">KAEL • T1</span>
+        <span style="display:flex;align-items:center;gap:6px;min-width:0">
+          <img class="as-hud-crest" src="assets/ui/shield_steel.png" alt="" />
+          <span data-el="name">KAEL • T1</span>
+        </span>
         <button class="as-mute-btn" data-el="mute" tabindex="-1">ÂM</button>
       </div>
       <div class="as-bar-track">
@@ -62,7 +65,7 @@ export class SaoHud {
         <div class="as-skill"><div class="as-skill-top"><img class="as-hud-sk-icon" data-si="0" alt="" /><div class="as-skill-lbl" data-sk="0"></div></div><div class="as-skill-bar"><div class="as-skill-fill" data-sf="0"></div></div></div>
         <div class="as-skill"><div class="as-skill-top"><img class="as-hud-sk-icon" data-si="1" alt="" /><div class="as-skill-lbl" data-sk="1"></div></div><div class="as-skill-bar"><div class="as-skill-fill" data-sf="1"></div></div></div>
         <div class="as-skill"><div class="as-skill-top"><img class="as-hud-sk-icon" data-si="2" alt="" /><div class="as-skill-lbl" data-sk="2"></div></div><div class="as-skill-bar"><div class="as-skill-fill" data-sf="2"></div></div></div>
-        <div class="as-skill"><div class="as-skill-top"><div class="as-skill-lbl" data-sk="3"></div></div><div class="as-skill-bar"><div class="as-skill-fill" data-sf="3"></div></div></div>
+        <div class="as-skill"><div class="as-skill-top"><img class="as-hud-sk-icon" src="assets/icons/rpg/potion.png" alt="" style="border-color:#22c55e" /><div class="as-skill-lbl" data-sk="3"></div></div><div class="as-skill-bar"><div class="as-skill-fill" data-sf="3"></div></div></div>
       </div>
       <div class="as-xp-row" data-el="xprow"></div>`;
 
@@ -141,7 +144,9 @@ export class SaoHud {
     const tp = InventorySystem.talentPoints;
     const scrolls = InventorySystem.getTotalScrollCount();
     const tpHtml = tp > 0 ? `<span class="as-talent-pill">+${tp} TP [I]</span>` : '';
-    const scrollHtml = scrolls > 0 ? `<span class="as-scroll-pill">📜+${scrolls} [K]</span>` : '';
+    const scrollHtml = scrolls > 0
+      ? `<span class="as-scroll-pill"><img class="as-inline-px" src="assets/icons/rpg/scroll.png" alt="" />+${scrolls} [K]</span>`
+      : '';
     this.xpRow.innerHTML = `
       <span style="color:#facc15">LV.${InventorySystem.level}</span>
       <div class="as-xp-track"><div class="as-xp-fill" style="width:${pct}%"></div></div>

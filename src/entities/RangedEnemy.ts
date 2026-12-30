@@ -17,8 +17,9 @@ export class RangedEnemy extends EnemyBase {
     x: number,
     y: number,
     onDeath: (enemy: EnemyBase) => void,
-    scale = 1,
+    hpScale = 1,
     camp?: CampHomeConfig,
+    atkScale = hpScale,
   ) {
     const cfg = ENEMY_BALANCE.ranged;
     super(
@@ -27,14 +28,14 @@ export class RangedEnemy extends EnemyBase {
       y,
       {
         textureKey: TEXTURE_KEYS.enemyRanged,
-        maxHp: Math.round(cfg.maxHp * scale),
+        maxHp: Math.round(cfg.maxHp * hpScale),
         hitboxWidth: cfg.hitboxWidth,
         hitboxHeight: cfg.hitboxHeight,
         camp,
       },
       onDeath,
     );
-    this.scaledDamage = Math.round(cfg.damage * scale * this.eliteAtkMult);
+    this.scaledDamage = Math.round(cfg.damage * atkScale * this.eliteAtkMult);
     this.fireCooldownMs = Phaser.Math.Between(600, cfg.fireCooldownMs);
   }
 

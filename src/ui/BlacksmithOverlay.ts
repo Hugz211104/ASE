@@ -10,7 +10,7 @@ import { InventorySystem } from '../items/InventorySystem';
 import { createBasicWeapon, createSpecialItem } from '../items/ItemGenerator';
 import { ALL_EQUIP_SLOTS, type EquipSlot, type MaterialBag, type MaterialId, type SpecialItemId, type WeaponType } from '../items/ItemTypes';
 import { formatGearStats, getEffectiveGearStats } from '../items/StatCalculator';
-import { getGearIconDataUrl } from '../items/WeaponSpriteRenderer';
+import { getGearIconDataUrl, MATERIAL_ICON_URL } from '../items/WeaponSpriteRenderer';
 import { bindClick, escHtml, getUiLayer } from './UiDom';
 
 export class BlacksmithOverlay {
@@ -38,7 +38,9 @@ export class BlacksmithOverlay {
         const id = k as MaterialId;
         const have = InventorySystem.getTotalMaterial(id);
         const ok = have >= (v ?? 0);
-        return `<span style="color:${ok ? '#86efac' : '#f87171'};font-weight:700">${escHtml(t(`mat.${id}`))} ${have}/${v}</span>`;
+        const icon = MATERIAL_ICON_URL[id];
+        const img = icon ? `<img class="as-inline-px" src="${icon}" alt="" />` : '';
+        return `<span style="color:${ok ? '#86efac' : '#f87171'};font-weight:700;display:inline-flex;align-items:center;gap:3px">${img}${escHtml(t(`mat.${id}`))} ${have}/${v}</span>`;
       })
       .join(' &nbsp;•&nbsp; ');
   }
@@ -245,6 +247,7 @@ export class BlacksmithOverlay {
     return `
       <div style="width:600px;max-width:88vw">
         <div class="as-card" style="border-color:#22c55e;padding:20px;text-align:center">
+          <img class="as-wpn-thumb" src="assets/icons/rpg/potion.png" style="width:48px;height:48px;margin:0 auto 10px" alt="" />
           <div class="as-item-name" style="font-size:17px;color:#86efac">${escHtml(t('smith.alch_title'))}</div>
           <div class="as-item-stat" style="margin:10px 0">${escHtml(t('smith.alch_stock', { cur: InventorySystem.potions, max: BALANCE.potion.maxCount }))}</div>
           <div style="margin:12px 0 18px;font-size:14px">${this.formatCostHtml(ITEMS_CONFIG.alchemy.cost)}</div>

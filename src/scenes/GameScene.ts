@@ -130,7 +130,7 @@ export class GameScene extends Phaser.Scene {
         for (const m of drop.materials) this.loot.spawnMaterial(enemy.hitboxCenterX, enemy.hitboxCenterY, m.id, m.qty);
         if (drop.gear) this.loot.spawnGear(enemy.hitboxCenterX, enemy.hitboxCenterY, drop.gear);
         if (drop.rune) this.loot.spawnRune(enemy.hitboxCenterX, enemy.hitboxCenterY, drop.rune);
-        if (isElite && Math.random() < 0.35) {
+        if (isElite && Math.random() < 0.15) {
           this.loot.spawnSkillScroll(enemy.hitboxCenterX, enemy.hitboxCenterY, InventorySystem.rollBossSkillScroll());
         }
         const baseXp = isElite ? 85 : kind === 'shield' ? 36 : 22;
@@ -143,16 +143,18 @@ export class GameScene extends Phaser.Scene {
         const mf = InventorySystem.getComputedStats().magicFindPct;
         this.vfx.spawnShatter(gob.hitboxCenterX, gob.hitboxCenterY, 26);
         AudioManager.playShatter(true);
-        // Diablo Treasure Goblin Loot Fountain!!
-        this.loot.spawnGear(gob.hitboxCenterX, gob.hitboxCenterY, rollGearItem(this.zones.floor, Math.random() < 0.55 ? 'legendary' : 'epic', undefined, undefined, mf));
-        this.loot.spawnGear(gob.hitboxCenterX, gob.hitboxCenterY, rollGearItem(this.zones.floor, 'rare', undefined, undefined, mf));
-        this.loot.spawnRune(gob.hitboxCenterX, gob.hitboxCenterY, ALL_RUNE_IDS[Math.floor(Math.random() * ALL_RUNE_IDS.length)]);
-        this.loot.spawnRune(gob.hitboxCenterX, gob.hitboxCenterY, ALL_RUNE_IDS[Math.floor(Math.random() * ALL_RUNE_IDS.length)]);
-        if (Math.random() < 0.45) {
+        // Diablo Treasure Goblin Loot Drop (controlled anti-inflation rarity!)
+        const gobRoll = Math.random();
+        const gobRarity = gobRoll < 0.06 ? 'legendary' : gobRoll < 0.35 ? 'epic' : 'rare';
+        this.loot.spawnGear(gob.hitboxCenterX, gob.hitboxCenterY, rollGearItem(this.zones.floor, gobRarity, undefined, undefined, mf));
+        if (Math.random() < 0.5) {
+          this.loot.spawnRune(gob.hitboxCenterX, gob.hitboxCenterY, ALL_RUNE_IDS[Math.floor(Math.random() * ALL_RUNE_IDS.length)]);
+        }
+        if (Math.random() < 0.22) {
           this.loot.spawnSkillScroll(gob.hitboxCenterX, gob.hitboxCenterY, InventorySystem.rollBossSkillScroll());
         }
-        this.loot.spawnMaterial(gob.hitboxCenterX, gob.hitboxCenterY, 'crystal_shard', 3);
-        this.loot.spawnMaterial(gob.hitboxCenterX, gob.hitboxCenterY, 'iron_ore', 6);
+        this.loot.spawnMaterial(gob.hitboxCenterX, gob.hitboxCenterY, 'crystal_shard', 2);
+        this.loot.spawnMaterial(gob.hitboxCenterX, gob.hitboxCenterY, 'iron_ore', 4);
         this.grantXp(Math.round(115 * (1 + (this.zones.floor - 1) * 0.35)));
         EventBus.emit('ui:toast', { message: '★ YÊU TINH KHO BÁU BỊ HẠ — MƯA CHIẾN LỢI PHẨM!', color: '#facc15' });
         this.syncPlayerFromInventory(false);
@@ -164,13 +166,18 @@ export class GameScene extends Phaser.Scene {
         InventorySystem.dualBladesUnlocked = this.zones.dualBladesUnlocked;
         InventorySystem.clearFloorChests(floor);
         const mf = InventorySystem.getComputedStats().magicFindPct;
-        const coreQty = 1 + (Math.random() < 0.5 ? 1 : 0);
+        const coreQty = 1 + (floor >= 3 && Math.random() < 0.2 ? 1 : 0);
         this.loot.spawnMaterial(boss.hitboxCenterX, boss.hitboxCenterY, 'boss_core', coreQty);
-        this.loot.spawnGear(boss.hitboxCenterX, boss.hitboxCenterY, rollGearItem(floor, Math.random() < 0.45 ? 'legendary' : 'epic', undefined, undefined, mf));
-        this.loot.spawnRune(boss.hitboxCenterX, boss.hitboxCenterY, ALL_RUNE_IDS[Math.floor(Math.random() * ALL_RUNE_IDS.length)]);
-        // Boss GUARANTEES dropping a Skill Scroll (2 scrolls on Floor 2+ chance)!
+        const legChance = Math.min(0.22, 0.1 + (floor - 1) * 0.02);
+        const bossRoll = Math.random();
+        const bossRarity = bossRoll < legChance ? 'legendary' : bossRoll < legChance + 0.4 ? 'epic' : 'rare';
+        this.loot.spawnGear(boss.hitboxCenterX, boss.hitboxCenterY, rollGearItem(floor, bossRarity, undefined, undefined, mf));
+        if (Math.random() < 0.55) {
+          this.loot.spawnRune(boss.hitboxCenterX, boss.hitboxCenterY, ALL_RUNE_IDS[Math.floor(Math.random() * ALL_RUNE_IDS.length)]);
+        }
+        // Boss GUARANTEES dropping 1 Skill Scroll (20% chance of 2nd on Floor 3+)
         this.loot.spawnSkillScroll(boss.hitboxCenterX, boss.hitboxCenterY, InventorySystem.rollBossSkillScroll());
-        if (floor >= 2 && Math.random() < 0.4) {
+        if (floor >= 3 && Math.random() < 0.2) {
           this.loot.spawnSkillScroll(boss.hitboxCenterX + 18, boss.hitboxCenterY, InventorySystem.rollBossSkillScroll());
         }
         this.grantXp(Math.round(240 * (1 + (floor - 1) * 0.4)));
@@ -185,7 +192,8 @@ export class GameScene extends Phaser.Scene {
           this.loot.spawnMaterial(x, y, 'healing_herb', Phaser.Math.Between(1, 2));
         } else {
           InventorySystem.markChestOpened(this.zones.floor, tx, ty);
-          const rarity = Math.random() < 0.35 ? 'epic' : 'rare';
+          const chRoll = Math.random();
+          const rarity = chRoll < 0.12 ? 'epic' : chRoll < 0.7 ? 'rare' : 'common';
           this.loot.spawnGear(x, y, rollGearItem(this.zones.floor, rarity));
           this.loot.spawnMaterial(x, y, 'iron_ore', Phaser.Math.Between(2, 4));
           this.loot.spawnMaterial(x, y, 'crystal_shard', 1);

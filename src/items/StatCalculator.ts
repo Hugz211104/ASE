@@ -111,21 +111,21 @@ export function computePlayerStats(equipped: EquippedGear, talents: TalentRanks 
   critChance += mainArch.bonusCrit;
   cdr += mainArch.bonusCdr;
 
-  // Apply Passive Talent Tree ranks
+  // Apply Passive Talent Tree ranks (balanced anti-inflation curve)
   const rk = (id: keyof TalentRanks): number => Math.max(0, talents[id] ?? 0);
-  if (rk('brutal_might') > 0) atk = Math.round(atk * (1 + rk('brutal_might') * 0.08));
-  critChance += rk('lethal_edge') * 0.04;
-  critDamageMult += rk('lethal_edge') * 0.12;
-  lifesteal += rk('blood_thirst') * 0.025;
-  attackSpeedPct += rk('swift_strikes') * 0.06;
-  moveSpeedPct += rk('wind_runner') * 0.05;
-  cdr += rk('wind_runner') * 0.04;
-  maxHp += rk('titan_vitality') * 24;
-  maxGuard += rk('titan_vitality') * 14;
-  parryBonusMs += rk('iron_counter') * 35;
-  thorns += rk('iron_counter') * 0.15;
-  const magicFindPct = rk('fortune_hunter') * 0.15;
-  const xpBonusPct = rk('fortune_hunter') * 0.2;
+  if (rk('brutal_might') > 0) atk = Math.round(atk * (1 + rk('brutal_might') * 0.05));
+  critChance += rk('lethal_edge') * 0.03;
+  critDamageMult += rk('lethal_edge') * 0.08;
+  lifesteal += rk('blood_thirst') * 0.02;
+  attackSpeedPct += rk('swift_strikes') * 0.05;
+  moveSpeedPct += rk('wind_runner') * 0.04;
+  cdr += rk('wind_runner') * 0.03;
+  maxHp += rk('titan_vitality') * 22;
+  maxGuard += rk('titan_vitality') * 12;
+  parryBonusMs += rk('iron_counter') * 30;
+  thorns += rk('iron_counter') * 0.12;
+  const magicFindPct = rk('fortune_hunter') * 0.08;
+  const xpBonusPct = rk('fortune_hunter') * 0.15;
   const chainLightningChance = (aspects.has('chain_lightning') ? 0.3 : 0) + rk('storm_conduit') * 0.1;
 
   const mainLvl = equipped.mainHand?.upgradeLevel ?? 0;
