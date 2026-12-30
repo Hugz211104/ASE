@@ -1,7 +1,16 @@
+import { RUNES_CONFIG } from '../config/arpgConfig';
 import { BALANCE } from '../config/balance';
 import { ITEMS_CONFIG } from '../config/itemsConfig';
 import { getWeaponEvoStage, inferWeaponType, WEAPON_ARCHETYPES } from '../config/weaponsConfig';
-import type { ComputedStats, EquippedGear, GearItem, GearStats, WeaponType } from './ItemTypes';
+import type {
+  ComputedStats,
+  EquippedGear,
+  GearItem,
+  GearStats,
+  LegendaryAspectId,
+  TalentRanks,
+  WeaponType,
+} from './ItemTypes';
 
 export function getItemWeaponType(item: GearItem | null | undefined): WeaponType {
   if (!item) return 'longsword';
@@ -11,25 +20,66 @@ export function getItemWeaponType(item: GearItem | null | undefined): WeaponType
 export function getEffectiveGearStats(item: GearItem): GearStats {
   const mult = 1 + item.upgradeLevel * ITEMS_CONFIG.upgradeStatBonusPerLevel;
   const s = item.stats;
+  const rune = item.socketRune ? RUNES_CONFIG[item.socketRune]?.stats : undefined;
+  const atk = (s.atk ? Math.round(s.atk * mult) : 0) + (rune?.atk ?? 0);
+  const maxHp = (s.maxHp ? Math.round(s.maxHp * mult) : 0) + (rune?.maxHp ?? 0);
+  const critChance = (s.critChance ? s.critChance * (1 + item.upgradeLevel * 0.04) : 0) + (rune?.critChance ?? 0);
+  const maxGuard = s.maxGuard ? Math.round(s.maxGuard * mult) : 0;
+  const cdr = (s.cdr ? s.cdr * (1 + item.upgradeLevel * 0.03) : 0) + (rune?.cdr ?? 0);
+  const parryBonusMs = (s.parryBonusMs ?? 0) + (rune?.parryBonusMs ?? 0);
+  const lifesteal = (s.lifesteal ?? 0) + (rune?.lifesteal ?? 0);
+  const moveSpeedPct = (s.moveSpeedPct ?? 0) + (rune?.moveSpeedPct ?? 0);
+  const attackSpeedPct = (s.attackSpeedPct ?? 0) + (rune?.attackSpeedPct ?? 0);
+  const thorns = s.thorns ?? 0;
+
   return {
-    atk: s.atk ? Math.round(s.atk * mult) : undefined,
-    maxHp: s.maxHp ? Math.round(s.maxHp * mult) : undefined,
-    critChance: s.critChance ? Number((s.critChance * (1 + item.upgradeLevel * 0.04)).toFixed(2)) : undefined,
-    maxGuard: s.maxGuard ? Math.round(s.maxGuard * mult) : undefined,
-    cdr: s.cdr ? Number((s.cdr * (1 + item.upgradeLevel * 0.03)).toFixed(2)) : undefined,
-    parryBonusMs: s.parryBonusMs,
+    atk: atk > 0 ? atk : undefined,
+    maxHp: maxHp > 0 ? maxHp : undefined,
+    critChance: critChance > 0 ? Number(critChance.toFixed(2)) : undefined,
+    maxGuard: maxGuard > 0 ? maxGuard : undefined,
+    cdr: cdr > 0 ? Number(cdr.toFixed(2)) : undefined,
+    parryBonusMs: parryBonusMs > 0 ? parryBonusMs : undefined,
+    lifesteal: lifesteal > 0 ? Number(lifesteal.toFixed(3)) : undefined,
+    moveSpeedPct: moveSpeedPct > 0 ? Number(moveSpeedPct.toFixed(2)) : undefined,
+    attackSpeedPct: attackSpeedPct > 0 ? Number(attackSpeedPct.toFixed(2)) : undefined,
+    thorns: thorns > 0 ? Number(thorns.toFixed(2)) : undefined,
   };
 }
 
-export function computePlayerStats(equipped: EquippedGear): ComputedStats {
+export function getGearPowerScore(item: GearItem): number {
+  const s = getEffectiveGearStats(item);
+  let score = 0;
+  score += (s.atk ?? 0) * 5;
+  score += (s.maxHp ?? 0) * 1.4;
+  score += (s.maxGuard ?? 0) * 1.5;
+  score += (s.critChance ?? 0) * 320;
+  score += (s.cdr ?? 0) * 260;
+  score += (s.lifesteal ?? 0) * 850;
+  score += (s.attackSpeedPct ?? 0) * 320;
+  score += (s.moveSpeedPct ?? 0) * 240;
+  score += (s.thorns ?? 0) * 120;
+  score += (s.parryBonusMs ?? 0) * 0.8;
+  if (item.aspectId) score += 65;
+  if (item.hasSocket) score += 20;
+  return Math.round(score);
+}
+
+export function computePlayerStats(equipped: EquippedGear, talents: TalentRanks = {}): ComputedStats {
   let atk: number = BALANCE.player.baseDamage;
   let maxHp: number = BALANCE.player.maxHp;
   let critChance: number = BALANCE.player.baseCritChance;
+  let critDamageMult: number = BALANCE.player.critDamageMult;
   let maxGuard: number = BALANCE.block.maxGuard;
   let cdr = 0;
   let parryBonusMs = 0;
+  let lifesteal = 0;
+  let moveSpeedPct = 0;
+  let attackSpeedPct = 0;
+  let thorns = 0;
 
-  const applyItem = (item: GearItem | null, ratio: number): void => {
+  const aspects = new Set<LegendaryAspectId>();
+
+  const applyItem = (item: GearItem | null | undefined, ratio: number): void => {
     if (!item) return;
     const eff = getEffectiveGearStats(item);
     if (eff.atk) atk += Math.round(eff.atk * ratio);
@@ -38,6 +88,11 @@ export function computePlayerStats(equipped: EquippedGear): ComputedStats {
     if (eff.maxGuard) maxGuard += Math.round(eff.maxGuard * ratio);
     if (eff.cdr) cdr += eff.cdr * ratio;
     if (eff.parryBonusMs) parryBonusMs += eff.parryBonusMs;
+    if (eff.lifesteal) lifesteal += eff.lifesteal * ratio;
+    if (eff.moveSpeedPct) moveSpeedPct += eff.moveSpeedPct;
+    if (eff.attackSpeedPct) attackSpeedPct += eff.attackSpeedPct * ratio;
+    if (eff.thorns) thorns += eff.thorns;
+    if (item.aspectId) aspects.add(item.aspectId);
   };
 
   const dualBladesActive = Boolean(equipped.mainHand && equipped.offHand);
@@ -48,9 +103,30 @@ export function computePlayerStats(equipped: EquippedGear): ComputedStats {
   applyItem(equipped.mainHand, 1);
   applyItem(equipped.offHand, dualBladesActive ? BALANCE.dualBlades.offHandStatRatio : 1);
   applyItem(equipped.armor, 1);
+  applyItem(equipped.helm, 1);
+  applyItem(equipped.boots, 1);
+  applyItem(equipped.ring, 1);
+  applyItem(equipped.amulet, 1);
 
   critChance += mainArch.bonusCrit;
   cdr += mainArch.bonusCdr;
+
+  // Apply Passive Talent Tree ranks
+  const rk = (id: keyof TalentRanks): number => Math.max(0, talents[id] ?? 0);
+  if (rk('brutal_might') > 0) atk = Math.round(atk * (1 + rk('brutal_might') * 0.08));
+  critChance += rk('lethal_edge') * 0.04;
+  critDamageMult += rk('lethal_edge') * 0.12;
+  lifesteal += rk('blood_thirst') * 0.025;
+  attackSpeedPct += rk('swift_strikes') * 0.06;
+  moveSpeedPct += rk('wind_runner') * 0.05;
+  cdr += rk('wind_runner') * 0.04;
+  maxHp += rk('titan_vitality') * 24;
+  maxGuard += rk('titan_vitality') * 14;
+  parryBonusMs += rk('iron_counter') * 35;
+  thorns += rk('iron_counter') * 0.15;
+  const magicFindPct = rk('fortune_hunter') * 0.15;
+  const xpBonusPct = rk('fortune_hunter') * 0.2;
+  const chainLightningChance = (aspects.has('chain_lightning') ? 0.3 : 0) + rk('storm_conduit') * 0.1;
 
   const mainLvl = equipped.mainHand?.upgradeLevel ?? 0;
   const offLvl = equipped.offHand?.upgradeLevel ?? 0;
@@ -60,16 +136,25 @@ export function computePlayerStats(equipped: EquippedGear): ComputedStats {
   return {
     atk: Math.max(1, atk),
     maxHp: Math.max(20, maxHp),
-    critChance: Math.min(0.75, Number(critChance.toFixed(2))),
+    critChance: Math.min(0.85, Number(critChance.toFixed(2))),
+    critDamageMult: Number(critDamageMult.toFixed(2)),
     maxGuard: Math.max(20, maxGuard),
-    cdr: Math.min(0.45, Number(cdr.toFixed(2))),
+    cdr: Math.min(0.55, Number(cdr.toFixed(2))),
     parryWindowMs: BALANCE.parry.windowMs + parryBonusMs,
+    lifesteal: Math.min(0.28, Number(lifesteal.toFixed(3))),
+    moveSpeedPct: Math.min(0.75, Number(moveSpeedPct.toFixed(2))),
+    attackSpeedPct: Math.min(0.85, Number(attackSpeedPct.toFixed(2))),
+    thorns: Math.min(1.5, Number(thorns.toFixed(2))),
+    magicFindPct: Number(magicFindPct.toFixed(2)),
+    xpBonusPct: Number(xpBonusPct.toFixed(2)),
+    chainLightningChance: Math.min(0.8, Number(chainLightningChance.toFixed(2))),
     dualBladesActive,
     upgradeGlowTier,
     mainWeaponType,
     offWeaponType,
     mainEvoStage: getWeaponEvoStage(mainLvl),
     offEvoStage: getWeaponEvoStage(offLvl),
+    activeAspects: [...aspects],
   };
 }
 
@@ -77,9 +162,13 @@ export function formatGearStats(stats: GearStats): string {
   const parts: string[] = [];
   if (stats.atk) parts.push(`ATK+${stats.atk}`);
   if (stats.maxHp) parts.push(`HP+${stats.maxHp}`);
-  if (stats.critChance) parts.push(`CRIT+${Math.round(stats.critChance * 100)}%`);
+  if (stats.critChance) parts.push(`CM+${Math.round(stats.critChance * 100)}%`);
   if (stats.maxGuard) parts.push(`GRD+${stats.maxGuard}`);
   if (stats.cdr) parts.push(`CDR+${Math.round(stats.cdr * 100)}%`);
+  if (stats.attackSpeedPct) parts.push(`TĐĐ+${Math.round(stats.attackSpeedPct * 100)}%`);
+  if (stats.moveSpeedPct) parts.push(`TĐC+${Math.round(stats.moveSpeedPct * 100)}%`);
+  if (stats.lifesteal) parts.push(`HÚT+${(stats.lifesteal * 100).toFixed(1)}%`);
+  if (stats.thorns) parts.push(`PHẢN+${Math.round(stats.thorns * 100)}%`);
   if (stats.parryBonusMs) parts.push(`PARRY+${stats.parryBonusMs}ms`);
   return parts.join(' ');
 }

@@ -95,7 +95,7 @@ describe('InventorySystem & Economy Logic', () => {
         armor: null,
       },
       bag: [
-        { id: 'bad_slot', name: 'X', slot: 'boots', rarity: 'common', stats: { atk: 5 } },
+        { id: 'bad_slot', name: 'X', slot: 'wings', rarity: 'common', stats: { atk: 5 } },
         { id: 'good_1', name: 'Steel Edge', slot: 'mainHand', rarity: 'common', floor: 1, upgradeLevel: 0, oreSpent: 0, stats: { atk: 12 } },
       ],
       stashedMaterials: { iron_ore: -5, monster_fang: 7, healing_herb: 0, crystal_shard: 0, boss_core: 0 },
@@ -157,5 +157,50 @@ describe('InventorySystem & Economy Logic', () => {
     expect(stats.mainEvoStage).toBe(3);
     expect(stats.critChance).toBeGreaterThanOrEqual(0.25);
     expect(stats.cdr).toBeGreaterThanOrEqual(0.14);
+  });
+
+  it('supports 7 gear slots, flexible main/off weapon swapping, Rune socketing, PoE2 Orbs, and Talent leveling', () => {
+    InventorySystem.dualBladesUnlocked = true;
+    const katana: GearItem = {
+      id: 'k1', name: 'Sakura Edge', slot: 'mainHand', rarity: 'rare', floor: 1, upgradeLevel: 0, oreSpent: 0,
+      weaponType: 'katana', hasSocket: true, stats: { atk: 18 },
+    };
+    const boots: GearItem = {
+      id: 'b1', name: 'Gale Striders', slot: 'boots', rarity: 'rare', floor: 1, upgradeLevel: 0, oreSpent: 0,
+      stats: { maxHp: 20, moveSpeedPct: 0.14 },
+    };
+    InventorySystem.addGearToBag(katana);
+    InventorySystem.addGearToBag(boots);
+
+    // Equip a mainHand-rolled weapon directly into offHand!
+    expect(InventorySystem.equipFromBag('k1', 'offHand').ok).toBe(true);
+    expect(InventorySystem.equipped.offHand?.id).toBe('k1');
+    expect(InventorySystem.swapWeaponHands()).toBe(true);
+    expect(InventorySystem.equipped.mainHand?.id).toBe('k1');
+
+    expect(InventorySystem.equipFromBag('b1').ok).toBe(true);
+    expect(InventorySystem.equipped.boots?.id).toBe('b1');
+    expect(InventorySystem.getComputedStats().moveSpeedPct).toBeGreaterThanOrEqual(0.14);
+
+    // Rune socketing
+    InventorySystem.addRune('ruby', 1);
+    expect(InventorySystem.socketRuneIntoItem(InventorySystem.equipped.mainHand!, 'ruby').ok).toBe(true);
+    expect(InventorySystem.equipped.mainHand?.socketRune).toBe('ruby');
+    expect(InventorySystem.unsocketRuneFromItem(InventorySystem.equipped.mainHand!)).toBe(true);
+    expect(InventorySystem.runes.ruby).toBe(1);
+
+    // Exalted Promote & XP/Talents
+    InventorySystem.stashedMaterials.iron_ore = 20;
+    InventorySystem.stashedMaterials.crystal_shard = 10;
+    InventorySystem.stashedMaterials.boss_core = 3;
+    expect(InventorySystem.exaltedPromote('mainHand').newRarity).toBe('epic');
+    expect(InventorySystem.exaltedPromote('mainHand').newRarity).toBe('legendary');
+    expect(InventorySystem.equipped.mainHand?.aspectId).toBeTruthy();
+
+    const lv = InventorySystem.addXp(250);
+    expect(lv.levelsGained).toBeGreaterThanOrEqual(1);
+    expect(InventorySystem.talentPoints).toBeGreaterThanOrEqual(1);
+    expect(InventorySystem.spendTalent('brutal_might')).toBe(true);
+    expect(InventorySystem.resetTalents()).toBe(true);
   });
 });

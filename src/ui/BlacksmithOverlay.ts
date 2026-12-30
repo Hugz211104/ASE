@@ -1,13 +1,14 @@
 import type Phaser from 'phaser';
 import { AudioManager } from '../audio/AudioManager';
+import { LEGENDARY_ASPECTS, ORB_COSTS } from '../config/arpgConfig';
 import { BALANCE } from '../config/balance';
 import { getUpgradeCost, ITEMS_CONFIG, RARITY_META } from '../config/itemsConfig';
 import { getWeaponEvoStage, WEAPON_ARCHETYPES, WEAPON_EVO_META } from '../config/weaponsConfig';
 import { EventBus } from '../core/EventBus';
-import { t } from '../core/I18n';
+import { I18n, t } from '../core/I18n';
 import { InventorySystem } from '../items/InventorySystem';
 import { createBasicWeapon, createSpecialItem } from '../items/ItemGenerator';
-import type { EquipSlot, MaterialBag, MaterialId, SpecialItemId, WeaponType } from '../items/ItemTypes';
+import { ALL_EQUIP_SLOTS, type EquipSlot, type MaterialBag, type MaterialId, type SpecialItemId, type WeaponType } from '../items/ItemTypes';
 import { formatGearStats, getEffectiveGearStats } from '../items/StatCalculator';
 import { getGearIconDataUrl } from '../items/WeaponSpriteRenderer';
 import { bindClick, escHtml, getUiLayer } from './UiDom';
@@ -15,7 +16,7 @@ import { bindClick, escHtml, getUiLayer } from './UiDom';
 export class BlacksmithOverlay {
   private readonly root: HTMLDivElement;
   private open = false;
-  private tab: 'upgrade' | 'forge' | 'alchemy' = 'upgrade';
+  private tab: 'upgrade' | 'orbs' | 'forge' | 'alchemy' = 'upgrade';
   private selectedSlot: EquipSlot = 'mainHand';
 
   constructor(_scene: Phaser.Scene, private readonly onClose: () => void) {
@@ -42,36 +43,40 @@ export class BlacksmithOverlay {
       .join(' &nbsp;•&nbsp; ');
   }
 
-  private renderBody(): string {
-    if (this.tab === 'upgrade') {
-      const slots: EquipSlot[] = ['mainHand', 'offHand', 'armor'];
-      const left = slots.map((slot) => {
-        const item = InventorySystem.equipped[slot];
-        const cls = `as-card clickable${this.selectedSlot === slot ? ' selected' : ''}`;
-        const iconHtml = item
-          ? `<div class="as-slot-icon-box" style="width:62px;height:32px;border-color:${RARITY_META[item.rarity].color}55"><img class="as-wpn-thumb" src="${getGearIconDataUrl(item)}" style="max-width:58px;max-height:28px" alt="" /></div>`
-          : '';
-        return `
-          <div class="${cls}" data-slot="${slot}">
-            <div class="as-sub">${escHtml(t(`slot.${slot}`))}</div>
-            <div class="as-slot-row" style="margin-top:4px">
-              ${iconHtml}
-              <div style="min-width:0;flex:1">
-                <div class="as-item-name" style="color:${item ? RARITY_META[item.rarity].color : '#64748b'};font-size:13.5px">${item ? `${escHtml(item.name)} +${item.upgradeLevel}` : escHtml(t('inv.empty'))}</div>
-                ${item ? `<div class="as-item-stat" style="font-size:12px">${escHtml(formatGearStats(getEffectiveGearStats(item)))}</div>` : ''}
+  private renderSlotPickerLeft(): string {
+    return `<div class="as-smith-slot-grid">${ALL_EQUIP_SLOTS.map((slot) => {
+      const item = InventorySystem.equipped[slot] ?? null;
+      const cls = `as-card clickable${this.selectedSlot === slot ? ' selected' : ''}`;
+      const col = item ? RARITY_META[item.rarity].color : '#64748b';
+      const iconHtml = item
+        ? `<img class="as-wpn-thumb" src="${getGearIconDataUrl(item)}" style="max-width:48px;max-height:24px" alt="" />`
+        : `<span style="color:#475569;font-size:11px">—</span>`;
+      return `
+        <div class="${cls}" data-slot="${slot}" style="margin-bottom:0;padding:7px 8px;border-color:${this.selectedSlot === slot ? '#facc15' : item ? `${col}77` : '#334155'}">
+          <div class="as-sub" style="font-size:10px">${escHtml(t(`slot.${slot}`))}</div>
+          <div style="display:flex;align-items:center;gap:6px;margin-top:4px">
+            ${iconHtml}
+            <div style="min-width:0;flex:1">
+              <div style="font-size:11.5px;font-weight:800;color:${col};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">
+                ${item ? `${escHtml(item.name)} +${item.upgradeLevel}` : escHtml(t('inv.empty'))}
               </div>
             </div>
-          </div>`;
-      }).join('');
+          </div>
+        </div>`;
+    }).join('')}</div>`;
+  }
 
-      const item = InventorySystem.equipped[this.selectedSlot];
-      let right = `<div class="as-card" style="min-height:260px;display:flex;align-items:center;color:#94a3b8">${escHtml(t('smith.need_equip'))}</div>`;
+  private renderBody(): string {
+    if (this.tab === 'upgrade') {
+      const left = this.renderSlotPickerLeft();
+      const item = InventorySystem.equipped[this.selectedSlot] ?? null;
+      let right = `<div class="as-card" style="min-height:270px;display:flex;align-items:center;color:#94a3b8">${escHtml(t('smith.need_equip'))}</div>`;
       if (item) {
         const curStage = getWeaponEvoStage(item.upgradeLevel);
         const curEvo = WEAPON_EVO_META[curStage];
         if (item.upgradeLevel >= ITEMS_CONFIG.maxUpgradeLevel) {
           right = `
-            <div class="as-card" style="border-color:#facc15;min-height:260px;text-align:center">
+            <div class="as-card" style="border-color:#facc15;min-height:270px;text-align:center">
               <div class="as-item-name" style="font-size:17px;color:${RARITY_META[item.rarity].color}">${escHtml(item.name)} +10</div>
               <div class="as-evo-stage-box evolve" style="max-width:240px;margin:14px auto">
                 <img class="as-wpn-thumb" src="${getGearIconDataUrl(item)}" alt="" />
@@ -98,7 +103,7 @@ export class BlacksmithOverlay {
             : `<div style="font-size:12px;color:#38bdf8;margin-bottom:8px">${escHtml(t('smith.evo_same', { next: nextMilestone }))} • ${escHtml(t('smith.vfx_hint'))}</div>`;
 
           right = `
-            <div class="as-card" style="border-color:${willEvolve ? '#facc15' : '#f4c542'};min-height:260px">
+            <div class="as-card" style="border-color:${willEvolve ? '#facc15' : '#f4c542'};min-height:270px;margin-bottom:0">
               <div class="as-item-name" style="font-size:16px;color:${RARITY_META[item.rarity].color}">
                 ${escHtml(item.name)} &nbsp;+${item.upgradeLevel} → +${nextLvl}
               </div>
@@ -116,12 +121,70 @@ export class BlacksmithOverlay {
               ${evoBanner}
               <div class="as-item-stat"><b>${escHtml(t('smith.before'))}:</b> ${escHtml(before)} &nbsp;→&nbsp; <span style="color:#4ade80"><b>${escHtml(t('smith.after'))}:</b> ${escHtml(after)}</span></div>
               <div class="as-sub" style="color:#facc15;margin-top:10px">${escHtml(t('smith.req'))}</div>
-              <div style="margin:5px 0 12px;font-size:13.5px">${this.formatCostHtml(cost)}</div>
+              <div style="margin:5px 0 12px;font-size:13px">${this.formatCostHtml(cost)}</div>
               <button class="as-btn ${can ? (willEvolve ? 'gold' : '') : 'disabled'}" data-act="upgrade">${escHtml(can ? t('smith.btn_up') : t('smith.btn_need'))}</button>
             </div>`;
         }
       }
-      return `<div class="as-inv-grid" style="width:820px"><div>${left}</div><div>${right}</div></div>`;
+      return `<div class="as-inv-shell" style="width:880px">${left}<div>${right}</div></div>`;
+    }
+
+    if (this.tab === 'orbs') {
+      const left = this.renderSlotPickerLeft();
+      const item = InventorySystem.equipped[this.selectedSlot] ?? null;
+      const isVi = I18n.getLang() === 'vi';
+      let right = `<div class="as-card" style="min-height:270px;display:flex;align-items:center;color:#94a3b8">${escHtml(t('smith.need_equip'))}</div>`;
+      if (item) {
+        const meta = RARITY_META[item.rarity];
+        const canChaos = !item.corrupted && InventorySystem.hasMaterials(ORB_COSTS.chaosReforge);
+        const canExalt = !item.corrupted && item.rarity !== 'legendary' && InventorySystem.hasMaterials(ORB_COSTS.exaltedPromote);
+        const canVaal = !item.corrupted && InventorySystem.hasMaterials(ORB_COSTS.vaalCorrupt);
+        const asp = item.aspectId ? LEGENDARY_ASPECTS[item.aspectId] : null;
+        right = `
+          <div class="as-card" style="border-color:${meta.color};margin-bottom:0">
+            <div class="as-slot-row">
+              <div class="as-slot-icon-box" style="width:86px;height:44px;border-color:${meta.color}">
+                <img class="as-wpn-thumb" src="${getGearIconDataUrl(item)}" style="max-width:80px;max-height:38px" alt="" />
+              </div>
+              <div style="flex:1">
+                <div class="as-item-name" style="color:${meta.color}">
+                  [${escHtml(t(`rarity.${item.rarity}`))}] ${escHtml(item.name)} +${item.upgradeLevel}
+                  ${item.corrupted ? '<span class="as-evo-badge" style="color:#ef4444">THA HÓA</span>' : ''}
+                  ${item.hasSocket ? '<span class="as-evo-badge" style="color:#38bdf8">◆ LỖ KHẢM</span>' : ''}
+                </div>
+                <div class="as-item-stat">${escHtml(formatGearStats(getEffectiveGearStats(item)))}</div>
+                ${asp ? `<div style="font-size:11.5px;color:${asp.color};font-weight:700">★ ${escHtml(isVi ? asp.nameVi : asp.nameEn)}</div>` : ''}
+              </div>
+            </div>
+            <div class="as-orb-grid">
+              <div class="as-orb-card" style="border-color:#38bdf888">
+                <div>
+                  <div style="font-weight:800;color:#38bdf8;font-size:13px">✦ CẦU HỖN MANG</div>
+                  <div style="font-size:11.5px;color:#cbd5e1;margin-top:4px">Tẩy lại toàn bộ chỉ số & Nội Tại Huyền Thoại.</div>
+                  <div style="font-size:11px;margin-top:6px">${this.formatCostHtml(ORB_COSTS.chaosReforge)}</div>
+                </div>
+                <button class="as-btn ${canChaos ? '' : 'disabled'}" style="padding:5px 8px;font-size:12px" data-orb="chaos">TẨY DÒNG</button>
+              </div>
+              <div class="as-orb-card" style="border-color:#facc15aa">
+                <div>
+                  <div style="font-weight:800;color:#facc15;font-size:13px">✦ CẦU THĂNG HOA</div>
+                  <div style="font-size:11.5px;color:#cbd5e1;margin-top:4px">Nâng phẩm lên 1 bậc (tới HUYỀN THOẠI) + Mở Lỗ Khảm & Nội Tại!</div>
+                  <div style="font-size:11px;margin-top:6px">${this.formatCostHtml(ORB_COSTS.exaltedPromote)}</div>
+                </div>
+                <button class="as-btn ${canExalt ? 'gold' : 'disabled'}" style="padding:5px 8px;font-size:12px" data-orb="exalt">${item.rarity === 'legendary' ? 'TỐI ĐA' : 'LÊN PHẨM'}</button>
+              </div>
+              <div class="as-orb-card" style="border-color:#ef4444aa">
+                <div>
+                  <div style="font-weight:800;color:#ff4d6d;font-size:13px">✦ CẦU HUYẾT ÁM (VAAL)</div>
+                  <div style="font-size:11.5px;color:#cbd5e1;margin-top:4px">Khóa [THA HÓA]: 45% Siêu Buff +24% & Nội Tại, 35% +2 Cấp, 20% Đảo Dòng!</div>
+                  <div style="font-size:11px;margin-top:6px">${this.formatCostHtml(ORB_COSTS.vaalCorrupt)}</div>
+                </div>
+                <button class="as-btn ${canVaal ? 'red' : 'disabled'}" style="padding:5px 8px;font-size:12px" data-orb="vaal">${item.corrupted ? 'ĐÃ KHÓA' : 'THA HÓA!'}</button>
+              </div>
+            </div>
+          </div>`;
+      }
+      return `<div class="as-inv-shell" style="width:880px">${left}<div>${right}</div></div>`;
     }
 
     if (this.tab === 'forge') {
@@ -170,7 +233,7 @@ export class BlacksmithOverlay {
       }).join('');
 
       return `
-        <div class="as-forge-scroll" style="width:820px;max-width:92vw">
+        <div class="as-forge-scroll" style="width:860px;max-width:92vw">
           <div class="as-sub" style="color:#38bdf8;margin-bottom:7px">${escHtml(t('smith.forge_basic_hdr'))}</div>
           <div class="as-forge-grid">${basicCards}</div>
           <div class="as-sub" style="color:#c084fc;margin-bottom:7px">${escHtml(t('smith.forge_epic_hdr'))}</div>
@@ -197,6 +260,7 @@ export class BlacksmithOverlay {
           <div class="as-modal-title">${escHtml(t('smith.title'))}</div>
           <div class="as-tabs">
             <button class="as-btn ${this.tab === 'upgrade' ? 'active' : ''}" data-tab="upgrade">${escHtml(t('smith.tab_up'))}</button>
+            <button class="as-btn orange ${this.tab === 'orbs' ? 'active' : ''}" data-tab="orbs">${escHtml(t('smith.tab_orbs'))}</button>
             <button class="as-btn purple ${this.tab === 'forge' ? 'active' : ''}" data-tab="forge">${escHtml(t('smith.tab_forge'))}</button>
             <button class="as-btn green ${this.tab === 'alchemy' ? 'active' : ''}" data-tab="alchemy">${escHtml(t('smith.tab_alch'))}</button>
             <button class="as-btn red" data-act="close">${escHtml(t('inv.close'))}</button>
@@ -207,11 +271,13 @@ export class BlacksmithOverlay {
 
     bindClick(this.root.querySelector('[data-act="close"]'), () => this.onClose());
     bindClick(this.root.querySelector('[data-tab="upgrade"]'), () => { this.tab = 'upgrade'; this.render(); });
+    bindClick(this.root.querySelector('[data-tab="orbs"]'), () => { this.tab = 'orbs'; this.render(); });
     bindClick(this.root.querySelector('[data-tab="forge"]'), () => { this.tab = 'forge'; this.render(); });
     bindClick(this.root.querySelector('[data-tab="alchemy"]'), () => { this.tab = 'alchemy'; this.render(); });
     this.root.querySelectorAll<HTMLElement>('[data-slot]').forEach((el) => {
       bindClick(el, () => { this.selectedSlot = el.dataset.slot as EquipSlot; this.render(); });
     });
+
     bindClick(this.root.querySelector('[data-act="upgrade"]'), () => {
       const beforeStage = getWeaponEvoStage(InventorySystem.equipped[this.selectedSlot]?.upgradeLevel ?? 0);
       const res = InventorySystem.upgradeEquipped(this.selectedSlot);
@@ -228,6 +294,33 @@ export class BlacksmithOverlay {
         EventBus.emit('ui:toast', { message: res.reason ?? 'Error', color: '#f87171' });
       }
     });
+
+    bindClick(this.root.querySelector('[data-orb="chaos"]'), () => {
+      const res = InventorySystem.chaosReforge(this.selectedSlot);
+      if (res.ok) { AudioManager.playForgeHammer(false); EventBus.emit('ui:toast', { message: '✦ Cầu Hỗn Mang đã tẩy lại chỉ số!', color: '#38bdf8' }); this.render(); }
+      else EventBus.emit('ui:toast', { message: res.reason ?? 'Error', color: '#f87171' });
+    });
+    bindClick(this.root.querySelector('[data-orb="exalt"]'), () => {
+      const res = InventorySystem.exaltedPromote(this.selectedSlot);
+      if (res.ok && res.newRarity) { AudioManager.playLegendaryDrop(); EventBus.emit('ui:toast', { message: `✦ THĂNG HOA LÊN ${t(`rarity.${res.newRarity}`)}!`, color: RARITY_META[res.newRarity].color }); this.render(); }
+      else EventBus.emit('ui:toast', { message: res.reason ?? 'Error', color: '#f87171' });
+    });
+    bindClick(this.root.querySelector('[data-orb="vaal"]'), () => {
+      const res = InventorySystem.vaalCorrupt(this.selectedSlot);
+      if (res.ok) {
+        AudioManager.playLegendaryDrop();
+        const msg = res.outcome === 'ascended'
+          ? '★ THA HÓA ĐẠI THẮNG: +24% CHỈ SỐ + NỘI TẠI + LỖ KHẢM!'
+          : res.outcome === 'overcharged'
+            ? '✦ THA HÓA ĐỘT PHÁ: +2 CẤP CƯỜNG HÓA NGAY LẬP TỨC!'
+            : '⚡ THA HÓA HỖN LOẠN: CHỈ SỐ ĐÃ BỊ ĐẢO LỘN!';
+        EventBus.emit('ui:toast', { message: msg, color: res.outcome === 'scrambled' ? '#f87171' : '#fb923c' });
+        this.render();
+      } else {
+        EventBus.emit('ui:toast', { message: res.reason ?? 'Error', color: '#f87171' });
+      }
+    });
+
     this.root.querySelectorAll<HTMLElement>('[data-forge-basic]').forEach((el) => {
       bindClick(el, () => {
         const wt = el.dataset.forgeBasic as WeaponType;
@@ -241,6 +334,7 @@ export class BlacksmithOverlay {
         }
       });
     });
+
     this.root.querySelectorAll<HTMLElement>('[data-forge]').forEach((el) => {
       bindClick(el, () => {
         const id = el.dataset.forge as SpecialItemId;
@@ -254,6 +348,7 @@ export class BlacksmithOverlay {
         }
       });
     });
+
     bindClick(this.root.querySelector('[data-act="brew"]'), () => {
       const res = InventorySystem.brewPotion();
       if (res.ok) { AudioManager.playPotionDrink(); EventBus.emit('ui:toast', { message: '+1 HP Potion!', color: '#86efac' }); this.render(); }

@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import type { ShrineKind } from '../config/arpgConfig';
 import type { TileCoord, ZoneId } from '../config/constants';
 
 export interface PlayerStatsPayload {
@@ -27,6 +28,8 @@ export interface PlayerStatsPayload {
   floor: number;
   playerName: string;
   totalKills: number;
+  shrineKind?: ShrineKind;
+  shrineSecLeft?: number;
 }
 
 export interface BossStatsPayload {

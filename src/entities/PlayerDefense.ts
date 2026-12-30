@@ -14,6 +14,10 @@ export class PlayerDefense {
     return this.lockMs > 0;
   }
 
+  get guardRatio(): number {
+    return Math.max(0, Math.min(1, this.guard / Math.max(1, this.maxGuard)));
+  }
+
   setMaxGuard(val: number): void {
     const delta = val - this.maxGuard;
     this.maxGuard = Math.max(20, Math.round(val));
@@ -47,10 +51,10 @@ export class PlayerDefense {
     attacker?: EnemyBase,
   ): void {
     AudioManager.playParrySuccess();
-    vfx.triggerHitstop(BALANCE.parry.hitstopMs);
+    vfx.triggerHitstop(BALANCE.parry.hitstopMs + 20);
     vfx.spawnParryBurst(hitX, hitY);
     vfx.spawnTextPopup(playerCenterX, playerY - 22, t('combat.parry'), '#f4c542');
-    vfx.shakeCamera(95, 0.005);
+    vfx.shakeCamera(115, 0.006);
     if (attacker && attacker.alive) {
       attacker.applyStagger(BALANCE.parry.staggerMs);
       vfx.spawnTextPopup(attacker.hitboxCenterX, attacker.y - 26, t('combat.stagger'), '#ffe066');
@@ -72,17 +76,20 @@ export class PlayerDefense {
     const reducedDamage = Math.max(1, Math.round(amount * (1 - BALANCE.block.damageReduction)));
     const angle = Math.atan2(fromY - playerCenterY, fromX - playerCenterX);
     vfx.spawnBlockFlash(playerCenterX, playerCenterY - 2, angle);
+    vfx.spawnDeflectSparks(playerCenterX + Math.cos(angle) * 14, playerCenterY + Math.sin(angle) * 14, 7);
     vfx.spawnDamagePopup(playerCenterX, playerY, reducedDamage, '#7dd3fc');
+    vfx.shakeCamera(75, 0.004);
 
     if (this.guard <= 0) {
       this.lockMs = BALANCE.block.breakLockMs;
       AudioManager.playGuardBreak();
       vfx.spawnTextPopup(playerCenterX, playerY - 26, t('combat.guard_break'), '#ff4d6d');
-      vfx.shakeCamera(170, 0.009);
+      vfx.flashScreen(0xef4444, 0.22, 180);
+      vfx.shakeCamera(200, 0.01);
       const dx = playerCenterX - fromX;
       const dy = playerCenterY - fromY;
       const dist = Math.hypot(dx, dy) || 1;
-      return { reducedDamage, broke: true, kbX: (dx / dist) * 120, kbY: (dy / dist) * 120 };
+      return { reducedDamage, broke: true, kbX: (dx / dist) * 135, kbY: (dy / dist) * 135 };
     }
 
     AudioManager.playBlockHit();

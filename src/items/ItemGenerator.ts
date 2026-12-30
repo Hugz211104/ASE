@@ -1,7 +1,18 @@
+import { ALL_ASPECT_IDS, ALL_RUNE_IDS } from '../config/arpgConfig';
 import type { EnemyKind } from '../config/constants';
 import { ITEMS_CONFIG, RARITY_META } from '../config/itemsConfig';
 import { ALL_WEAPON_TYPES, WEAPON_ARCHETYPES } from '../config/weaponsConfig';
-import type { EquipSlot, GearItem, GearStats, MaterialId, Rarity, SpecialItemId, WeaponType } from './ItemTypes';
+import type {
+  EquipSlot,
+  GearItem,
+  GearStats,
+  LegendaryAspectId,
+  MaterialId,
+  Rarity,
+  RuneId,
+  SpecialItemId,
+  WeaponType,
+} from './ItemTypes';
 
 let itemSeq = 1;
 
@@ -13,12 +24,22 @@ function pick<T>(arr: readonly T[]): T {
   return arr[Math.floor(Math.random() * arr.length)];
 }
 
-function rollRarity(weights: Record<Rarity, number>): Rarity {
-  const total = weights.common + weights.rare + weights.epic;
+export function isWeaponSlot(slot: EquipSlot): boolean {
+  return slot === 'mainHand' || slot === 'offHand';
+}
+
+function rollRarity(weights: Record<Rarity, number>, magicFindPct = 0): Rarity {
+  const mf = 1 + Math.max(0, magicFindPct);
+  const wCommon = weights.common;
+  const wRare = weights.rare * mf;
+  const wEpic = weights.epic * mf * 1.15;
+  const wLeg = (weights.legendary ?? 0) * mf * 1.3;
+  const total = wCommon + wRare + wEpic + wLeg;
   const r = Math.random() * total;
-  if (r < weights.common) return 'common';
-  if (r < weights.common + weights.rare) return 'rare';
-  return 'epic';
+  if (r < wCommon) return 'common';
+  if (r < wCommon + wRare) return 'rare';
+  if (r < wCommon + wRare + wEpic) return 'epic';
+  return 'legendary';
 }
 
 export function createStarterItems(): { mainHand: GearItem; armor: GearItem } {
@@ -63,14 +84,12 @@ export function createBasicWeapon(weaponType: WeaponType, floor: number): GearIt
     upgradeLevel: 0,
     oreSpent: 0,
     weaponType: rec.weaponType,
+    hasSocket: safeFloor >= 2,
     stats,
   };
 }
 
-export function createSpecialItem(
-  specialId: SpecialItemId,
-  floor: number,
-): GearItem {
+export function createSpecialItem(specialId: SpecialItemId, floor: number): GearItem {
   const rec = ITEMS_CONFIG.specialRecipes.find((r) => r.id === specialId)!;
   return {
     id: makeId('sp'),
@@ -81,9 +100,71 @@ export function createSpecialItem(
     upgradeLevel: 0,
     oreSpent: 0,
     weaponType: rec.weaponType,
+    aspectId: rec.aspectId,
+    hasSocket: true,
     stats: { ...rec.stats },
     specialId,
   };
+}
+
+export function rollSubStatsForSlot(slot: EquipSlot, rarity: Rarity, floor: number): GearStats {
+  const meta = RARITY_META[rarity];
+  const scale = (1 + (Math.max(1, floor) - 1) * ITEMS_CONFIG.floorScalePerFloor) * meta.mult;
+  const stats: GearStats = {};
+
+  if (slot === 'armor') {
+    stats.maxHp = Math.round((ITEMS_CONFIG.baseArmorHp + Math.random() * 10) * scale);
+    stats.maxGuard = Math.round((10 + Math.random() * 8) * scale * 0.7);
+  } else if (slot === 'helm') {
+    stats.maxHp = Math.round((ITEMS_CONFIG.baseHelmHp + Math.random() * 8) * scale);
+    stats.maxGuard = Math.round((8 + Math.random() * 8) * scale * 0.65);
+  } else if (slot === 'boots') {
+    stats.maxHp = Math.round((ITEMS_CONFIG.baseBootsHp + Math.random() * 6) * scale);
+    stats.moveSpeedPct = Number(((0.06 + Math.random() * 0.06) * meta.mult).toFixed(2));
+  } else if (slot === 'ring') {
+    stats.atk = Math.round((4 + Math.random() * 4) * scale);
+    stats.critChance = Number(((0.03 + Math.random() * 0.04) * meta.mult).toFixed(2));
+  } else if (slot === 'amulet') {
+    stats.atk = Math.round((5 + Math.random() * 4) * scale);
+    stats.cdr = Number(((0.04 + Math.random() * 0.04) * meta.mult).toFixed(2));
+  } else {
+    stats.atk = Math.round((ITEMS_CONFIG.baseSwordAtk + Math.random() * 5) * scale);
+  }
+
+  const subPool: Array<'critChance' | 'maxGuard' | 'cdr' | 'lifesteal' | 'moveSpeedPct' | 'attackSpeedPct' | 'thorns' | 'parryBonusMs'> =
+    isWeaponSlot(slot)
+      ? ['critChance', 'cdr', 'lifesteal', 'attackSpeedPct', 'maxGuard']
+      : slot === 'boots'
+        ? ['cdr', 'maxGuard', 'parryBonusMs', 'attackSpeedPct', 'thorns']
+        : slot === 'ring' || slot === 'amulet'
+          ? ['lifesteal', 'attackSpeedPct', 'moveSpeedPct', 'critChance', 'cdr', 'parryBonusMs']
+          : ['maxGuard', 'thorns', 'parryBonusMs', 'cdr', 'lifesteal'];
+
+  for (let i = 0; i < meta.subStatCount && subPool.length > 0; i += 1) {
+    const idx = Math.floor(Math.random() * subPool.length);
+    const stat = subPool.splice(idx, 1)[0];
+    if (stat === 'critChance' && !stats.critChance) stats.critChance = Number(((0.04 + Math.random() * 0.04) * meta.mult).toFixed(2));
+    else if (stat === 'maxGuard' && !stats.maxGuard) stats.maxGuard = Math.round((12 + Math.random() * 12) * scale * 0.7);
+    else if (stat === 'cdr' && !stats.cdr) stats.cdr = Number(((0.04 + Math.random() * 0.04) * meta.mult).toFixed(2));
+    else if (stat === 'lifesteal') stats.lifesteal = Number(((0.02 + Math.random() * 0.025) * meta.mult).toFixed(3));
+    else if (stat === 'moveSpeedPct' && !stats.moveSpeedPct) stats.moveSpeedPct = Number(((0.04 + Math.random() * 0.04) * meta.mult).toFixed(2));
+    else if (stat === 'attackSpeedPct') stats.attackSpeedPct = Number(((0.05 + Math.random() * 0.05) * meta.mult).toFixed(2));
+    else if (stat === 'thorns') stats.thorns = Number(((0.12 + Math.random() * 0.1) * meta.mult).toFixed(2));
+    else if (stat === 'parryBonusMs') stats.parryBonusMs = Math.round(18 + Math.random() * 24 * meta.mult);
+  }
+
+  return stats;
+}
+
+function rollRandomSlot(): EquipSlot {
+  const r = Math.random();
+  if (r < 0.36) return 'mainHand';
+  if (r < 0.48) return 'offHand';
+  if (r < 0.62) return 'armor';
+  if (r < 0.73) return 'helm';
+  if (r < 0.83) return 'boots';
+  if (r < 0.92) return 'ring';
+  return 'amulet';
 }
 
 export function rollGearItem(
@@ -91,37 +172,37 @@ export function rollGearItem(
   forcedRarity?: Rarity,
   forcedSlot?: EquipSlot,
   forcedWeaponType?: WeaponType,
+  magicFindPct = 0,
 ): GearItem {
   const safeFloor = Math.max(1, floor);
-  const rarity = forcedRarity ?? rollRarity({ common: 65, rare: 28, epic: 7 });
-  const slot: EquipSlot =
-    forcedSlot ?? (Math.random() < 0.3 ? 'armor' : Math.random() < 0.72 ? 'mainHand' : 'offHand');
+  const rarity = forcedRarity ?? rollRarity({ common: 60, rare: 28, epic: 9, legendary: 3 }, magicFindPct);
+  const slot: EquipSlot = forcedSlot ?? rollRandomSlot();
 
-  const meta = RARITY_META[rarity];
-  const scale = (1 + (safeFloor - 1) * ITEMS_CONFIG.floorScalePerFloor) * meta.mult;
-  const stats: GearStats = {};
-
+  const stats = rollSubStatsForSlot(slot, rarity, safeFloor);
   let weaponType: WeaponType | undefined;
   let name: string;
 
-  if (slot === 'armor') {
-    stats.maxHp = Math.round((ITEMS_CONFIG.baseArmorHp + Math.random() * 10) * scale);
-    name = pick(ITEMS_CONFIG.armorNames[rarity]);
-  } else {
+  if (isWeaponSlot(slot)) {
     weaponType = forcedWeaponType ?? pick(ALL_WEAPON_TYPES);
     const arch = WEAPON_ARCHETYPES[weaponType];
-    stats.atk = Math.round((ITEMS_CONFIG.baseSwordAtk + Math.random() * 5) * scale * (0.88 + arch.damageMult * 0.14));
+    if (stats.atk) stats.atk = Math.round(stats.atk * (0.88 + arch.damageMult * 0.14));
     name = pick(arch.names[rarity]);
+  } else if (slot === 'armor') {
+    name = pick(ITEMS_CONFIG.armorNames[rarity]);
+  } else if (slot === 'helm') {
+    name = pick(ITEMS_CONFIG.helmNames[rarity]);
+  } else if (slot === 'boots') {
+    name = pick(ITEMS_CONFIG.bootsNames[rarity]);
+  } else if (slot === 'ring') {
+    name = pick(ITEMS_CONFIG.ringNames[rarity]);
+  } else {
+    name = pick(ITEMS_CONFIG.amuletNames[rarity]);
   }
 
-  const subPool: Array<'critChance' | 'maxGuard' | 'cdr'> = ['critChance', 'maxGuard', 'cdr'];
-  for (let i = 0; i < meta.subStatCount && subPool.length > 0; i += 1) {
-    const idx = Math.floor(Math.random() * subPool.length);
-    const stat = subPool.splice(idx, 1)[0];
-    if (stat === 'critChance') stats.critChance = Number(((0.04 + Math.random() * 0.05) * meta.mult).toFixed(2));
-    else if (stat === 'maxGuard') stats.maxGuard = Math.round((12 + Math.random() * 12) * scale * 0.7);
-    else stats.cdr = Number(((0.04 + Math.random() * 0.04) * meta.mult).toFixed(2));
-  }
+  const aspectId: LegendaryAspectId | undefined =
+    rarity === 'legendary' || (rarity === 'epic' && Math.random() < 0.35) ? pick(ALL_ASPECT_IDS) : undefined;
+  const hasSocket =
+    rarity === 'legendary' || rarity === 'epic' || (rarity === 'rare' && Math.random() < 0.55);
 
   return {
     id: makeId(),
@@ -132,6 +213,9 @@ export function rollGearItem(
     upgradeLevel: 0,
     oreSpent: 0,
     weaponType,
+    aspectId,
+    hasSocket,
+    socketRune: null,
     stats,
   };
 }
@@ -139,9 +223,15 @@ export function rollGearItem(
 export interface RolledDrop {
   materials: Array<{ id: MaterialId; qty: number }>;
   gear?: GearItem;
+  rune?: RuneId;
 }
 
-export function rollEnemyDrops(kind: EnemyKind | 'elite', floor: number, allowBossCore = true): RolledDrop {
+export function rollEnemyDrops(
+  kind: EnemyKind | 'elite',
+  floor: number,
+  allowBossCore = true,
+  magicFindPct = 0,
+): RolledDrop {
   const table = ITEMS_CONFIG.dropRates[kind];
   const materials: Array<{ id: MaterialId; qty: number }> = [];
 
@@ -163,6 +253,10 @@ export function rollEnemyDrops(kind: EnemyKind | 'elite', floor: number, allowBo
     materials.push({ id: 'healing_herb', qty: 1 });
   }
 
-  const gear = Math.random() < table.gearChance ? rollGearItem(floor, rollRarity(table.weights)) : undefined;
-  return { materials, gear };
+  const gearChance = Math.min(1, table.gearChance * (1 + magicFindPct * 0.5));
+  const gear = Math.random() < gearChance ? rollGearItem(floor, rollRarity(table.weights, magicFindPct), undefined, undefined, magicFindPct) : undefined;
+  const runeChance = kind === 'elite' ? 0.65 : kind === 'shield' ? 0.16 : 0.06;
+  const rune = Math.random() < runeChance * (1 + magicFindPct * 0.5) ? pick(ALL_RUNE_IDS) : undefined;
+
+  return { materials, gear, rune };
 }

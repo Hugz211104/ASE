@@ -354,6 +354,45 @@ class SaoAudioManager {
     [440, 554, 659, 880, 1108].forEach((f, i) => this.tone(r, 'sine', f, f, now + i * 0.055, 0.32, 0.14));
   }
 
+  playLegendaryDrop(): void {
+    const r = this.ready('sfx');
+    if (!r) return;
+    const now = r.ctx.currentTime;
+    // Iconic deep Diablo resonant gong + celestial golden chime!
+    this.tone(r, 'sine', 110, 82, now, 0.9, 0.38);
+    this.tone(r, 'triangle', 220, 218, now, 0.75, 0.24);
+    [659.25, 987.77, 1318.5, 1975.5].forEach((f, i) => {
+      this.tone(r, 'sine', f, f * 1.005, now + 0.05 + i * 0.055, 0.52, 0.15);
+    });
+  }
+
+  playLevelUp(): void {
+    const r = this.ready('ui');
+    if (!r) return;
+    const now = r.ctx.currentTime;
+    [523.25, 659.25, 783.99, 1046.5, 1567.98].forEach((f, i) => {
+      this.tone(r, 'triangle', f, f * 1.01, now + i * 0.065, 0.42, 0.17);
+    });
+  }
+
+  playLightningZap(): void {
+    const r = this.ready('sfx');
+    if (!r) return;
+    const now = r.ctx.currentTime;
+    this.playNoiseBurst(r.ctx, r.out, now, 0.1, 3100, 0.2);
+    this.tone(r, 'sawtooth', 1420, 320, now, 0.09, 0.14);
+  }
+
+  playShrineActivate(): void {
+    const r = this.ready('sfx');
+    if (!r) return;
+    const now = r.ctx.currentTime;
+    this.tone(r, 'sine', 165, 330, now, 0.45, 0.26);
+    [440, 659.25, 880, 1318.5].forEach((f, i) => {
+      this.tone(r, 'sine', f, f, now + i * 0.05, 0.36, 0.16);
+    });
+  }
+
   private playNoiseBurst(ctx: AudioContext, out: AudioNode, t: number, dur: number, freq: number, vol: number): void {
     const n = Math.max(1, Math.floor(ctx.sampleRate * dur));
     const buf = ctx.createBuffer(1, n, ctx.sampleRate);

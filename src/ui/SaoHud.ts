@@ -1,10 +1,11 @@
 import type Phaser from 'phaser';
 import { AudioManager } from '../audio/AudioManager';
+import { SHRINE_CONFIG, xpRequiredForLevel } from '../config/arpgConfig';
 import { BALANCE } from '../config/balance';
 import { RARITY_META } from '../config/itemsConfig';
 import { getWeaponEvoStage, WEAPON_ARCHETYPES, WEAPON_EVO_META } from '../config/weaponsConfig';
 import type { BossStatsPayload, ComboHitPayload, PlayerStatsPayload } from '../core/EventBus';
-import { t } from '../core/I18n';
+import { I18n, t } from '../core/I18n';
 import { InventorySystem } from '../items/InventorySystem';
 import { getItemWeaponType } from '../items/StatCalculator';
 import { getGearIconDataUrl } from '../items/WeaponSpriteRenderer';
@@ -14,7 +15,9 @@ import { bindClick, escHtml, getUiLayer } from './UiDom';
 export class SaoHud {
   private readonly hudEl: HTMLDivElement;
   private readonly zoneEl: HTMLDivElement;
+  private readonly shrineEl: HTMLDivElement;
   private readonly comboEl: HTMLDivElement;
+  private readonly lowHpEl: HTMLDivElement;
   private readonly bossHud: BossHud;
 
   private readonly nameSpan: HTMLElement;
@@ -25,6 +28,7 @@ export class SaoHud {
   private readonly hpSpan: HTMLElement;
   private readonly atkSpan: HTMLElement;
   private readonly wpnBox: HTMLElement;
+  private readonly xpRow: HTMLElement;
   private readonly skEls: Array<{ lbl: HTMLElement; fill: HTMLElement }> = [];
   private lastStats?: PlayerStatsPayload;
   private comboPopTimer?: number;
@@ -32,6 +36,9 @@ export class SaoHud {
   constructor(scene: Phaser.Scene) {
     this.bossHud = new BossHud(scene);
     const layer = getUiLayer();
+
+    this.lowHpEl = document.createElement('div');
+    this.lowHpEl.className = 'as-low-hp-vignette';
 
     this.hudEl = document.createElement('div');
     this.hudEl.className = 'as-hud';
@@ -55,14 +62,19 @@ export class SaoHud {
         <div class="as-skill"><div class="as-skill-lbl" data-sk="1"></div><div class="as-skill-bar"><div class="as-skill-fill" data-sf="1"></div></div></div>
         <div class="as-skill"><div class="as-skill-lbl" data-sk="2"></div><div class="as-skill-bar"><div class="as-skill-fill" data-sf="2"></div></div></div>
         <div class="as-skill"><div class="as-skill-lbl" data-sk="3"></div><div class="as-skill-bar"><div class="as-skill-fill" data-sf="3"></div></div></div>
-      </div>`;
+      </div>
+      <div class="as-xp-row" data-el="xprow"></div>`;
 
     this.zoneEl = document.createElement('div');
     this.zoneEl.className = 'as-zone-tag';
 
+    this.shrineEl = document.createElement('div');
+    this.shrineEl.className = 'as-shrine-pill';
+
     this.comboEl = document.createElement('div');
     this.comboEl.className = 'as-combo-hud';
-    layer.append(this.hudEl, this.zoneEl, this.comboEl);
+
+    layer.append(this.lowHpEl, this.hudEl, this.zoneEl, this.shrineEl, this.comboEl);
 
     this.nameSpan = this.hudEl.querySelector('[data-el="name"]')!;
     this.muteBtn = this.hudEl.querySelector('[data-el="mute"]')!;
@@ -72,6 +84,7 @@ export class SaoHud {
     this.hpSpan = this.hudEl.querySelector('[data-el="hptxt"]')!;
     this.atkSpan = this.hudEl.querySelector('[data-el="atktxt"]')!;
     this.wpnBox = this.hudEl.querySelector('[data-el="wpn"]')!;
+    this.xpRow = this.hudEl.querySelector('[data-el="xprow"]')!;
     for (let i = 0; i < 4; i += 1) {
       this.skEls.push({
         lbl: this.hudEl.querySelector(`[data-sk="${i}"]`)!,
@@ -97,28 +110,39 @@ export class SaoHud {
     const main = InventorySystem.equipped.mainHand;
     if (!main) {
       this.wpnBox.style.display = 'none';
-      return;
+    } else {
+      this.wpnBox.style.display = 'flex';
+      const wt = getItemWeaponType(main);
+      const arch = WEAPON_ARCHETYPES[wt];
+      const stage = getWeaponEvoStage(main.upgradeLevel);
+      const evoMeta = WEAPON_EVO_META[stage];
+      const rarCol = RARITY_META[main.rarity].color;
+      const lvl = main.upgradeLevel > 0 ? ` +${main.upgradeLevel}` : '';
+      const icon = getGearIconDataUrl(main);
+      this.wpnBox.style.borderColor = `${arch.colors.css}66`;
+      this.wpnBox.innerHTML = `
+        <img class="as-wpn-thumb" src="${icon}" alt="" />
+        <div class="as-hud-weapon-meta">
+          <div style="font-weight:800;color:${rarCol};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">
+            ${escHtml(main.name)}${lvl}
+            <span class="as-evo-badge" style="color:${evoMeta.badgeCss}">${escHtml(t(`evo.${stage}`))}</span>
+          </div>
+          <div style="color:${arch.colors.css};font-weight:700;font-size:11px">
+            ${escHtml(t(`weapon.${wt}`))} • ${escHtml(t(`weapon.trait.${wt}`))}
+          </div>
+        </div>`;
     }
-    this.wpnBox.style.display = 'flex';
-    const wt = getItemWeaponType(main);
-    const arch = WEAPON_ARCHETYPES[wt];
-    const stage = getWeaponEvoStage(main.upgradeLevel);
-    const evoMeta = WEAPON_EVO_META[stage];
-    const rarCol = RARITY_META[main.rarity].color;
-    const lvl = main.upgradeLevel > 0 ? ` +${main.upgradeLevel}` : '';
-    const icon = getGearIconDataUrl(main);
-    this.wpnBox.style.borderColor = `${arch.colors.css}66`;
-    this.wpnBox.innerHTML = `
-      <img class="as-wpn-thumb" src="${icon}" alt="" />
-      <div class="as-hud-weapon-meta">
-        <div style="font-weight:800;color:${rarCol};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">
-          ${escHtml(main.name)}${lvl}
-          <span class="as-evo-badge" style="color:${evoMeta.badgeCss}">${escHtml(t(`evo.${stage}`))}</span>
-        </div>
-        <div style="color:${arch.colors.css};font-weight:700;font-size:11px">
-          ${escHtml(t(`weapon.${wt}`))} • ${escHtml(t(`weapon.trait.${wt}`))}
-        </div>
-      </div>`;
+
+    // Update XP & Level row
+    const req = xpRequiredForLevel(InventorySystem.level);
+    const pct = Math.min(100, Math.round((InventorySystem.xp / Math.max(1, req)) * 100));
+    const tp = InventorySystem.talentPoints;
+    const tpHtml = tp > 0 ? `<span class="as-talent-pill">+${tp} THIÊN PHÚ [I]</span>` : '';
+    this.xpRow.innerHTML = `
+      <span style="color:#facc15">LV.${InventorySystem.level}</span>
+      <div class="as-xp-track"><div class="as-xp-fill" style="width:${pct}%"></div></div>
+      <span style="font-size:10px;color:#94a3b8">${InventorySystem.xp}/${req}</span>
+      ${tpHtml}`;
   }
 
   showCombo(p: ComboHitPayload): void {
@@ -128,10 +152,12 @@ export class SaoHud {
     }
     const rankKey = p.count >= 25 ? 'combo.rank.4' : p.count >= 15 ? 'combo.rank.3' : p.count >= 7 ? 'combo.rank.2' : 'combo.rank.1';
     const col = p.count >= 25 ? '#ff4d6d' : p.count >= 15 ? '#f97316' : p.count >= 7 ? '#facc15' : p.color || '#38bdf8';
+    const bonusTxt = p.count >= 20 ? '+18% TĐC • +14% CM' : p.count >= 10 ? '+10% TĐC • +7% CM' : '';
     this.comboEl.style.color = col;
     this.comboEl.innerHTML = `
       <div class="as-combo-num">${p.count} HITS${p.isCrit ? ' ★' : '!'}</div>
-      <div class="as-combo-rank">${escHtml(t(rankKey))}</div>`;
+      <div class="as-combo-rank">${escHtml(t(rankKey))}</div>
+      ${bonusTxt ? `<div class="as-combo-bonus">${bonusTxt}</div>` : ''}`;
     this.comboEl.classList.add('show', 'pop');
     if (this.comboPopTimer) window.clearTimeout(this.comboPopTimer);
     this.comboPopTimer = window.setTimeout(() => this.comboEl.classList.remove('pop'), 110);
@@ -145,7 +171,7 @@ export class SaoHud {
   }
 
   update(_deltaMs: number): void {
-    // CSS transitions handle smooth HP damage trail & low-HP pulse natively
+    // CSS transitions handle smooth HP trail & low-HP heartbeat pulse natively
   }
 
   setZoneLabel(text: string): void {
@@ -155,12 +181,14 @@ export class SaoHud {
   drawPlayerHud(s: PlayerStatsPayload): void {
     this.lastStats = s;
     const dualTag = s.dualBlades ? ` ${t('hud.dual')}` : '';
-    this.nameSpan.textContent = `${s.playerName} • T${s.floor}${dualTag}`;
+    this.nameSpan.textContent = `${s.playerName} • LV.${InventorySystem.level} • T${s.floor}${dualTag}`;
 
-    const hpPct = Math.max(0, Math.min(100, (s.hp / Math.max(1, s.maxHp)) * 100));
+    const hpRatio = Math.max(0, Math.min(1, s.hp / Math.max(1, s.maxHp)));
+    const hpPct = hpRatio * 100;
     this.hpFill.style.width = `${hpPct}%`;
     this.hpTrail.style.width = `${hpPct}%`;
-    this.hpFill.className = `as-bar-fill${hpPct / 100 < BALANCE.hud.hpLowPct ? ' low' : hpPct / 100 <= BALANCE.hud.hpHighPct ? ' warn' : ''}`;
+    this.hpFill.className = `as-bar-fill${hpRatio < BALANCE.hud.hpLowPct ? ' low' : hpRatio <= BALANCE.hud.hpHighPct ? ' warn' : ''}`;
+    this.lowHpEl.classList.toggle('active', !s.dead && hpRatio > 0 && hpRatio <= 0.28);
 
     const gPct = Math.max(0, Math.min(100, (s.guard / Math.max(1, s.maxGuard)) * 100));
     this.guardFill.style.width = `${gPct}%`;
@@ -170,6 +198,17 @@ export class SaoHud {
     this.hpSpan.textContent = `${s.hp} / ${s.maxHp}${guardNote}`;
     this.hpSpan.style.color = s.guardBroken ? '#ff6b6b' : '#f1f5f9';
     this.atkSpan.innerHTML = `${escHtml(t('hud.atk'))}:${s.atk} &nbsp; ${escHtml(t('hud.crit'))}:${Math.round(s.critChance * 100)}%`;
+
+    if (s.shrineKind && (s.shrineSecLeft ?? 0) > 0) {
+      const sc = SHRINE_CONFIG[s.shrineKind];
+      const name = I18n.getLang() === 'vi' ? sc.nameVi : sc.nameEn;
+      this.shrineEl.style.display = 'block';
+      this.shrineEl.style.borderColor = sc.color;
+      this.shrineEl.style.color = sc.color;
+      this.shrineEl.textContent = `✦ ${name} • ${s.shrineSecLeft}s`;
+    } else {
+      this.shrineEl.style.display = 'none';
+    }
 
     const setSlot = (idx: number, ready: boolean, ratio: number, readyLbl: string, cdSec: number, color: string): void => {
       const el = this.skEls[idx];
@@ -199,8 +238,10 @@ export class SaoHud {
 
   destroy(): void {
     if (this.comboPopTimer) window.clearTimeout(this.comboPopTimer);
+    this.lowHpEl.remove();
     this.hudEl.remove();
     this.zoneEl.remove();
+    this.shrineEl.remove();
     this.comboEl.remove();
     this.bossHud.destroy();
   }

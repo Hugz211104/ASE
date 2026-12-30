@@ -1,11 +1,13 @@
 import Phaser from 'phaser';
+import { AudioManager } from '../audio/AudioManager';
 import { BgmSynth } from '../audio/BgmSynth';
 import { CombatSystem } from '../combat/CombatSystem';
 import { TeleportChannel } from '../combat/TeleportChannel';
 import { AmbientAtmosphere } from '../combat/VfxEffects';
 import { VfxManager } from '../combat/VfxManager';
+import { ALL_RUNE_IDS } from '../config/arpgConfig';
 import { BALANCE } from '../config/balance';
-import { SCENE_KEYS } from '../config/constants';
+import { DEPTH, SCENE_KEYS } from '../config/constants';
 import { EventBus, type TravelPayload } from '../core/EventBus';
 import { t } from '../core/I18n';
 import { SaveSystem } from '../core/SaveSystem';
@@ -82,6 +84,7 @@ export class GameScene extends Phaser.Scene {
     );
     this.combat.setHarvestProvider(() => this.zones.currentHarvest);
     this.combat.setCritChanceProvider(() => this.player.getCritChance());
+    this.combat.setPlayerProvider(() => this.player);
     this.syncPlayerFromInventory(true);
 
     this.player.setHooks({
@@ -118,11 +121,31 @@ export class GameScene extends Phaser.Scene {
       isChestOpened: (floor, tx, ty) => InventorySystem.isChestOpened(floor, tx, ty),
       onEnemyKilled: (enemy, kind, isElite) => {
         InventorySystem.totalKills = this.zones.totalKills;
+        const mf = InventorySystem.getComputedStats().magicFindPct;
         const allowCore = isElite ? InventorySystem.claimEliteCore(this.zones.floor) : false;
-        const drop = rollEnemyDrops(isElite ? 'elite' : kind, this.zones.floor, allowCore);
+        const drop = rollEnemyDrops(isElite ? 'elite' : kind, this.zones.floor, allowCore, mf);
         for (const m of drop.materials) this.loot.spawnMaterial(enemy.hitboxCenterX, enemy.hitboxCenterY, m.id, m.qty);
         if (drop.gear) this.loot.spawnGear(enemy.hitboxCenterX, enemy.hitboxCenterY, drop.gear);
+        if (drop.rune) this.loot.spawnRune(enemy.hitboxCenterX, enemy.hitboxCenterY, drop.rune);
+        const baseXp = isElite ? 85 : kind === 'shield' ? 36 : 22;
+        this.grantXp(Math.round(baseXp * (1 + (this.zones.floor - 1) * 0.35)));
         if (isElite) EventBus.emit('ui:toast', { message: t('toast.elite_down'), color: '#c084fc' });
+        this.syncPlayerFromInventory(false);
+      },
+      onGoblinKilled: (gob) => {
+        InventorySystem.totalKills = this.zones.totalKills;
+        const mf = InventorySystem.getComputedStats().magicFindPct;
+        this.vfx.spawnShatter(gob.hitboxCenterX, gob.hitboxCenterY, 26);
+        AudioManager.playShatter(true);
+        // Diablo Treasure Goblin Loot Fountain!!
+        this.loot.spawnGear(gob.hitboxCenterX, gob.hitboxCenterY, rollGearItem(this.zones.floor, Math.random() < 0.55 ? 'legendary' : 'epic', undefined, undefined, mf));
+        this.loot.spawnGear(gob.hitboxCenterX, gob.hitboxCenterY, rollGearItem(this.zones.floor, 'rare', undefined, undefined, mf));
+        this.loot.spawnRune(gob.hitboxCenterX, gob.hitboxCenterY, ALL_RUNE_IDS[Math.floor(Math.random() * ALL_RUNE_IDS.length)]);
+        this.loot.spawnRune(gob.hitboxCenterX, gob.hitboxCenterY, ALL_RUNE_IDS[Math.floor(Math.random() * ALL_RUNE_IDS.length)]);
+        this.loot.spawnMaterial(gob.hitboxCenterX, gob.hitboxCenterY, 'crystal_shard', 3);
+        this.loot.spawnMaterial(gob.hitboxCenterX, gob.hitboxCenterY, 'iron_ore', 6);
+        this.grantXp(Math.round(115 * (1 + (this.zones.floor - 1) * 0.35)));
+        EventBus.emit('ui:toast', { message: '★ YÊU TINH KHO BÁU BỊ HẠ — MƯA CHIẾN LỢI PHẨM!', color: '#facc15' });
         this.syncPlayerFromInventory(false);
       },
       onBossKilled: (boss, floor) => {
@@ -131,9 +154,12 @@ export class GameScene extends Phaser.Scene {
         InventorySystem.bestFloor = Math.max(InventorySystem.bestFloor, floor + 1);
         InventorySystem.dualBladesUnlocked = this.zones.dualBladesUnlocked;
         InventorySystem.clearFloorChests(floor);
+        const mf = InventorySystem.getComputedStats().magicFindPct;
         const coreQty = 1 + (Math.random() < 0.5 ? 1 : 0);
         this.loot.spawnMaterial(boss.hitboxCenterX, boss.hitboxCenterY, 'boss_core', coreQty);
-        this.loot.spawnGear(boss.hitboxCenterX, boss.hitboxCenterY, rollGearItem(floor, 'epic'));
+        this.loot.spawnGear(boss.hitboxCenterX, boss.hitboxCenterY, rollGearItem(floor, Math.random() < 0.45 ? 'legendary' : 'epic', undefined, undefined, mf));
+        this.loot.spawnRune(boss.hitboxCenterX, boss.hitboxCenterY, ALL_RUNE_IDS[Math.floor(Math.random() * ALL_RUNE_IDS.length)]);
+        this.grantXp(Math.round(240 * (1 + (floor - 1) * 0.4)));
         SaveSystem.saveSnapshot(InventorySystem.toSnapshot());
         this.syncPlayerFromInventory(false);
       },
@@ -170,6 +196,18 @@ export class GameScene extends Phaser.Scene {
     EventBus.on('world:save_and_title', this.onSaveAndTitle);
     EventBus.on('inventory:changed', this.onInventoryChanged);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.cleanup, this);
+  }
+
+  private grantXp(amount: number): void {
+    const res = InventorySystem.addXp(amount);
+    if (res.levelsGained > 0) {
+      this.player.healFlat(this.player.currentMaxHp, true);
+      this.vfx.playSprite({ key: 'vfx_golden_quake', x: this.player.hitboxCenterX, y: this.player.hitboxCenterY + 6, scale: 1.2, depth: DEPTH.vfx + 2 });
+      this.vfx.flashScreen(0xfacc15, 0.24, 260);
+      this.vfx.punchZoom(1.07, 300);
+      AudioManager.playLevelUp();
+      EventBus.emit('ui:toast', { message: `✦ LÊN CẤP ${res.newLevel}! (+${res.levelsGained} ĐIỂM THIÊN PHÚ — BẤM [I])`, color: '#fde047' });
+    }
   }
 
   private syncPlayerFromInventory(healToFull: boolean): void {

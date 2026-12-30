@@ -72,6 +72,7 @@ export const WEAPON_ARCHETYPES: Record<WeaponType, WeaponArchetypeConfig> = {
       common: ['Iron Longsword', 'Steel Knightblade', 'Footman Saber', 'Bronze Claymore'],
       rare: ['Azure Broadsword', 'Cobalt Brand', 'Frostguard Blade', 'Tempest Saber'],
       epic: ['Starlight Sovereign', 'Spire Blade', 'Astral Edge', 'Celestial Brand'],
+      legendary: ['Dawnbreaker Sovereign', 'Aetherborn Excalibur', 'Sundered Crownblade'],
     },
   },
   greatsword: {
@@ -98,6 +99,7 @@ export const WEAPON_ARCHETYPES: Record<WeaponType, WeaponArchetypeConfig> = {
       common: ['Iron Greatsword', 'Heavy Zweihander', 'Squire Claymore', 'Crag Slab'],
       rare: ['Sunsteel Claymore', 'Molten Greatsword', 'Colossus Blade', 'Brimstone Cleaver'],
       epic: ['Dragonbone Greatsword', 'Solaris Breaker', 'Cataclysm Slab', 'Worldsplitter'],
+      legendary: ['Doombringer Titan', 'Solaris Cataclysm', 'Sunderer of Kings'],
     },
   },
   katana: {
@@ -124,6 +126,7 @@ export const WEAPON_ARCHETYPES: Record<WeaponType, WeaponArchetypeConfig> = {
       common: ['Steel Uchigatana', 'Ronin Katana', 'Ashwood Tachi', 'Mist Blade'],
       rare: ['Sakura Edge', 'Moonlit Odachi', 'Violet Wind Katana', 'Silver Tempest'],
       epic: ['Void Lotus Katana', 'Phantom Severer', 'Starfall Odachi', 'Crimson Muramasa'],
+      legendary: ['Kagura Starweaver', 'Celestial Muramasa', 'Eclipse Voidblade'],
     },
   },
   battleaxe: {
@@ -150,6 +153,7 @@ export const WEAPON_ARCHETYPES: Record<WeaponType, WeaponArchetypeConfig> = {
       common: ['Iron Waraxe', 'Nordic Hatchet', 'Raider Cleaver', 'Heavy Chopper'],
       rare: ['Crimson Labrys', 'Berserker Great-Axe', 'Ironfang Reaver', 'Flame Hew'],
       epic: ['Doomcaller Labrys', 'Bloodmoon Ravager', 'Hellforge Axe', 'Tyrant Splitter'],
+      legendary: ['Khorne Worldcleaver', 'Infernal Bloodreaver', 'Ragnarok Labrys'],
     },
   },
   spear: {
@@ -176,6 +180,7 @@ export const WEAPON_ARCHETYPES: Record<WeaponType, WeaponArchetypeConfig> = {
       common: ['Iron Pike', 'Militia Spear', 'Ash Halberd', 'Scout Lance'],
       rare: ['Emerald Partisan', 'Gale Halberd', 'Valkyrie Pike', 'Stormpiercer'],
       epic: ['Dragonspire Lance', 'Aether Halberd', 'Zephyr Impaler', 'Skybreaker Pike'],
+      legendary: ['Gungnir Stormlance', 'Imperial Dragonhalberd', 'Heavenspiercer'],
     },
   },
   twin_daggers: {
@@ -202,6 +207,7 @@ export const WEAPON_ARCHETYPES: Record<WeaponType, WeaponArchetypeConfig> = {
       common: ['Iron Dirk', 'Bandit Fang', 'Quick Kris', 'Shadow Knife'],
       rare: ['Venom Kukri', 'Gale Stiletto', 'Jade Ripper', 'Nightclaw'],
       epic: ['Eclipse Twinfang', 'Viper Soulblade', 'Phantom Talons', 'Abyssal Kris'],
+      legendary: ['Whisper of Eternity', 'Venomlord Fangs', 'Astral Reaper'],
     },
   },
 };

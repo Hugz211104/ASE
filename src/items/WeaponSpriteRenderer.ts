@@ -1,6 +1,7 @@
 import type Phaser from 'phaser';
+import { RUNES_CONFIG } from '../config/arpgConfig';
 import { getWeaponEvoStage, WEAPON_ARCHETYPES, type WeaponEvoStage } from '../config/weaponsConfig';
-import type { GearItem, Rarity, SpecialItemId, WeaponType } from './ItemTypes';
+import type { GearItem, Rarity, RuneId, SpecialItemId, WeaponType } from './ItemTypes';
 import { getItemWeaponType } from './StatCalculator';
 
 const W = 54;
@@ -96,7 +97,20 @@ const SPECIAL_PALETTES: Partial<Record<SpecialItemId, Partial<WeaponPalette>>> =
 function getPalette(weaponType: WeaponType, rarity: Rarity, stage: WeaponEvoStage, specialId?: SpecialItemId): WeaponPalette {
   const arch = WEAPON_ARCHETYPES[weaponType];
   let base: WeaponPalette;
-  if (rarity === 'epic') {
+  if (rarity === 'legendary') {
+    base = {
+      outline: '#09090f',
+      grip: '#431407',
+      guardDark: '#b45309',
+      guardLight: '#fde047',
+      bladeDark: '#7c2d12',
+      bladeMid: '#ea580c',
+      bladeEdge: '#fef08a',
+      rune: '#fb923c',
+      aura: '#facc15',
+      gem: '#ffffff',
+    };
+  } else if (rarity === 'epic') {
     base = {
       outline: '#090d16',
       grip: '#2e1065',
@@ -631,10 +645,19 @@ export function getWeaponIconDataUrl(item: GearItem, overrideUpgradeLevel?: numb
   const ctx = out.getContext('2d')!;
   ctx.imageSmoothingEnabled = false;
 
-  // Subtle radial energy glow behind evolved weapons
-  if (stage >= 1) {
+  // Subtle radial energy glow behind evolved or legendary weapons
+  if (stage >= 1 || item.rarity === 'legendary') {
     const grad = ctx.createRadialGradient(out.width * 0.56, out.height * 0.5, 4, out.width * 0.56, out.height * 0.5, out.width * 0.48);
-    grad.addColorStop(0, stage >= 3 ? 'rgba(250,204,21,0.42)' : stage === 2 ? 'rgba(192,132,252,0.34)' : `${arch.colors.css}38`);
+    grad.addColorStop(
+      0,
+      item.rarity === 'legendary'
+        ? 'rgba(251,146,60,0.52)'
+        : stage >= 3
+          ? 'rgba(250,204,21,0.42)'
+          : stage === 2
+            ? 'rgba(192,132,252,0.34)'
+            : `${arch.colors.css}38`,
+    );
     grad.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, out.width, out.height);
@@ -646,6 +669,32 @@ export function getWeaponIconDataUrl(item: GearItem, overrideUpgradeLevel?: numb
   return url;
 }
 
+function getGearTierColors(rarity: Rarity, stage: WeaponEvoStage, specialId?: SpecialItemId): { main: string; trim: string; gem: string } {
+  if (specialId === 'shadowscale_coat') return { main: '#1e1b4b', trim: '#c084fc', gem: '#38bdf8' };
+  if (rarity === 'legendary') return { main: '#7c2d12', trim: '#fde047', gem: '#ffffff' };
+  if (rarity === 'epic') return { main: '#3b0764', trim: stage >= 2 ? '#facc15' : '#c084fc', gem: '#f0abfc' };
+  if (rarity === 'rare') return { main: '#1d4ed8', trim: stage >= 2 ? '#facc15' : '#38bdf8', gem: '#bae6fd' };
+  return { main: '#475569', trim: stage >= 2 ? '#facc15' : '#94a3b8', gem: '#e2e8f0' };
+}
+
+function finalizeIconCanvas(pc: PixelCanvas, rarity: Rarity, stage: WeaponEvoStage): string {
+  pc.addOutline('#090d16');
+  const out = document.createElement('canvas');
+  out.width = pc.w * 2;
+  out.height = pc.h * 2;
+  const ctx = out.getContext('2d')!;
+  ctx.imageSmoothingEnabled = false;
+  if (rarity === 'legendary' || stage >= 2) {
+    const grad = ctx.createRadialGradient(out.width / 2, out.height / 2, 2, out.width / 2, out.height / 2, out.width * 0.48);
+    grad.addColorStop(0, rarity === 'legendary' ? 'rgba(251,146,60,0.48)' : 'rgba(192,132,252,0.32)');
+    grad.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, out.width, out.height);
+  }
+  ctx.drawImage(pc.canvas, 0, 0, out.width, out.height);
+  return out.toDataURL('image/png');
+}
+
 export function getArmorIconDataUrl(item: GearItem, overrideUpgradeLevel?: number): string {
   const lvl = overrideUpgradeLevel ?? item.upgradeLevel;
   const stage = getWeaponEvoStage(lvl);
@@ -654,49 +703,193 @@ export function getArmorIconDataUrl(item: GearItem, overrideUpgradeLevel?: numbe
   if (cached) return cached;
 
   const pc = new PixelCanvas(28, 24);
-  const main = item.specialId === 'shadowscale_coat' ? '#1e1b4b' : item.rarity === 'epic' ? '#3b0764' : item.rarity === 'rare' ? '#1d4ed8' : '#475569';
-  const trim = stage >= 2 ? '#facc15' : item.rarity === 'epic' ? '#c084fc' : item.rarity === 'rare' ? '#38bdf8' : '#94a3b8';
-  const inner = stage >= 3 ? '#fef08a' : '#e2e8f0';
+  const { main, trim, gem } = getGearTierColors(item.rarity, stage, item.specialId);
 
-  // Coat torso & flared cape hem
   pc.rect(9, 4, 10, 15, main);
   pc.rect(7, 13, 14, 8, main);
   pc.rect(6, 17, 16, 4, main);
-  // Collar & center placket
   pc.rect(11, 3, 6, 3, trim);
   pc.rect(13, 6, 2, 14, trim);
-  // Evolving shoulder pauldrons
   const pw = stage === 0 ? 3 : stage === 1 ? 4 : 5;
   pc.rect(9 - pw, 5, pw + 1, 4 + (stage >= 2 ? 1 : 0), trim);
   pc.rect(18, 5, pw + 1, 4 + (stage >= 2 ? 1 : 0), trim);
-  // Chest emblem & runic glow on stage 2+
-  if (stage >= 1) pc.rect(12, 8, 4, 3, inner);
+  if (stage >= 1 || item.rarity === 'legendary') pc.rect(12, 8, 4, 3, gem);
   if (stage >= 2) {
     pc.rect(6, 20, 16, 1, trim);
     pc.px(13, 9, '#38bdf8');
     pc.px(14, 9, '#38bdf8');
   }
-  if (stage >= 3) {
+  if (stage >= 3 || item.rarity === 'legendary') {
     pc.px(5, 4, '#facc15');
     pc.px(22, 4, '#facc15');
     pc.px(13, 2, '#fef08a');
     pc.px(14, 2, '#fef08a');
   }
+  const url = finalizeIconCanvas(pc, item.rarity, stage);
+  iconCache.set(key, url);
+  return url;
+}
+
+export function getHelmIconDataUrl(item: GearItem, overrideUpgradeLevel?: number): string {
+  const lvl = overrideUpgradeLevel ?? item.upgradeLevel;
+  const stage = getWeaponEvoStage(lvl);
+  const key = `hlm_${item.rarity}_s${stage}`;
+  const cached = iconCache.get(key);
+  if (cached) return cached;
+
+  const pc = new PixelCanvas(28, 24);
+  const { main, trim, gem } = getGearTierColors(item.rarity, stage);
+  // Dome & visor
+  pc.rect(9, 6, 10, 12, main);
+  pc.rect(7, 9, 14, 9, main);
+  pc.rect(10, 4, 8, 3, trim);
+  pc.rect(8, 12, 12, 2, '#090d16'); // visor slit
+  pc.rect(10, 12, 3, 2, gem); // glowing eyes
+  pc.rect(15, 12, 3, 2, gem);
+  pc.rect(13, 6, 2, 11, trim);
+  // Horns / crown wings at higher tiers
+  if (stage >= 1 || item.rarity !== 'common') {
+    pc.rect(5, 7, 2, 5, trim);
+    pc.rect(21, 7, 2, 5, trim);
+    pc.px(4, 5, trim);
+    pc.px(23, 5, trim);
+  }
+  if (stage >= 2 || item.rarity === 'legendary') {
+    pc.rect(12, 2, 4, 3, '#facc15');
+    pc.px(3, 3, '#fef08a');
+    pc.px(24, 3, '#fef08a');
+  }
+  const url = finalizeIconCanvas(pc, item.rarity, stage);
+  iconCache.set(key, url);
+  return url;
+}
+
+export function getBootsIconDataUrl(item: GearItem, overrideUpgradeLevel?: number): string {
+  const lvl = overrideUpgradeLevel ?? item.upgradeLevel;
+  const stage = getWeaponEvoStage(lvl);
+  const key = `bts_${item.rarity}_s${stage}`;
+  const cached = iconCache.get(key);
+  if (cached) return cached;
+
+  const pc = new PixelCanvas(28, 24);
+  const { main, trim, gem } = getGearTierColors(item.rarity, stage);
+  // Pair of medieval greaves
+  pc.rect(5, 5, 6, 11, main);
+  pc.rect(5, 14, 9, 5, main);
+  pc.rect(5, 5, 6, 2, trim);
+  pc.rect(15, 6, 6, 11, main);
+  pc.rect(15, 15, 9, 5, main);
+  pc.rect(15, 6, 6, 2, trim);
+  // Speed wings!
+  if (stage >= 1 || item.rarity !== 'common') {
+    pc.rect(2, 7, 3, 2, trim);
+    pc.rect(3, 9, 2, 2, gem);
+    pc.rect(21, 8, 3, 2, trim);
+    pc.rect(21, 10, 2, 2, gem);
+  }
+  if (stage >= 2 || item.rarity === 'legendary') {
+    pc.px(1, 5, '#fef08a');
+    pc.px(25, 6, '#fef08a');
+  }
+  const url = finalizeIconCanvas(pc, item.rarity, stage);
+  iconCache.set(key, url);
+  return url;
+}
+
+export function getRingIconDataUrl(item: GearItem, overrideUpgradeLevel?: number): string {
+  const lvl = overrideUpgradeLevel ?? item.upgradeLevel;
+  const stage = getWeaponEvoStage(lvl);
+  const key = `rng_${item.rarity}_s${stage}`;
+  const cached = iconCache.get(key);
+  if (cached) return cached;
+
+  const pc = new PixelCanvas(28, 24);
+  const { main, trim, gem } = getGearTierColors(item.rarity, stage);
+  // Band
+  pc.rect(9, 8, 10, 2, trim);
+  pc.rect(9, 17, 10, 2, trim);
+  pc.rect(7, 10, 2, 7, trim);
+  pc.rect(19, 10, 2, 7, trim);
+  pc.rect(8, 9, 2, 2, main);
+  pc.rect(18, 9, 2, 2, main);
+  // Crest gemstone
+  pc.rect(11, 4, 6, 6, trim);
+  pc.rect(12, 5, 4, 4, gem);
+  pc.px(13, 6, '#ffffff');
+  if (stage >= 2 || item.rarity === 'legendary') {
+    pc.px(9, 4, '#facc15');
+    pc.px(18, 4, '#facc15');
+    pc.px(13, 2, '#fef08a');
+    pc.px(14, 2, '#fef08a');
+  }
+  const url = finalizeIconCanvas(pc, item.rarity, stage);
+  iconCache.set(key, url);
+  return url;
+}
+
+export function getAmuletIconDataUrl(item: GearItem, overrideUpgradeLevel?: number): string {
+  const lvl = overrideUpgradeLevel ?? item.upgradeLevel;
+  const stage = getWeaponEvoStage(lvl);
+  const key = `amu_${item.rarity}_s${stage}`;
+  const cached = iconCache.get(key);
+  if (cached) return cached;
+
+  const pc = new PixelCanvas(28, 24);
+  const { main, trim, gem } = getGearTierColors(item.rarity, stage);
+  // Chain arc
+  pc.rect(10, 3, 8, 1, trim);
+  pc.rect(8, 4, 2, 3, trim);
+  pc.rect(18, 4, 2, 3, trim);
+  pc.rect(9, 7, 2, 3, trim);
+  pc.rect(17, 7, 2, 3, trim);
+  // Pendant medallion
+  pc.rect(10, 10, 8, 9, trim);
+  pc.rect(11, 11, 6, 7, main);
+  pc.rect(12, 12, 4, 5, gem);
+  pc.px(13, 13, '#ffffff');
+  pc.rect(12, 19, 4, 2, trim);
+  if (stage >= 2 || item.rarity === 'legendary') {
+    pc.px(8, 14, '#fef08a');
+    pc.px(19, 14, '#fef08a');
+    pc.px(13, 21, '#facc15');
+  }
+  const url = finalizeIconCanvas(pc, item.rarity, stage);
+  iconCache.set(key, url);
+  return url;
+}
+
+export function getRuneIconDataUrl(runeId: RuneId): string {
+  const key = `rune_${runeId}`;
+  const cached = iconCache.get(key);
+  if (cached) return cached;
+
+  const col = RUNES_CONFIG[runeId].color;
+  const pc = new PixelCanvas(18, 18);
+  // Cut faceted diamond gem
+  pc.rect(7, 2, 4, 2, '#ffffff');
+  pc.rect(5, 4, 8, 3, col);
+  pc.rect(3, 7, 12, 4, col);
+  pc.rect(5, 11, 8, 3, col);
+  pc.rect(7, 14, 4, 2, col);
+  pc.rect(6, 5, 3, 3, '#ffffff');
   pc.addOutline('#090d16');
 
   const out = document.createElement('canvas');
-  out.width = 56;
-  out.height = 48;
+  out.width = 36;
+  out.height = 36;
   const ctx = out.getContext('2d')!;
   ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(pc.canvas, 0, 0, 56, 48);
+  ctx.drawImage(pc.canvas, 0, 0, 36, 36);
   const url = out.toDataURL('image/png');
   iconCache.set(key, url);
   return url;
 }
 
 export function getGearIconDataUrl(item: GearItem, overrideUpgradeLevel?: number): string {
-  return item.slot === 'armor'
-    ? getArmorIconDataUrl(item, overrideUpgradeLevel)
-    : getWeaponIconDataUrl(item, overrideUpgradeLevel);
+  if (item.slot === 'armor') return getArmorIconDataUrl(item, overrideUpgradeLevel);
+  if (item.slot === 'helm') return getHelmIconDataUrl(item, overrideUpgradeLevel);
+  if (item.slot === 'boots') return getBootsIconDataUrl(item, overrideUpgradeLevel);
+  if (item.slot === 'ring') return getRingIconDataUrl(item, overrideUpgradeLevel);
+  if (item.slot === 'amulet') return getAmuletIconDataUrl(item, overrideUpgradeLevel);
+  return getWeaponIconDataUrl(item, overrideUpgradeLevel);
 }

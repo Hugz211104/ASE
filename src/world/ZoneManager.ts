@@ -17,9 +17,11 @@ import { CampSpawner } from './CampSpawner';
 import { HarvestManager, type HarvestKind } from './HarvestManager';
 import { generateWorldMap, type WorldMapData } from './WorldMapGenerator';
 import { renderWorld, type RenderedWorld } from './WorldRenderer';
+import { FieldEventsManager } from './WorldShrines';
 
 export interface ZoneCallbacks {
   onEnemyKilled: (enemy: EnemyBase, kind: EnemyKind, isElite: boolean) => void;
+  onGoblinKilled?: (goblin: EnemyBase) => void;
   onBossKilled: (boss: EnemyBase, floor: number) => void;
   onHarvest: (kind: HarvestKind, x: number, y: number, tx: number, ty: number) => void;
   isChestOpened: (floor: number, tx: number, ty: number) => boolean;
@@ -40,6 +42,7 @@ export class ZoneManager {
   private rendered?: RenderedWorld;
   private camps?: CampSpawner;
   private harvest?: HarvestManager;
+  private fieldEvents?: FieldEventsManager;
   private interactables: WorldInteractable[] = [];
   private boss?: EnemyBase;
   private bossGroup: Phaser.Physics.Arcade.Group;
@@ -59,7 +62,13 @@ export class ZoneManager {
 
   get currentHarvest(): HarvestManager | undefined { return this.harvest; }
   attach(player: Player, callbacks: ZoneCallbacks): void { this.player = player; this.callbacks = callbacks; }
-  getEnemies(): readonly EnemyBase[] { return this.boss?.alive ? [this.boss] : (this.camps?.getEnemies() ?? []); }
+  getEnemies(): readonly EnemyBase[] {
+    if (this.boss?.alive) return [this.boss];
+    const list = [...(this.camps?.getEnemies() ?? [])];
+    const gob = this.fieldEvents?.getActiveGoblin();
+    if (gob) list.push(gob);
+    return list;
+  }
 
   loadZone(zone: ZoneId, floor: number, spawnKey: 'center' | 'north' | 'south' = 'center', withFade = true): void {
     if (this.transitioning) return;
@@ -81,6 +90,7 @@ export class ZoneManager {
     this.callbacks?.onZoneClear?.();
     this.camps?.destroy(); this.camps = undefined;
     this.harvest?.destroy(); this.harvest = undefined;
+    this.fieldEvents?.destroy(); this.fieldEvents = undefined;
     for (const i of this.interactables) i.destroy();
     this.interactables = [];
     this.boss?.destroy(); this.boss = undefined;
@@ -128,6 +138,10 @@ export class ZoneManager {
         (k, x, y, tx, ty) => this.callbacks?.onHarvest(k, x, y, tx, ty),
         (tx, ty) => this.callbacks?.isChestOpened(this.floor, tx, ty) ?? false,
       );
+      this.fieldEvents = new FieldEventsManager(this.scene, this.floor, (gob) => {
+        this.totalKills += 1;
+        this.callbacks?.onGoblinKilled?.(gob);
+      });
       this.interactables.push(
         new WorldPortal(this.scene, f.southGate.tx, f.southGate.ty, t('portal.to_town'), 0x22d3ee, () => { AudioManager.playPortalEnter(); this.loadZone('TOWN', this.floor, 'north'); }, false, true),
         new WorldPortal(this.scene, f.northBossGate.tx, f.northBossGate.ty, t('portal.boss_gate', { floor: this.floor }), 0xe63946, () => { AudioManager.playPortalEnter(); this.loadZone('BOSS_ARENA', this.floor, 'south'); }, false, true),
@@ -168,6 +182,10 @@ export class ZoneManager {
         this.scene.physics.add.collider(this.camps.enemiesGroup, wg),
         this.scene.physics.add.overlap(this.combat.playerBullets, this.camps.enemiesGroup, (b, e) => this.combat.handleReflectedBulletEnemyHit(b as Phaser.GameObjects.GameObject, e as Phaser.GameObjects.GameObject)),
       );
+    }
+    const gob = this.fieldEvents?.getActiveGoblin();
+    if (gob) {
+      this.colliders.push(this.scene.physics.add.collider(gob, wg));
     }
   }
 
@@ -211,6 +229,7 @@ export class ZoneManager {
 
   tryInteractF(player: Player): boolean {
     if (this.callbacks?.onTryPickupLoot(player)) return true;
+    if (this.fieldEvents?.tryInteractF(player)) return true;
     for (const i of this.interactables) if (i.tryInteract(player)) return true;
     return Boolean(this.harvest?.tryInteractF(player));
   }
@@ -221,6 +240,7 @@ export class ZoneManager {
     for (const i of this.interactables) i.update(deltaMs, player);
     this.camps?.update(deltaMs, player, this.combat);
     this.harvest?.update(deltaMs, player);
+    this.fieldEvents?.update(deltaMs, player, this.combat, this.vfx);
     if (this.zone === 'BOSS_ARENA' && !this.bossTriggered && player.hitboxCenterY <= WORLD_CONFIG.bossArena.triggerRow * TILE_SIZE) this.spawnBoss();
     if (this.boss?.alive) this.boss.update(deltaMs, player, this.combat, this.vfx);
     if ((this.minimapTimerMs += deltaMs) >= WORLD_CONFIG.minimap.updateIntervalMs) { this.minimapTimerMs = 0; this.emitMinimap(); }

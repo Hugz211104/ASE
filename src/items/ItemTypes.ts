@@ -15,8 +15,27 @@ export const ALL_MATERIALS: readonly MaterialId[] = [
 
 export type MaterialBag = Record<MaterialId, number>;
 
-export type EquipSlot = 'mainHand' | 'offHand' | 'armor';
-export type Rarity = 'common' | 'rare' | 'epic';
+export type EquipSlot =
+  | 'mainHand'
+  | 'offHand'
+  | 'armor'
+  | 'helm'
+  | 'boots'
+  | 'ring'
+  | 'amulet';
+
+export const ALL_EQUIP_SLOTS: readonly EquipSlot[] = [
+  'mainHand',
+  'offHand',
+  'armor',
+  'helm',
+  'boots',
+  'ring',
+  'amulet',
+];
+
+export type Rarity = 'common' | 'rare' | 'epic' | 'legendary';
+
 export type WeaponType =
   | 'longsword'
   | 'greatsword'
@@ -35,6 +54,30 @@ export type SpecialItemId =
   | 'nightfang_daggers'
   | 'shadowscale_coat';
 
+export type LegendaryAspectId =
+  | 'chain_lightning'
+  | 'inferno_nova'
+  | 'frost_shatter'
+  | 'vampiric_frenzy'
+  | 'executioner'
+  | 'tempest_dash';
+
+export type RuneId = 'ruby' | 'topaz' | 'sapphire' | 'amethyst' | 'emerald';
+
+export type TalentId =
+  | 'brutal_might'
+  | 'lethal_edge'
+  | 'blood_thirst'
+  | 'swift_strikes'
+  | 'wind_runner'
+  | 'storm_conduit'
+  | 'titan_vitality'
+  | 'iron_counter'
+  | 'fortune_hunter';
+
+export type RuneBag = Record<RuneId, number>;
+export type TalentRanks = Partial<Record<TalentId, number>>;
+
 export interface GearStats {
   atk?: number;
   maxHp?: number;
@@ -42,6 +85,10 @@ export interface GearStats {
   maxGuard?: number;
   cdr?: number;
   parryBonusMs?: number;
+  lifesteal?: number;
+  moveSpeedPct?: number;
+  attackSpeedPct?: number;
+  thorns?: number;
 }
 
 export interface GearItem {
@@ -55,27 +102,44 @@ export interface GearItem {
   stats: GearStats;
   weaponType?: WeaponType;
   specialId?: SpecialItemId;
+  aspectId?: LegendaryAspectId;
+  hasSocket?: boolean;
+  socketRune?: RuneId | null;
+  corrupted?: boolean;
 }
 
 export interface EquippedGear {
   mainHand: GearItem | null;
   offHand: GearItem | null;
   armor: GearItem | null;
+  helm?: GearItem | null;
+  boots?: GearItem | null;
+  ring?: GearItem | null;
+  amulet?: GearItem | null;
 }
 
 export interface ComputedStats {
   atk: number;
   maxHp: number;
   critChance: number;
+  critDamageMult: number;
   maxGuard: number;
   cdr: number;
   parryWindowMs: number;
+  lifesteal: number;
+  moveSpeedPct: number;
+  attackSpeedPct: number;
+  thorns: number;
+  magicFindPct: number;
+  xpBonusPct: number;
+  chainLightningChance: number;
   dualBladesActive: boolean;
   upgradeGlowTier: number;
   mainWeaponType: WeaponType;
   offWeaponType: WeaponType | null;
   mainEvoStage: 0 | 1 | 2 | 3;
   offEvoStage: 0 | 1 | 2 | 3;
+  activeAspects: readonly LegendaryAspectId[];
 }
 
 export interface SaveSnapshot {
@@ -87,6 +151,11 @@ export interface SaveSnapshot {
   equipped: EquippedGear;
   bag: GearItem[];
   stashedMaterials: MaterialBag;
+  runes?: RuneBag;
+  level?: number;
+  xp?: number;
+  talentPoints?: number;
+  talents?: TalentRanks;
   openedChests?: string[];
   stats: {
     bestFloor: number;
@@ -101,5 +170,15 @@ export function emptyMaterialBag(): MaterialBag {
     healing_herb: 0,
     crystal_shard: 0,
     boss_core: 0,
+  };
+}
+
+export function emptyRuneBag(): RuneBag {
+  return {
+    ruby: 0,
+    topaz: 0,
+    sapphire: 0,
+    amethyst: 0,
+    emerald: 0,
   };
 }

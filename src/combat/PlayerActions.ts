@@ -21,6 +21,7 @@ export interface PlayerActionHost {
   getAimAngle(): number;
   getMoveAngle(): number;
   getAttackDamage(): number;
+  getAttackSpeedMult(): number;
   getParryWindowMs(): number;
   getUpgradeGlowTier(): number;
   getMainWeaponType(): WeaponType;
@@ -31,6 +32,8 @@ export interface PlayerActionHost {
   getMainOriginX(): number;
   getOffOriginX(): number;
   hasDualBlades(): boolean;
+  hasAspect(id: string): boolean;
+  spawnAttackKick(angleRad: number, color: number): void;
   getEnemies(): readonly EnemyBase[];
   finishAction(): void;
 }
@@ -152,7 +155,7 @@ export class PlayerActionController {
     const steps = this.getSteps(host);
     const step = steps[this.comboStep % steps.length];
     const isFinisher = this.comboStep === steps.length - 1;
-    const spd = arch.speedMult * (host.hasDualBlades() ? BALANCE.dualBlades.speedMult : 1);
+    const spd = arch.speedMult * host.getAttackSpeedMult() * (host.hasDualBlades() ? BALANCE.dualBlades.speedMult : 1);
 
     this.stateTimerMs = step.durationMs / spd;
     this.stateElapsedMs = 0;
@@ -162,7 +165,12 @@ export class PlayerActionController {
     this.hitIds.clear();
     this.lockedAngle = host.getAimAngle();
     host.visual.setFlipX(Math.cos(this.lockedAngle) < 0);
-    host.animator.setActionPose(Math.cos(this.lockedAngle) < 0 ? -11 : 11, arch.heavyImpact ? 1.09 : 1.04);
+    host.animator.setStretchPose(
+      Math.cos(this.lockedAngle) < 0 ? -13 : 13,
+      arch.heavyImpact || isFinisher ? 1.16 : 1.09,
+      arch.heavyImpact || isFinisher ? 0.9 : 0.95,
+    );
+    host.spawnAttackKick(this.lockedAngle, arch.colors.slash);
     const lunge = step.lungeSpeed * arch.lungeMult;
     host.body.setVelocity(Math.cos(this.lockedAngle) * lunge, Math.sin(this.lockedAngle) * lunge);
     AudioManager.playWeaponSlash(wt, this.comboStep, isFinisher);
@@ -174,7 +182,7 @@ export class PlayerActionController {
     const evoStage = host.getMainEvoStage();
     const steps = this.getSteps(host);
     const step = steps[this.comboStep % steps.length];
-    const spd = arch.speedMult * (host.hasDualBlades() ? BALANCE.dualBlades.speedMult : 1);
+    const spd = arch.speedMult * host.getAttackSpeedMult() * (host.hasDualBlades() ? BALANCE.dualBlades.speedMult : 1);
     const totalDur = step.durationMs / spd;
     const activeStart = step.activeStartMs / spd;
     const activeEnd = step.activeEndMs / spd;
@@ -310,11 +318,21 @@ export class PlayerActionController {
     this.stateTimerMs = cfg.durationMs;
     this.afterimageTimerMs = 0;
     this.lockedAngle = host.getMoveAngle();
-    host.animator.setActionPose(Math.cos(this.lockedAngle) < 0 ? -15 : 15, 0.96);
+    host.animator.setStretchPose(Math.cos(this.lockedAngle) < 0 ? -18 : 18, 1.24, 0.84);
     host.body.setVelocity(Math.cos(this.lockedAngle) * cfg.speed, Math.sin(this.lockedAngle) * cfg.speed);
     host.visual.setAlpha(0.75);
     this.vfx.spawnDustPuff(host.body.center.x, host.body.center.y + 4, 6);
-    this.vfx.spawnShockwave(host.body.center.x, host.body.center.y, 1.5, arch.colors.slash, 160, 8);
+    this.vfx.spawnShockwave(host.body.center.x, host.body.center.y, 1.6, arch.colors.slash, 170, 9);
+    // Legendary Aspect: Tempest Blink — Dashing zaps nearby enemies!
+    if (host.hasAspect('tempest_dash')) {
+      const zapHits = new Set<number>();
+      this.vfx.playSprite({ key: 'vfx_electric_shield', x: host.body.center.x, y: host.body.center.y, scale: 0.9, tint: 0xa78bfa, additive: true });
+      this.combat.performCircleHit(
+        host.body.center.x, host.body.center.y, 64,
+        host.getAttackDamage() * 1.15, 160, true, zapHits, host.getEnemies(), true, false,
+        { isHeavy: false, impactColor: 0xa78bfa, impactCss: '#a78bfa' },
+      );
+    }
     AudioManager.playDash();
   }
 

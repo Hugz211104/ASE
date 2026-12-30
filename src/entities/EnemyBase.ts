@@ -107,6 +107,7 @@ export abstract class EnemyBase extends Phaser.GameObjects.Container {
   }
 
   get alive(): boolean { return this.isAlive; }
+  get hpRatio(): number { return this.hp / Math.max(1, this.maxHp); }
   get isStaggered(): boolean { return this.staggerRemainingMs > 0; }
   get isLeashing(): boolean { return this.campState === 'LEASH_RETURN'; }
   get hitboxCenterX(): number { return this.body ? this.body.center.x : this.x; }

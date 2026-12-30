@@ -1,27 +1,38 @@
+import { ALL_ASPECT_IDS, ALL_RUNE_IDS, ORB_COSTS, TALENT_NODES, xpRequiredForLevel } from '../config/arpgConfig';
 import { BALANCE } from '../config/balance';
 import { getUpgradeCost, ITEMS_CONFIG, MATERIAL_META, RARITY_META } from '../config/itemsConfig';
 import { ALL_WEAPON_TYPES, inferWeaponType } from '../config/weaponsConfig';
 import { EventBus } from '../core/EventBus';
-import { createBasicWeapon, createSpecialItem, createStarterItems } from './ItemGenerator';
+import { createBasicWeapon, createSpecialItem, createStarterItems, isWeaponSlot, rollSubStatsForSlot } from './ItemGenerator';
 import {
+  ALL_EQUIP_SLOTS,
   ALL_MATERIALS,
   emptyMaterialBag,
+  emptyRuneBag,
   type ComputedStats,
   type EquipSlot,
   type EquippedGear,
   type GearItem,
+  type LegendaryAspectId,
   type MaterialBag,
   type MaterialId,
   type Rarity,
+  type RuneBag,
+  type RuneId,
   type SaveSnapshot,
   type SpecialItemId,
+  type TalentId,
+  type TalentRanks,
   type WeaponType,
 } from './ItemTypes';
 import { computePlayerStats } from './StatCalculator';
 
-const VALID_SLOTS = new Set<string>(['mainHand', 'offHand', 'armor']);
-const VALID_RARITIES = new Set<string>(['common', 'rare', 'epic']);
+const VALID_SLOTS = new Set<string>(ALL_EQUIP_SLOTS);
+const VALID_RARITIES = new Set<string>(['common', 'rare', 'epic', 'legendary']);
 const VALID_WEAPON_TYPES = new Set<string>(ALL_WEAPON_TYPES);
+const VALID_ASPECTS = new Set<string>(ALL_ASPECT_IDS);
+const VALID_RUNES = new Set<string>(ALL_RUNE_IDS);
+
 const LEGACY_SPECIAL_MAP: Record<string, { id: SpecialItemId; name: string }> = {
   elucidator: { id: 'obsidian_fang', name: 'Obsidian Fang' },
   dark_repulser: { id: 'azure_edge', name: 'Azure Edge' },
@@ -43,12 +54,14 @@ function sanitizeGearItem(raw: unknown): GearItem | null {
   const cleanName = legacy ? legacy.name : (LEGACY_NAME_MAP[o.name] ?? o.name);
   const specialId = legacy ? legacy.id : (o.specialId as SpecialItemId | undefined);
   const slot = o.slot as EquipSlot;
-  const weaponType: WeaponType | undefined =
-    slot === 'armor'
-      ? undefined
-      : typeof o.weaponType === 'string' && VALID_WEAPON_TYPES.has(o.weaponType)
-        ? (o.weaponType as WeaponType)
-        : inferWeaponType(cleanName, specialId);
+  const weaponType: WeaponType | undefined = !isWeaponSlot(slot)
+    ? undefined
+    : typeof o.weaponType === 'string' && VALID_WEAPON_TYPES.has(o.weaponType)
+      ? (o.weaponType as WeaponType)
+      : inferWeaponType(cleanName, specialId);
+
+  const aspectId = typeof o.aspectId === 'string' && VALID_ASPECTS.has(o.aspectId) ? (o.aspectId as LegendaryAspectId) : undefined;
+  const socketRune = typeof o.socketRune === 'string' && VALID_RUNES.has(o.socketRune) ? (o.socketRune as RuneId) : null;
 
   return {
     id: o.id,
@@ -59,6 +72,10 @@ function sanitizeGearItem(raw: unknown): GearItem | null {
     upgradeLevel: Math.max(0, Math.min(ITEMS_CONFIG.maxUpgradeLevel, Math.floor(Number(o.upgradeLevel) || 0))),
     oreSpent: Math.max(0, Math.floor(Number(o.oreSpent) || 0)),
     weaponType,
+    aspectId,
+    hasSocket: Boolean(o.hasSocket || socketRune),
+    socketRune,
+    corrupted: Boolean(o.corrupted),
     stats: { ...(o.stats as GearItem['stats']) },
     specialId,
   };
@@ -69,10 +86,23 @@ class InventoryStore {
   maxUnlockedFloor = 1;
   dualBladesUnlocked = false;
   potions: number = BALANCE.potion.startCount;
-  equipped: EquippedGear = { mainHand: null, offHand: null, armor: null };
+  equipped: EquippedGear = {
+    mainHand: null,
+    offHand: null,
+    armor: null,
+    helm: null,
+    boots: null,
+    ring: null,
+    amulet: null,
+  };
   bag: GearItem[] = [];
   stashedMaterials: MaterialBag = emptyMaterialBag();
   tripMaterials: MaterialBag = emptyMaterialBag();
+  runes: RuneBag = emptyRuneBag();
+  level = 1;
+  xp = 0;
+  talentPoints = 0;
+  talents: TalentRanks = {};
   openedChests = new Set<string>();
   eliteCoreClaimedFloors = new Set<number>();
   bestFloor = 1;
@@ -84,22 +114,46 @@ class InventoryStore {
 
   initNewGame(): void {
     const starter = createStarterItems();
-    this.currentFloor = 1; this.maxUnlockedFloor = 1; this.dualBladesUnlocked = false;
+    this.currentFloor = 1;
+    this.maxUnlockedFloor = 1;
+    this.dualBladesUnlocked = false;
     this.potions = BALANCE.potion.startCount;
-    this.equipped = { mainHand: starter.mainHand, offHand: null, armor: starter.armor };
-    this.bag = []; this.stashedMaterials = emptyMaterialBag(); this.tripMaterials = emptyMaterialBag();
-    this.openedChests.clear(); this.eliteCoreClaimedFloors.clear();
-    this.bestFloor = 1; this.totalKills = 0;
+    this.equipped = {
+      mainHand: starter.mainHand,
+      offHand: null,
+      armor: starter.armor,
+      helm: null,
+      boots: null,
+      ring: null,
+      amulet: null,
+    };
+    this.bag = [];
+    this.stashedMaterials = emptyMaterialBag();
+    this.tripMaterials = emptyMaterialBag();
+    this.runes = emptyRuneBag();
+    this.level = 1;
+    this.xp = 0;
+    this.talentPoints = 0;
+    this.talents = {};
+    this.openedChests.clear();
+    this.eliteCoreClaimedFloors.clear();
+    this.bestFloor = 1;
+    this.totalKills = 0;
     this.emitChanged();
   }
 
   loadSnapshot(snap: SaveSnapshot): boolean {
     const starter = createStarterItems();
-    const mainHand = sanitizeGearItem(snap.equipped?.mainHand);
-    const offHand = sanitizeGearItem(snap.equipped?.offHand);
-    const armor = sanitizeGearItem(snap.equipped?.armor);
+    const eqRaw = snap.equipped ?? ({} as EquippedGear);
+    const mainHand = sanitizeGearItem(eqRaw.mainHand);
+    const offHand = sanitizeGearItem(eqRaw.offHand);
+    const armor = sanitizeGearItem(eqRaw.armor);
+    const helm = sanitizeGearItem(eqRaw.helm);
+    const boots = sanitizeGearItem(eqRaw.boots);
+    const ring = sanitizeGearItem(eqRaw.ring);
+    const amulet = sanitizeGearItem(eqRaw.amulet);
     const hadCorrupt = Boolean(
-      (snap.equipped?.mainHand && !mainHand) || (snap.equipped?.offHand && !offHand) || (snap.equipped?.armor && !armor),
+      (eqRaw.mainHand && !mainHand) || (eqRaw.offHand && !offHand) || (eqRaw.armor && !armor),
     );
     const rawBag = Array.isArray(snap.bag) ? snap.bag : [];
     const cleanBag = rawBag.map(sanitizeGearItem).filter((x): x is GearItem => x !== null).slice(0, ITEMS_CONFIG.maxBagSize);
@@ -112,11 +166,29 @@ class InventoryStore {
       mainHand: mainHand ?? starter.mainHand,
       offHand: this.dualBladesUnlocked ? offHand : null,
       armor: armor ?? starter.armor,
+      helm,
+      boots,
+      ring,
+      amulet,
     };
     this.bag = cleanBag;
     this.stashedMaterials = emptyMaterialBag();
     for (const id of ALL_MATERIALS) {
       this.stashedMaterials[id] = Math.max(0, Math.floor(Number(snap.stashedMaterials?.[id]) || 0));
+    }
+    this.runes = emptyRuneBag();
+    for (const r of ALL_RUNE_IDS) {
+      this.runes[r] = Math.max(0, Math.floor(Number(snap.runes?.[r]) || 0));
+    }
+    this.level = Math.max(1, Math.floor(Number(snap.level) || 1));
+    this.xp = Math.max(0, Math.floor(Number(snap.xp) || 0));
+    this.talentPoints = Math.max(0, Math.floor(Number(snap.talentPoints) || 0));
+    this.talents = {};
+    if (snap.talents && typeof snap.talents === 'object') {
+      for (const node of TALENT_NODES) {
+        const v = Math.floor(Number(snap.talents[node.id]) || 0);
+        if (v > 0) this.talents[node.id] = Math.min(node.maxRank, v);
+      }
     }
     this.tripMaterials = emptyMaterialBag();
     this.openedChests = new Set(Array.isArray(snap.openedChests) ? snap.openedChests.filter((k) => typeof k === 'string') : []);
@@ -129,14 +201,19 @@ class InventoryStore {
 
   toSnapshot(): SaveSnapshot {
     return {
-      version: 1,
+      version: 2,
       currentFloor: this.currentFloor,
       maxUnlockedFloor: this.maxUnlockedFloor,
       dualBladesUnlocked: this.dualBladesUnlocked,
       potions: this.potions,
-      equipped: this.equipped,
+      equipped: { ...this.equipped },
       bag: this.bag,
       stashedMaterials: { ...this.stashedMaterials },
+      runes: { ...this.runes },
+      level: this.level,
+      xp: this.xp,
+      talentPoints: this.talentPoints,
+      talents: { ...this.talents },
       openedChests: [...this.openedChests],
       stats: { bestFloor: Math.max(this.bestFloor, this.maxUnlockedFloor), totalKills: this.totalKills },
     };
@@ -152,6 +229,78 @@ class InventoryStore {
   claimEliteCore(floor: number): boolean {
     if (this.eliteCoreClaimedFloors.has(floor)) return false;
     this.eliteCoreClaimedFloors.add(floor);
+    return true;
+  }
+
+  addXp(rawAmount: number): { levelsGained: number; newLevel: number; gainedXp: number } {
+    if (rawAmount <= 0) return { levelsGained: 0, newLevel: this.level, gainedXp: 0 };
+    const bonus = this.getComputedStats().xpBonusPct;
+    const gainedXp = Math.max(1, Math.round(rawAmount * (1 + bonus)));
+    this.xp += gainedXp;
+    let levelsGained = 0;
+    while (this.xp >= xpRequiredForLevel(this.level)) {
+      this.xp -= xpRequiredForLevel(this.level);
+      this.level += 1;
+      this.talentPoints += 1;
+      levelsGained += 1;
+    }
+    this.emitChanged();
+    if (levelsGained > 0) this.onPersist?.();
+    return { levelsGained, newLevel: this.level, gainedXp };
+  }
+
+  spendTalent(id: TalentId): boolean {
+    if (this.talentPoints <= 0) return false;
+    const node = TALENT_NODES.find((n) => n.id === id);
+    if (!node) return false;
+    const cur = this.talents[id] ?? 0;
+    if (cur >= node.maxRank) return false;
+    this.talents[id] = cur + 1;
+    this.talentPoints -= 1;
+    this.emitChanged();
+    this.onPersist?.();
+    return true;
+  }
+
+  resetTalents(): boolean {
+    let spent = 0;
+    for (const node of TALENT_NODES) {
+      spent += this.talents[node.id] ?? 0;
+    }
+    if (spent <= 0) return false;
+    this.talents = {};
+    this.talentPoints += spent;
+    this.emitChanged();
+    this.onPersist?.();
+    return true;
+  }
+
+  addRune(id: RuneId, qty = 1): void {
+    if (qty <= 0) return;
+    this.runes[id] = (this.runes[id] ?? 0) + qty;
+    this.emitChanged();
+    this.onPersist?.();
+  }
+
+  socketRuneIntoItem(item: GearItem, runeId: RuneId): { ok: boolean; reason?: string } {
+    if (!item.hasSocket) return { ok: false, reason: 'No socket on item' };
+    if ((this.runes[runeId] ?? 0) <= 0) return { ok: false, reason: 'No rune available' };
+    if (item.socketRune) {
+      this.runes[item.socketRune] = (this.runes[item.socketRune] ?? 0) + 1;
+    }
+    this.runes[runeId] -= 1;
+    item.socketRune = runeId;
+    this.emitChanged();
+    this.onPersist?.();
+    return { ok: true };
+  }
+
+  unsocketRuneFromItem(item: GearItem): boolean {
+    if (!item.socketRune) return false;
+    this.runes[item.socketRune] = (this.runes[item.socketRune] ?? 0) + 1;
+    item.socketRune = null;
+    this.emitChanged();
+    this.onPersist?.();
     return true;
   }
 
@@ -212,29 +361,89 @@ class InventoryStore {
     this.bag.push(item); this.emitChanged(); return true;
   }
 
-  equipFromBag(itemId: string): { ok: boolean; reason?: string } {
+  equipFromBag(itemId: string, targetSlot?: EquipSlot): { ok: boolean; reason?: string } {
     const idx = this.bag.findIndex((i) => i.id === itemId);
     if (idx === -1) return { ok: false, reason: 'Item not found' };
     const item = this.bag[idx];
-    if (item.slot === 'offHand' && !this.dualBladesUnlocked) return { ok: false, reason: 'Defeat Floor 1 Boss or forge Azure Edge!' };
-    const prev = this.equipped[item.slot];
-    this.bag.splice(idx, 1); this.equipped[item.slot] = item;
+    let destSlot: EquipSlot = item.slot;
+    if (targetSlot && isWeaponSlot(item.slot) && isWeaponSlot(targetSlot)) {
+      destSlot = targetSlot;
+    }
+    if (destSlot === 'offHand' && !this.dualBladesUnlocked) {
+      return { ok: false, reason: 'Hạ Boss Tầng 1 hoặc Rèn Azure Edge để mở Song Kiếm!' };
+    }
+    const prev = this.equipped[destSlot] ?? null;
+    this.bag.splice(idx, 1);
+    item.slot = destSlot;
+    this.equipped[destSlot] = item;
     if (prev) this.bag.push(prev);
-    this.emitChanged(); this.onPersist?.();
+    this.emitChanged();
+    this.onPersist?.();
     return { ok: true };
+  }
+
+  unequipSlot(slot: EquipSlot): { ok: boolean; reason?: string } {
+    const cur = this.equipped[slot];
+    if (!cur) return { ok: false, reason: 'Slot empty' };
+    if (slot === 'mainHand') return { ok: false, reason: 'Không thể tháo trống vũ khí Tay Chính!' };
+    if (this.bag.length >= ITEMS_CONFIG.maxBagSize) return { ok: false, reason: 'Túi đầy!' };
+    this.equipped[slot] = null;
+    this.bag.push(cur);
+    this.emitChanged();
+    this.onPersist?.();
+    return { ok: true };
+  }
+
+  swapWeaponHands(): boolean {
+    if (!this.dualBladesUnlocked || !this.equipped.offHand) return false;
+    const m = this.equipped.mainHand;
+    const o = this.equipped.offHand;
+    if (m) m.slot = 'offHand';
+    o.slot = 'mainHand';
+    this.equipped.mainHand = o;
+    this.equipped.offHand = m;
+    this.emitChanged();
+    this.onPersist?.();
+    return true;
   }
 
   salvageFromBag(itemId: string): { ore: number; crystal: number } | null {
     const idx = this.bag.findIndex((i) => i.id === itemId);
     if (idx === -1) return null;
     const item = this.bag.splice(idx, 1)[0];
+    if (item.socketRune) {
+      this.runes[item.socketRune] = (this.runes[item.socketRune] ?? 0) + 1;
+    }
     const meta = RARITY_META[item.rarity];
     const ore = meta.salvageOre + Math.floor(item.oreSpent * ITEMS_CONFIG.salvageRefundRatio);
     const crystal = meta.salvageCrystal;
     this.stashedMaterials.iron_ore += ore;
     this.stashedMaterials.crystal_shard += crystal;
-    this.emitChanged(); this.onPersist?.();
+    this.emitChanged();
+    this.onPersist?.();
     return { ore, crystal };
+  }
+
+  salvageAllCommon(): { count: number; ore: number; crystal: number } {
+    let count = 0;
+    let ore = 0;
+    let crystal = 0;
+    for (let i = this.bag.length - 1; i >= 0; i -= 1) {
+      if (this.bag[i].rarity !== 'common') continue;
+      const item = this.bag.splice(i, 1)[0];
+      if (item.socketRune) this.runes[item.socketRune] = (this.runes[item.socketRune] ?? 0) + 1;
+      const meta = RARITY_META[item.rarity];
+      ore += meta.salvageOre + Math.floor(item.oreSpent * ITEMS_CONFIG.salvageRefundRatio);
+      crystal += meta.salvageCrystal;
+      count += 1;
+    }
+    if (count > 0) {
+      this.stashedMaterials.iron_ore += ore;
+      this.stashedMaterials.crystal_shard += crystal;
+      this.emitChanged();
+      this.onPersist?.();
+    }
+    return { count, ore, crystal };
   }
 
   upgradeEquipped(slot: EquipSlot): { ok: boolean; newLevel?: number; reason?: string } {
@@ -245,14 +454,93 @@ class InventoryStore {
     if (!this.consumeMaterials(cost)) return { ok: false, reason: 'Not enough materials' };
     item.oreSpent += cost.iron_ore ?? 0;
     item.upgradeLevel += 1;
-    this.emitChanged(); this.onPersist?.();
+    this.emitChanged();
+    this.onPersist?.();
     return { ok: true, newLevel: item.upgradeLevel };
+  }
+
+  // PoE2 Orb 1: Chaos Reforge — rerolls all affixes & aspect cleanly
+  chaosReforge(slot: EquipSlot): { ok: boolean; reason?: string } {
+    const item = this.equipped[slot];
+    if (!item) return { ok: false, reason: 'Slot empty' };
+    if (item.corrupted) return { ok: false, reason: 'Vật phẩm đã Tha Hóa — không thể tẩy!' };
+    if (!this.consumeMaterials(ORB_COSTS.chaosReforge)) return { ok: false, reason: 'Thiếu nguyên liệu!' };
+    item.stats = rollSubStatsForSlot(item.slot, item.rarity, item.floor);
+    if (item.rarity === 'legendary' || item.aspectId) {
+      item.aspectId = ALL_ASPECT_IDS[Math.floor(Math.random() * ALL_ASPECT_IDS.length)];
+    }
+    this.emitChanged();
+    this.onPersist?.();
+    return { ok: true };
+  }
+
+  // PoE2 Orb 2: Exalted Promote — upgrades rarity tier + adds socket / legendary aspect!
+  exaltedPromote(slot: EquipSlot): { ok: boolean; newRarity?: Rarity; reason?: string } {
+    const item = this.equipped[slot];
+    if (!item) return { ok: false, reason: 'Slot empty' };
+    if (item.corrupted) return { ok: false, reason: 'Vật phẩm đã Tha Hóa!' };
+    const order: Rarity[] = ['common', 'rare', 'epic', 'legendary'];
+    const idx = order.indexOf(item.rarity);
+    if (idx < 0 || idx >= order.length - 1) return { ok: false, reason: 'Đã đạt phẩm HUYỀN THOẠI!' };
+    if (!this.consumeMaterials(ORB_COSTS.exaltedPromote)) return { ok: false, reason: 'Thiếu nguyên liệu!' };
+
+    const nextRarity = order[idx + 1];
+    const ratio = RARITY_META[nextRarity].mult / RARITY_META[item.rarity].mult;
+    item.rarity = nextRarity;
+    if (item.stats.atk) item.stats.atk = Math.round(item.stats.atk * ratio);
+    if (item.stats.maxHp) item.stats.maxHp = Math.round(item.stats.maxHp * ratio);
+    if (item.stats.maxGuard) item.stats.maxGuard = Math.round(item.stats.maxGuard * ratio);
+    // Add bonus sub-stat from higher tier
+    const extra = rollSubStatsForSlot(item.slot, nextRarity, item.floor);
+    for (const [k, v] of Object.entries(extra)) {
+      if ((item.stats as Record<string, number | undefined>)[k] === undefined && v !== undefined) {
+        (item.stats as Record<string, number | undefined>)[k] = v;
+      }
+    }
+    item.hasSocket = true;
+    if (nextRarity === 'legendary' && !item.aspectId) {
+      item.aspectId = ALL_ASPECT_IDS[Math.floor(Math.random() * ALL_ASPECT_IDS.length)];
+    }
+    this.emitChanged();
+    this.onPersist?.();
+    return { ok: true, newRarity: nextRarity };
+  }
+
+  // PoE2 Orb 3: Vaal Corrupt Gamble — thrilling high-risk corruption lock!
+  vaalCorrupt(slot: EquipSlot): { ok: boolean; outcome?: 'ascended' | 'overcharged' | 'scrambled'; reason?: string } {
+    const item = this.equipped[slot];
+    if (!item) return { ok: false, reason: 'Slot empty' };
+    if (item.corrupted) return { ok: false, reason: 'Vật phẩm đã Tha Hóa rồi!' };
+    if (!this.consumeMaterials(ORB_COSTS.vaalCorrupt)) return { ok: false, reason: 'Thiếu nguyên liệu!' };
+
+    item.corrupted = true;
+    const roll = Math.random();
+    let outcome: 'ascended' | 'overcharged' | 'scrambled';
+    if (roll < 0.45) {
+      outcome = 'ascended';
+      if (item.stats.atk) item.stats.atk = Math.round(item.stats.atk * 1.24);
+      if (item.stats.maxHp) item.stats.maxHp = Math.round(item.stats.maxHp * 1.24);
+      if (item.stats.maxGuard) item.stats.maxGuard = Math.round(item.stats.maxGuard * 1.2);
+      item.stats.critChance = Number(((item.stats.critChance ?? 0) + 0.06).toFixed(2));
+      item.hasSocket = true;
+      if (!item.aspectId) item.aspectId = ALL_ASPECT_IDS[Math.floor(Math.random() * ALL_ASPECT_IDS.length)];
+    } else if (roll < 0.8) {
+      outcome = 'overcharged';
+      item.upgradeLevel = Math.min(ITEMS_CONFIG.maxUpgradeLevel, item.upgradeLevel + 2);
+      item.hasSocket = true;
+    } else {
+      outcome = 'scrambled';
+      item.stats = rollSubStatsForSlot(item.slot, item.rarity, item.floor);
+    }
+    this.emitChanged();
+    this.onPersist?.();
+    return { ok: true, outcome };
   }
 
   forgeBasicWeapon(weaponType: WeaponType): { ok: boolean; item?: GearItem; reason?: string } {
     const rec = ITEMS_CONFIG.basicWeaponRecipes.find((r) => r.weaponType === weaponType);
     if (!rec) return { ok: false, reason: 'Unknown weapon blueprint' };
-    if (this.bag.length >= ITEMS_CONFIG.maxBagSize) return { ok: false, reason: 'Bag full (24/24)' };
+    if (this.bag.length >= ITEMS_CONFIG.maxBagSize) return { ok: false, reason: 'Bag full (30/30)' };
     if (!this.consumeMaterials(rec.cost)) return { ok: false, reason: 'Not enough materials' };
     const item = createBasicWeapon(weaponType, this.currentFloor);
     this.bag.push(item);
@@ -264,25 +552,31 @@ class InventoryStore {
   forgeSpecial(specialId: SpecialItemId): { ok: boolean; item?: GearItem; reason?: string } {
     const rec = ITEMS_CONFIG.specialRecipes.find((r) => r.id === specialId);
     if (!rec) return { ok: false, reason: 'Unknown recipe' };
-    if (this.bag.length >= ITEMS_CONFIG.maxBagSize) return { ok: false, reason: 'Bag full (24/24)' };
+    if (this.bag.length >= ITEMS_CONFIG.maxBagSize) return { ok: false, reason: 'Bag full (30/30)' };
     if (!this.consumeMaterials(rec.cost)) return { ok: false, reason: 'Not enough materials' };
     const item = createSpecialItem(specialId, this.currentFloor);
     if (specialId === 'azure_edge' && !this.dualBladesUnlocked) {
       this.dualBladesUnlocked = true;
       EventBus.emit('ui:toast', { message: 'DUAL BLADES SLOT UNLOCKED!', color: '#4cc9f0' });
     }
-    this.bag.push(item); this.emitChanged(); this.onPersist?.();
+    this.bag.push(item);
+    this.emitChanged();
+    this.onPersist?.();
     return { ok: true, item };
   }
 
   brewPotion(): { ok: boolean; reason?: string } {
     if (this.potions >= BALANCE.potion.maxCount) return { ok: false, reason: 'Potions full (5/5)' };
     if (!this.consumeMaterials(ITEMS_CONFIG.alchemy.cost)) return { ok: false, reason: 'Not enough materials' };
-    this.potions += 1; this.emitChanged(); this.onPersist?.();
+    this.potions += 1;
+    this.emitChanged();
+    this.onPersist?.();
     return { ok: true };
   }
 
-  getComputedStats(): ComputedStats { return computePlayerStats(this.equipped); }
+  getComputedStats(): ComputedStats {
+    return computePlayerStats(this.equipped, this.talents);
+  }
   private emitChanged(): void { EventBus.emit('inventory:changed', {}); }
 }
 
