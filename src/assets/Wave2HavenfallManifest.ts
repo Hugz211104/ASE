@@ -121,7 +121,7 @@ export function registerWave2HavenfallFrames(scene: Phaser.Scene): void {
   if (scene.textures.exists(HAVENFALL_ATLAS_KEYS.chicken) && !scene.anims.exists('hf_chicken_walk')) {
     scene.anims.create({
       key: 'hf_chicken_walk',
-      frames: scene.anims.generateFrameNumbers(HAVENFALL_ATLAS_KEYS.chicken, { start: 8, end: 11 }),
+      frames: scene.anims.generateFrameNumbers(HAVENFALL_ATLAS_KEYS.chicken, { start: 12, end: 15 }),
       frameRate: 6,
       repeat: -1,
     });
@@ -129,7 +129,7 @@ export function registerWave2HavenfallFrames(scene: Phaser.Scene): void {
   if (scene.textures.exists(HAVENFALL_ATLAS_KEYS.fox) && !scene.anims.exists('hf_fox_walk')) {
     scene.anims.create({
       key: 'hf_fox_walk',
-      frames: scene.anims.generateFrameNumbers(HAVENFALL_ATLAS_KEYS.fox, { start: 8, end: 11 }),
+      frames: scene.anims.generateFrameNumbers(HAVENFALL_ATLAS_KEYS.fox, { start: 4, end: 7 }),
       frameRate: 6,
       repeat: -1,
     });
