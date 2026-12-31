@@ -307,8 +307,8 @@ describe('InventorySystem & Economy Logic', () => {
     expect(diffPaths).toBeGreaterThan(80);
   });
 
-  it('learns, auto-equips, ranks up, swaps, and persists all 15 Boss Magic Skills with pixel icons', () => {
-    expect(ALL_ACTIVE_SKILLS).toHaveLength(15);
+  it('learns, auto-equips, ranks up, swaps, and persists all 18 Active Skills with pixel icons', () => {
+    expect(ALL_ACTIVE_SKILLS).toHaveLength(18);
     expect(BOSS_DROP_SKILL_IDS).toHaveLength(12);
     for (const s of ALL_ACTIVE_SKILLS) {
       expect(s.iconUrl).toBe(`assets/skills/${s.id}.png`);

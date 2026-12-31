@@ -7,18 +7,21 @@ export type ActiveSkillId =
   | 'whirlwind_tempest'
   | 'fireball_volley'
   | 'molten_spear'
-  // Slot E (5 skills)
+  | 'arrow_barrage'
+  // Slot E (6 skills)
   | 'quad_nova'
   | 'meteor_cataclysm'
   | 'glacial_lotus'
   | 'earth_spikes'
   | 'healing_sanctuary'
-  // Slot R (5 skills)
+  | 'rain_of_arrows'
+  // Slot R (6 skills)
   | 'crimson_tempest'
   | 'judgement_of_heaven'
   | 'abyssal_void_slash'
   | 'solar_laser_beam'
-  | 'tidal_cataclysm';
+  | 'tidal_cataclysm'
+  | 'piercing_gale_shot';
 
 export interface ActiveSkillConfig {
   readonly id: ActiveSkillId;
@@ -316,6 +319,61 @@ export const ALL_ACTIVE_SKILLS: readonly ActiveSkillConfig[] = [
     descEn: 'Summon 6 surging Water Geysers & rock bursts across foes (6×62% ATK), staggering all enemies 1.4s!',
     scrollNameVi: 'Cuộn Sách: Đại Hồng Thủy',
     scrollNameEn: 'Scroll: Tidal Cataclysm',
+  },
+  // ==================== PHYSICAL ARCHER SKILLS ====================
+  {
+    id: 'arrow_barrage',
+    slot: 'q',
+    starter: true,
+    icon: '🏹',
+    iconUrl: 'assets/skills/arrow_barrage.png',
+    color: '#4ade80',
+    tint: 0x4ade80,
+    cooldownMs: 3600,
+    shortVi: 'Q:LOẠN TIỄN',
+    shortEn: 'Q:BARRAGE',
+    nameVi: 'Liên Tiễn Bật Nhảy',
+    nameEn: 'Evade Arrow Barrage',
+    descVi: 'Bắn 5 mũi tên vật lý hình quạt hướng chuột (5×58% CÔNG, xuyên mục tiêu) đồng thời lộn lùi giữ khoảng cách!',
+    descEn: 'Fire a 5-arrow physical fan volley (5×58% ATK, piercing) while vaulting backward to kite!',
+    scrollNameVi: 'Cuộn Sách: Liên Tiễn Bật Nhảy',
+    scrollNameEn: 'Scroll: Evade Arrow Barrage',
+  },
+  {
+    id: 'rain_of_arrows',
+    slot: 'e',
+    starter: true,
+    icon: '🌧️',
+    iconUrl: 'assets/skills/rain_of_arrows.png',
+    color: '#facc15',
+    tint: 0xfacc15,
+    cooldownMs: 6500,
+    shortVi: 'E:MƯA TÊN',
+    shortEn: 'E:ARROWS',
+    nameVi: 'Mưa Tên Trời Giáng',
+    nameEn: 'Rain of Arrows',
+    descVi: 'Bắn tên lên trời trút xuống 3 đợt mưa tên tại vị trí chuột (3×78% CÔNG, bán kính 82px), phá tan khiên quái!',
+    descEn: 'Rain 3 piercing arrow volleys onto the cursor zone (3×78% ATK, 82px radius), breaking shields!',
+    scrollNameVi: 'Cuộn Sách: Mưa Tên Trời Giáng',
+    scrollNameEn: 'Scroll: Rain of Arrows',
+  },
+  {
+    id: 'piercing_gale_shot',
+    slot: 'r',
+    starter: true,
+    icon: '🌪️',
+    iconUrl: 'assets/skills/piercing_gale_shot.png',
+    color: '#34d399',
+    tint: 0x34d399,
+    cooldownMs: 11000,
+    shortVi: 'R:THIÊN TIỄN',
+    shortEn: 'R:GALE SHOT',
+    nameVi: 'Thiên Tiễn Xuyên Phá',
+    nameEn: 'Piercing Gale Volley',
+    descVi: 'Khai cung cuồng phong bắn 3 đợt liên hoàn × 3 siêu mũi tên xuyên thấu (9 mũi × 65% CÔNG + nổ xung kích), phá khiên!',
+    descEn: 'Unleash 3 rapid waves of 3 hurricane piercing-explosive arrows (9×65% ATK), shredding lines & bosses!',
+    scrollNameVi: 'Cuộn Sách: Thiên Tiễn Xuyên Phá',
+    scrollNameEn: 'Scroll: Piercing Gale Volley',
   },
 ];
 

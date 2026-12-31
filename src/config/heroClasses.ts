@@ -133,9 +133,9 @@ export const HERO_CLASSES: Readonly<Record<HeroClassId, HeroClassConfig>> = {
     spriteKey: 'w4_hero_bow',
     portraitUrl: 'assets/wave4/classes/hero_bow.png',
     accentCss: '#4ade80',
-    starterSkills: { q: 'fireball_volley', e: 'glacial_lotus', r: 'solar_laser_beam' },
-    allowedSkills: ['fireball_volley', 'gale_dash', 'glacial_lotus', 'healing_sanctuary', 'solar_laser_beam', 'tidal_cataclysm'],
-    masteryVi: 'Tụ lực 3 tầng: +DMG → 3 mũi tên → Xuyên thấu & Nổ',
+    starterSkills: { q: 'arrow_barrage', e: 'rain_of_arrows', r: 'piercing_gale_shot' },
+    allowedSkills: ['arrow_barrage', 'gale_dash', 'rain_of_arrows', 'healing_sanctuary', 'piercing_gale_shot', 'judgement_of_heaven'],
+    masteryVi: 'Thuần cung thuật vật lý • Tụ lực 3 tầng: +DMG → 3 mũi tên → 3 mũi xuyên thấu & nổ',
   },
   staff: {
     id: 'staff',

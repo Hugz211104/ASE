@@ -63,6 +63,17 @@ export function enterSlotR(ctx: SkillContext, host: PlayerActionHost): void {
     return;
   }
 
+  if (id === 'piercing_gale_shot') {
+    ctx.stateTimerMs = 170;
+    host.visual.setTint(0x34d399);
+    ctx.vfx.spawnSonicLeapAura(host.body.center.x, host.body.center.y, 0x34d399);
+    ctx.vfx.spawnTextPopup(host.body.center.x, host.y - 26, `🏹 ${skillLabelFor(id)}!`, '#34d399');
+    ctx.vfx.flashScreen(0x34d399, 0.18, 190);
+    ctx.vfx.punchZoom(1.06, 220);
+    AudioManager.playUltimateCharge(false);
+    return;
+  }
+
   // Default: Crimson Pierce / Tempest Flurry
   ctx.ultIsStarburst = host.hasDualBlades();
   if (ctx.ultIsStarburst) {
@@ -89,6 +100,7 @@ export function updateSlotR(ctx: SkillContext, host: PlayerActionHost, dt: numbe
   if (ctx.activeSkillId === 'abyssal_void_slash') { updateAbyssalVoid(ctx, host, dt); return; }
   if (ctx.activeSkillId === 'solar_laser_beam') { updateSolarLaser(ctx, host, dt); return; }
   if (ctx.activeSkillId === 'tidal_cataclysm') { updateTidalCataclysm(ctx, host, dt); return; }
+  if (ctx.activeSkillId === 'piercing_gale_shot') { updatePiercingGaleShot(ctx, host, dt); return; }
   if (ctx.ultIsStarburst) updateStarburst(ctx, host, dt);
   else updateVorpal(ctx, host, dt);
 }
@@ -394,4 +406,49 @@ function updateStarburst(ctx: SkillContext, host: PlayerActionHost, dt: number):
     host.offSword.setScale(os, os).clearTint();
     host.finishAction();
   }
+}
+
+function updatePiercingGaleShot(ctx: SkillContext, host: PlayerActionHost, dt: number): void {
+  ctx.stateTimerMs -= dt;
+  if (ctx.phase === 'WINDUP') {
+    if (ctx.stateTimerMs <= 0) { ctx.phase = 'ACTIVE'; ctx.stateTimerMs = 0; }
+    return;
+  }
+  if (ctx.phase === 'ACTIVE') {
+    if (ctx.stateTimerMs <= 0) {
+      const ang = host.getAimAngle();
+      ctx.lockedAngle = ang;
+      host.visual.setFlipX(Math.cos(ang) < 0);
+      const cx = host.body.center.x;
+      const cy = host.body.center.y - 4;
+      const dmg = host.getAttackDamage() * 0.65 * ctx.activeRankMult;
+      const style = withSkillAffinity(ctx, { isHeavy: true, impactColor: 0x34d399, impactCss: '#34d399', hitstopMs: 42 });
+      for (const off of [-0.14, 0, 0.14]) {
+        ctx.combat.spawnPlayerProjectile({
+          x: cx + Math.cos(ang) * 16,
+          y: cy + Math.sin(ang) * 16,
+          angleRad: ang + off,
+          speed: 670,
+          damage: dmg,
+          textureKey: 'player_arrow',
+          tint: 0x34d399,
+          lifetimeMs: 1350,
+          knockback: 185,
+          pierceCount: 6,
+          aoeRadius: 56,
+          piercesShield: true,
+          breaksShield: true,
+          style,
+        });
+      }
+      ctx.vfx.spawnShockwave(cx, cy, 2.2, 0x34d399, 200, 10);
+      ctx.vfx.shakeCamera(130, 0.007);
+      AudioManager.playHeavySlam();
+      ctx.stepIdx += 1;
+      if (ctx.stepIdx >= 3) { ctx.phase = 'RECOVER'; ctx.stateTimerMs = 150; }
+      else ctx.stateTimerMs = 175;
+    }
+    return;
+  }
+  if (ctx.stateTimerMs <= 0) host.finishAction();
 }

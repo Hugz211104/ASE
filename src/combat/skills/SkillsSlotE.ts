@@ -68,6 +68,22 @@ export function enterSlotE(ctx: SkillContext, host: PlayerActionHost): void {
     return;
   }
 
+  if (id === 'rain_of_arrows') {
+    const cur = host.getCursorWorldPos();
+    const dx = cur.x - host.body.center.x;
+    const dy = cur.y - host.body.center.y;
+    const clamp = Math.min(Math.hypot(dx, dy), 185);
+    const ang = Math.atan2(dy, dx);
+    ctx.targetX = host.body.center.x + Math.cos(ang) * clamp;
+    ctx.targetY = host.body.center.y + Math.sin(ang) * clamp;
+    ctx.stateTimerMs = 140;
+    host.visual.setTint(0xfacc15);
+    ctx.vfx.spawnGroundTelegraph(ctx.targetX, ctx.targetY, 82, 200, 0x4ade80);
+    ctx.vfx.spawnTextPopup(host.body.center.x, host.y - 24, `🏹 ${skillLabelFor(id)}!`, '#fde047');
+    AudioManager.playWindGust();
+    return;
+  }
+
   // Default: Quad Nova
   const cfg = BALANCE.swordSkill2;
   const arch = WEAPON_ARCHETYPES[host.getMainWeaponType()];
@@ -84,6 +100,7 @@ export function updateSlotE(ctx: SkillContext, host: PlayerActionHost, dt: numbe
   if (ctx.activeSkillId === 'glacial_lotus') { updateGlacialLotus(ctx, host, dt); return; }
   if (ctx.activeSkillId === 'earth_spikes') { updateEarthSpikes(ctx, host, dt); return; }
   if (ctx.activeSkillId === 'healing_sanctuary') { updateHealingSanctuary(ctx, host, dt); return; }
+  if (ctx.activeSkillId === 'rain_of_arrows') { updateRainOfArrows(ctx, host, dt); return; }
 
   const cfg = BALANCE.swordSkill2;
   const arch = WEAPON_ARCHETYPES[host.getMainWeaponType()];
@@ -248,6 +265,36 @@ function updateHealingSanctuary(ctx: SkillContext, host: PlayerActionHost, dt: n
       );
       ctx.phase = 'RECOVER';
       ctx.stateTimerMs = 120;
+    }
+    return;
+  }
+  if (ctx.stateTimerMs <= 0) host.finishAction();
+}
+
+function updateRainOfArrows(ctx: SkillContext, host: PlayerActionHost, dt: number): void {
+  ctx.stateTimerMs -= dt;
+  if (ctx.phase === 'WINDUP') {
+    if (ctx.stateTimerMs <= 0) { ctx.phase = 'ACTIVE'; ctx.stateTimerMs = 0; }
+    return;
+  }
+  if (ctx.phase === 'ACTIVE') {
+    if (ctx.stateTimerMs <= 0) {
+      ctx.hitIds.clear();
+      const tx = ctx.targetX;
+      const ty = ctx.targetY;
+      ctx.vfx.spawnShockwave(tx, ty, 3.4, 0x4ade80, 240, 12);
+      ctx.vfx.spawnDeflectSparks(tx + (ctx.stepIdx - 1) * 22, ty - 6, 10);
+      ctx.vfx.spawnDustPuff(tx, ty + 4, 8);
+      ctx.vfx.shakeCamera(110, 0.005);
+      AudioManager.playSlash(ctx.stepIdx % 3);
+      ctx.combat.performCircleHit(
+        tx, ty, 82,
+        host.getAttackDamage() * 0.78 * ctx.activeRankMult, 120, true, ctx.hitIds, host.getEnemies(), true, true,
+        withSkillAffinity(ctx, { isHeavy: ctx.stepIdx === 2, impactColor: 0xfacc15, impactCss: '#fde047', hitstopMs: 36 }),
+      );
+      ctx.stepIdx += 1;
+      if (ctx.stepIdx >= 3) { ctx.phase = 'RECOVER'; ctx.stateTimerMs = 120; }
+      else ctx.stateTimerMs = 180;
     }
     return;
   }

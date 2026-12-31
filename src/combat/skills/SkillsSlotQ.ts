@@ -55,6 +55,15 @@ export function enterSlotQ(ctx: SkillContext, host: PlayerActionHost): void {
     return;
   }
 
+  if (id === 'arrow_barrage') {
+    ctx.stateTimerMs = 85;
+    host.visual.setTint(0x4ade80);
+    ctx.vfx.spawnSonicLeapAura(host.body.center.x, host.body.center.y, 0x4ade80);
+    ctx.vfx.spawnTextPopup(host.body.center.x, host.y - 24, `🏹 ${skillLabelFor(id)}!`, '#4ade80');
+    AudioManager.playWindGust();
+    return;
+  }
+
   // Default: Gale Dash
   const cfg = BALANCE.swordSkill;
   const arch = WEAPON_ARCHETYPES[host.getMainWeaponType()];
@@ -72,6 +81,7 @@ export function updateSlotQ(ctx: SkillContext, host: PlayerActionHost, dt: numbe
   if (ctx.activeSkillId === 'whirlwind_tempest') { updateWhirlwindTempest(ctx, host, dt); return; }
   if (ctx.activeSkillId === 'fireball_volley') { updateFireballVolley(ctx, host, dt); return; }
   if (ctx.activeSkillId === 'molten_spear') { updateMoltenSpear(ctx, host, dt); return; }
+  if (ctx.activeSkillId === 'arrow_barrage') { updateArrowBarrage(ctx, host, dt); return; }
 
   const cfg = BALANCE.swordSkill;
   const arch = WEAPON_ARCHETYPES[host.getMainWeaponType()];
@@ -305,4 +315,42 @@ function updateMoltenSpear(ctx: SkillContext, host: PlayerActionHost, dt: number
     return;
   }
   if (ctx.stateTimerMs <= 0) host.finishAction();
+}
+
+function updateArrowBarrage(ctx: SkillContext, host: PlayerActionHost, dt: number): void {
+  ctx.stateTimerMs -= dt;
+  if (ctx.phase === 'WINDUP') {
+    if (ctx.stateTimerMs <= 0) {
+      const cx = host.body.center.x;
+      const cy = host.body.center.y - 4;
+      const dmg = host.getAttackDamage() * 0.58 * ctx.activeRankMult;
+      const style = withSkillAffinity(ctx, { isHeavy: false, impactColor: 0x4ade80, impactCss: '#4ade80', hitstopMs: 26 });
+      for (const off of [-0.24, -0.12, 0, 0.12, 0.24]) {
+        ctx.combat.spawnPlayerProjectile({
+          x: cx + Math.cos(ctx.lockedAngle) * 14,
+          y: cy + Math.sin(ctx.lockedAngle) * 14,
+          angleRad: ctx.lockedAngle + off,
+          speed: 540,
+          damage: dmg,
+          textureKey: 'player_arrow',
+          tint: 0x4ade80,
+          lifetimeMs: 950,
+          knockback: 115,
+          pierceCount: 2,
+          piercesShield: true,
+          style,
+        });
+      }
+      // Evasive backstep away from aim direction
+      host.body.setVelocity(-Math.cos(ctx.lockedAngle) * 280, -Math.sin(ctx.lockedAngle) * 280);
+      ctx.vfx.spawnDustPuff(cx, cy + 8, 6);
+      ctx.vfx.shakeCamera(90, 0.004);
+      AudioManager.playSlash(1);
+      ctx.phase = 'RECOVER';
+      ctx.stateTimerMs = 150;
+    }
+    return;
+  }
+  host.body.setVelocity(host.body.velocity.x * 0.85, host.body.velocity.y * 0.85);
+  if (ctx.stateTimerMs <= 0) { host.body.setVelocity(0, 0); host.finishAction(); }
 }

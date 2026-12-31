@@ -21,6 +21,9 @@ export const SKILL_AFFINITY: Record<ActiveSkillId, { element: ElementType; damag
   abyssal_void_slash: { element: 'shadow', damageCategory: 'slash' },
   solar_laser_beam: { element: 'holy', damageCategory: 'magic' },
   tidal_cataclysm: { element: 'ice', damageCategory: 'magic' },
+  arrow_barrage: { element: 'physical', damageCategory: 'pierce' },
+  rain_of_arrows: { element: 'physical', damageCategory: 'pierce' },
+  piercing_gale_shot: { element: 'physical', damageCategory: 'pierce' },
 };
 
 export interface SkillContext {
