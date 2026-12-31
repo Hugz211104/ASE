@@ -35,7 +35,7 @@ export class HavenfallV2PreviewScene extends Phaser.Scene {
   private weather: WeatherType = 'clear_sun';
   private showCollisions = false;
   private showLabels = true;
-  private fitOverview = true;
+  private fitOverview = false;
 
   constructor() {
     super('HavenfallV2PreviewScene');
@@ -207,11 +207,12 @@ export class HavenfallV2PreviewScene extends Phaser.Scene {
     const worldH = this.map.rows * TILE_SIZE;
     const cam = this.cameras.main;
     cam.removeBounds();
+    cam.setRoundPixels(true);
     const zoom = this.fitOverview
       ? Math.min(this.scale.width / worldW, (this.scale.height - 44) / worldH) * 0.96
-      : 1.25;
-    cam.setZoom(Math.max(0.45, Math.min(1.6, zoom)));
-    cam.centerOn(worldW / 2, worldH / 2 - 14);
+      : 1;
+    cam.setZoom(zoom);
+    cam.centerOn(Math.round(worldW / 2), Math.round(worldH / 2 - 14));
   }
 
   private readonly handleResize = (): void => {
@@ -240,6 +241,8 @@ export class HavenfallV2PreviewScene extends Phaser.Scene {
     bar.appendChild(title);
 
     bar.append(
+      mkBtn('1X CRISP', () => { this.fitOverview = false; this.applyCameraMode(); }, 'zoom-1x'),
+      mkBtn('FIT ALL', () => { this.fitOverview = true; this.applyCameraMode(); }, 'zoom-fit'),
       mkBtn('FULL TOWN', () => { this.mode = 'town'; this.applyModeVisibility(); }, 'mode-town'),
       mkBtn('SPRITE GALLERY', () => { this.mode = 'gallery'; this.applyModeVisibility(); }, 'mode-gallery'),
       mkBtn('DAY', () => { this.timeOfDay = 'day'; this.applyEnvironment(); }, 'time-day'),

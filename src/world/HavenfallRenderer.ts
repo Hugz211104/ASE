@@ -14,118 +14,122 @@ const A = HAVENFALL_ATLAS_KEYS.ansimuz;
 const K = HAVENFALL_ATLAS_KEYS.kenney;
 const P = HAVENFALL_ATLAS_KEYS.cainosPlants;
 
-function placeSprite(
+/**
+ * Places a pixel-art sprite strictly at integer coordinates & integer scale (1 or 2)
+ * so every pixel remains 100% razor-sharp with zero fractional downscaling blur.
+ */
+function placePixelSprite(
   scene: Phaser.Scene,
   x: number,
   y: number,
   key: string,
   frame: string,
   depth: number,
-  scale = 1,
-  originX = 0.5,
-  originY = 1,
+  intScale: 1 | 2 = 1,
   out?: Phaser.GameObjects.GameObject[],
 ): Phaser.GameObjects.Image | null {
   if (!scene.textures.exists(key) || !scene.textures.get(key).has(frame)) return null;
-  const img = scene.add.image(x, y, key, frame).setOrigin(originX, originY).setScale(scale).setDepth(depth);
+  const img = scene.add
+    .image(Math.round(x), Math.round(y), key, frame)
+    .setOrigin(0.5, 1)
+    .setScale(intScale)
+    .setDepth(depth);
   out?.push(img);
   return img;
 }
 
 function renderTownGateAndWalls(scene: Phaser.Scene, out: Phaser.GameObjects.GameObject[]): void {
-  // Real fortified stone battlement wall segments framing the North perimeter
-  const wallXs = [2.5, 6.5, 10, 20, 23.5, 27.5];
+  // Native 1x (32px) stone fortress battlements along the North perimeter
+  const wallXs = [2.5, 8.5, 21.5, 27.5];
   for (const wx of wallXs) {
-    placeSprite(scene, wx * TILE_SIZE, 2.0 * TILE_SIZE, H, 'wall_battlement', DEPTH.wall + 1, 0.72, 0.5, 1, out);
+    placePixelSprite(scene, wx * TILE_SIZE, 2.2 * TILE_SIZE, H, 'wall_battlement', DEPTH.wall + 1, 1, out);
   }
 
-  // Twin fortified stone watchtowers flanking Town Gate (x: 12..13 and 17..18, y: 1)
-  placeSprite(scene, 12.8 * TILE_SIZE, 2.2 * TILE_SIZE, H, 'watchtower', DEPTH.wall + 2, 0.56, 0.5, 1, out);
-  placeSprite(scene, 18.2 * TILE_SIZE, 2.2 * TILE_SIZE, H, 'watchtower', DEPTH.wall + 2, 0.56, 0.5, 1, out);
+  // Native 1x fortified stone watchtowers flanking Town Gate (x: 12..13 and 17..18, y: 1)
+  placePixelSprite(scene, 12.2 * TILE_SIZE, 2.4 * TILE_SIZE, H, 'watchtower', DEPTH.wall + 2, 1, out);
+  placePixelSprite(scene, 18.8 * TILE_SIZE, 2.4 * TILE_SIZE, H, 'watchtower', DEPTH.wall + 2, 1, out);
 
-  // Real arched stone portcullis gate overhead (DEPTH.entity + 4 so player walks cleanly under)
-  placeSprite(scene, 15.5 * TILE_SIZE, 2.35 * TILE_SIZE, H, 'gate_arch', DEPTH.entity + 4, 1.0, 0.5, 1, out);
+  // Native 1x arched stone portcullis gate overhead (DEPTH.entity + 4 so player walks under)
+  placePixelSprite(scene, 15.5 * TILE_SIZE, 2.5 * TILE_SIZE, H, 'gate_arch', DEPTH.entity + 4, 1, out);
 
-  // Royal banners flanking the North Gate
-  placeSprite(scene, 13.8 * TILE_SIZE, 2.5 * TILE_SIZE, H, 'banner_blue', DEPTH.landmark + 3, 0.55, 0.5, 1, out);
-  placeSprite(scene, 17.2 * TILE_SIZE, 2.5 * TILE_SIZE, H, 'banner_red', DEPTH.landmark + 3, 0.55, 0.5, 1, out);
+  // Native 1x royal banners flanking the North Gate
+  placePixelSprite(scene, 13.7 * TILE_SIZE, 2.9 * TILE_SIZE, H, 'banner_blue', DEPTH.landmark + 3, 1, out);
+  placePixelSprite(scene, 17.3 * TILE_SIZE, 2.9 * TILE_SIZE, H, 'banner_red', DEPTH.landmark + 3, 1, out);
 }
 
 function renderDistrictBuildings(scene: Phaser.Scene, out: Phaser.GameObjects.GameObject[]): void {
-  // F. Adventurer Inn (NW: tx 3..7, ty 2..4) — Real ansimuz Inn building with "INN" sign & chimney!
-  placeSprite(scene, 5.5 * TILE_SIZE, 5.25 * TILE_SIZE, A, 'inn_building', DEPTH.wall + 2, 1.68, 0.5, 1, out);
+  // F. Adventurer Inn (NW: tx 3..7, ty 2..4) — Exact 2x integer scale (16px -> 32px)
+  placePixelSprite(scene, 5.5 * TILE_SIZE, 5.4 * TILE_SIZE, A, 'inn_building', DEPTH.wall + 2, 2, out);
 
-  // B. Adventurer Guild (NE: tx 21..26, ty 2..4) — Real medieval castle hall + gable guild wing + banners
-  placeSprite(scene, 23.0 * TILE_SIZE, 5.15 * TILE_SIZE, H, 'wall_battlement', DEPTH.wall + 2, 0.96, 0.5, 1, out);
-  placeSprite(scene, 25.4 * TILE_SIZE, 5.2 * TILE_SIZE, A, 'gable_house', DEPTH.wall + 3, 1.05, 0.5, 1, out);
-  placeSprite(scene, 21.8 * TILE_SIZE, 5.2 * TILE_SIZE, H, 'banner_blue', DEPTH.landmark + 4, 0.65, 0.5, 1, out);
-  placeSprite(scene, 24.1 * TILE_SIZE, 5.2 * TILE_SIZE, H, 'banner_red', DEPTH.landmark + 4, 0.65, 0.5, 1, out);
+  // B. Adventurer Guild (NE: tx 21..26, ty 2..4) — Native 1x stone castle hall + 2x timber wing + banners
+  placePixelSprite(scene, 22.8 * TILE_SIZE, 5.3 * TILE_SIZE, H, 'wall_battlement', DEPTH.wall + 2, 1, out);
+  placePixelSprite(scene, 25.8 * TILE_SIZE, 5.3 * TILE_SIZE, K, 'slate_house', DEPTH.wall + 2, 2, out);
+  placePixelSprite(scene, 21.5 * TILE_SIZE, 5.4 * TILE_SIZE, H, 'banner_blue', DEPTH.landmark + 4, 1, out);
+  placePixelSprite(scene, 24.0 * TILE_SIZE, 5.4 * TILE_SIZE, H, 'banner_red', DEPTH.landmark + 4, 1, out);
 
-  // C. Blacksmith Forge (West Wing: tx 2..5, ty 8..10) — Real slate workshop + anvil + ore crates + hearth glow
-  placeSprite(scene, 4.0 * TILE_SIZE, 11.15 * TILE_SIZE, K, 'slate_house', DEPTH.wall + 2, 2.0, 0.5, 1, out);
-  placeSprite(scene, 6.7 * TILE_SIZE, 10.7 * TILE_SIZE, H, 'ore_crates', DEPTH.landmark + 2, 0.85, 0.5, 1, out);
-  placeSprite(scene, 6.8 * TILE_SIZE, 11.5 * TILE_SIZE, H, 'barrel', DEPTH.landmark + 2, 0.9, 0.5, 1, out);
+  // C. Blacksmith Forge (West Wing: tx 2..5, ty 8..10) — Exact 2x slate forge + native 1x ore crates & barrel
+  placePixelSprite(scene, 4.0 * TILE_SIZE, 11.2 * TILE_SIZE, K, 'slate_house', DEPTH.wall + 2, 2, out);
+  placePixelSprite(scene, 6.8 * TILE_SIZE, 10.6 * TILE_SIZE, H, 'ore_crates', DEPTH.landmark + 2, 1, out);
+  placePixelSprite(scene, 6.8 * TILE_SIZE, 11.7 * TILE_SIZE, H, 'barrel', DEPTH.landmark + 2, 1, out);
   const hearthGlow = scene.add
-    .circle(6.2 * TILE_SIZE, 10.1 * TILE_SIZE, 28, 0xf97316, 0.18)
+    .circle(Math.round(6.2 * TILE_SIZE), Math.round(10.1 * TILE_SIZE), 28, 0xf97316, 0.16)
     .setBlendMode(Phaser.BlendModes.ADD)
     .setDepth(DEPTH.landmark + 1);
   out.push(hearthGlow);
 
-  // E. Residential District — Distinct real pixel-art cottages (SW gable house + SE terracotta house)
-  placeSprite(scene, 5.0 * TILE_SIZE, 21.15 * TILE_SIZE, A, 'gable_house', DEPTH.wall + 2, 1.22, 0.5, 1, out);
-  placeSprite(scene, 25.0 * TILE_SIZE, 21.15 * TILE_SIZE, K, 'terracotta_house', DEPTH.wall + 2, 2.0, 0.5, 1, out);
+  // E. Residential District — Distinct real cottages at exact 2x integer scale
+  placePixelSprite(scene, 5.0 * TILE_SIZE, 21.2 * TILE_SIZE, A, 'gable_house', DEPTH.wall + 2, 2, out);
+  placePixelSprite(scene, 25.0 * TILE_SIZE, 21.2 * TILE_SIZE, K, 'terracotta_house', DEPTH.wall + 2, 2, out);
 
-  // Wooden residential fences & village stone well
-  placeSprite(scene, 2.5 * TILE_SIZE, 21.2 * TILE_SIZE, A, 'wood_fence', DEPTH.landmark + 2, 1.35, 0.5, 1, out);
-  placeSprite(scene, 27.6 * TILE_SIZE, 21.2 * TILE_SIZE, A, 'wood_fence', DEPTH.landmark + 2, 1.35, 0.5, 1, out);
-  placeSprite(scene, 8.2 * TILE_SIZE, 18.6 * TILE_SIZE, H, 'stone_well', DEPTH.landmark + 3, 0.72, 0.5, 1, out);
+  // Exact 2x wooden fences & native 1x stone well
+  placePixelSprite(scene, 2.2 * TILE_SIZE, 21.4 * TILE_SIZE, A, 'wood_fence', DEPTH.landmark + 2, 2, out);
+  placePixelSprite(scene, 27.8 * TILE_SIZE, 21.4 * TILE_SIZE, A, 'wood_fence', DEPTH.landmark + 2, 2, out);
+  placePixelSprite(scene, 8.2 * TILE_SIZE, 18.8 * TILE_SIZE, H, 'stone_well', DEPTH.landmark + 3, 1, out);
 }
 
 function renderMarketStallsAndPlaza(scene: Phaser.Scene, out: Phaser.GameObjects.GameObject[]): void {
-  // A. Central Plaza — Real stone fountain centerpiece, stone statue, benches & iron street lamps
+  // A. Central Plaza — Native 1x stone fountain & statue
   const f = WORLD_CONFIG.town.fountain;
-  placeSprite(scene, (f.tx + 0.5) * TILE_SIZE, (f.ty + 0.9) * TILE_SIZE, H, 'fountain', DEPTH.landmark + 2, 1.0, 0.5, 1, out);
-  placeSprite(scene, 15.5 * TILE_SIZE, 8.6 * TILE_SIZE, H, 'statue', DEPTH.landmark + 3, 0.9, 0.5, 1, out);
+  placePixelSprite(scene, (f.tx + 0.5) * TILE_SIZE, (f.ty + 1.0) * TILE_SIZE, H, 'fountain', DEPTH.landmark + 2, 1, out);
+  placePixelSprite(scene, 15.5 * TILE_SIZE, 8.8 * TILE_SIZE, H, 'statue', DEPTH.landmark + 3, 1, out);
 
-  // D. Market Street — Real illustrated striped market stalls with wares + barrels & crates
+  // D. Market Street — Native 1x striped market stalls, barrels & crates
   for (const s of HAVENFALL_STALLS) {
     const cx = (s.tx + s.w / 2) * TILE_SIZE;
-    const by = (s.ty + 1.05) * TILE_SIZE;
-    placeSprite(scene, cx, by, H, 'market_stall', DEPTH.wall + 1, 1.0, 0.5, 1, out);
-    placeSprite(scene, cx + (s.tx < 15 ? 36 : -36), by - 2, H, 'barrel', DEPTH.landmark + 2, 0.78, 0.5, 1, out);
+    const by = (s.ty + 1.0) * TILE_SIZE;
+    placePixelSprite(scene, cx, by, H, 'market_stall', DEPTH.wall + 1, 1, out);
+    placePixelSprite(scene, cx + (s.tx < 15 ? 40 : -40), by, H, 'barrel', DEPTH.landmark + 2, 1, out);
   }
-  placeSprite(scene, 12.2 * TILE_SIZE, 22.0 * TILE_SIZE, H, 'crate_stack', DEPTH.landmark + 2, 0.68, 0.5, 1, out);
-  placeSprite(scene, 18.2 * TILE_SIZE, 22.0 * TILE_SIZE, H, 'crate_stack', DEPTH.landmark + 2, 0.68, 0.5, 1, out);
+  placePixelSprite(scene, 12.2 * TILE_SIZE, 22.3 * TILE_SIZE, H, 'crate_stack', DEPTH.landmark + 2, 1, out);
+  placePixelSprite(scene, 18.2 * TILE_SIZE, 22.3 * TILE_SIZE, H, 'crate_stack', DEPTH.landmark + 2, 1, out);
 
-  // Real wooden benches
+  // Native 1x wooden benches
   for (const b of HAVENFALL_BENCHES) {
-    placeSprite(scene, (b.x + 0.5) * TILE_SIZE, (b.y + 0.85) * TILE_SIZE, H, 'bench', DEPTH.landmark + 2, 0.56, 0.5, 1, out);
+    placePixelSprite(scene, (b.x + 0.5) * TILE_SIZE, (b.y + 1.0) * TILE_SIZE, H, 'bench', DEPTH.landmark + 2, 1, out);
   }
 
-  // Real iron street lamps with warm additive night glow
+  // Native 1x iron street lamps with warm night glow
   for (const lp of HAVENFALL_LAMP_POSTS) {
-    const cx = (lp.x + 0.5) * TILE_SIZE;
-    const by = (lp.y + 0.9) * TILE_SIZE;
-    placeSprite(scene, cx, by, H, 'street_lamp', DEPTH.landmark + 3, 0.62, 0.5, 1, out);
+    const cx = Math.round((lp.x + 0.5) * TILE_SIZE);
+    const by = Math.round((lp.y + 1.0) * TILE_SIZE);
+    placePixelSprite(scene, cx, by, H, 'street_lamp', DEPTH.landmark + 3, 1, out);
     const glow = scene.add
-      .circle(cx, by - 40, 32, 0xfbbf24, 0.14)
+      .circle(cx, by - 64, 30, 0xfbbf24, 0.14)
       .setBlendMode(Phaser.BlendModes.ADD)
       .setDepth(DEPTH.entity + 2);
     out.push(glow);
   }
 
-  // Lush real bushes around flower beds & gardens
+  // Native 1x Cainos bushes
   const bushFrames = ['bush_1', 'bush_2', 'bush_3'] as const;
   HAVENFALL_FLOWER_BEDS.forEach((fb, idx) => {
-    placeSprite(
+    placePixelSprite(
       scene,
       (fb.x + 0.5) * TILE_SIZE,
-      (fb.y + 0.95) * TILE_SIZE,
+      (fb.y + 1.0) * TILE_SIZE,
       P,
       bushFrames[idx % bushFrames.length],
       DEPTH.landmark + 2,
-      0.82,
-      0.5,
       1,
       out,
     );
@@ -133,48 +137,47 @@ function renderMarketStallsAndPlaza(scene: Phaser.Scene, out: Phaser.GameObjects
 }
 
 function renderRealTreesAndWildlife(scene: Phaser.Scene, out: Phaser.GameObjects.GameObject[]): void {
-  // Real hand-shaded Cainos large oak trees + ansimuz tall pines around Havenfall's green edges
-  const oaks: ReadonlyArray<[number, number, string, number]> = [
-    [1.6, 4.2, 'oak_large_1', 0.68],
-    [9.4, 3.6, 'oak_med_3', 0.72],
-    [20.2, 3.6, 'oak_large_2', 0.68],
-    [28.4, 4.4, 'oak_large_1', 0.68],
-    [1.8, 14.5, 'oak_large_2', 0.72],
-    [28.2, 14.2, 'oak_large_1', 0.72],
-    [1.8, 22.8, 'oak_med_3', 0.74],
-    [28.2, 22.8, 'oak_large_2', 0.74],
+  // Native 1x Cainos hand-shaded large oak trees (zero fractional downscaling!)
+  const oaks: ReadonlyArray<[number, number, string]> = [
+    [1.6, 5.2, 'oak_large_1'],
+    [9.6, 4.4, 'oak_med_3'],
+    [20.2, 4.4, 'oak_large_2'],
+    [28.4, 5.2, 'oak_large_1'],
+    [1.6, 15.0, 'oak_large_2'],
+    [28.4, 14.8, 'oak_large_1'],
+    [1.6, 23.0, 'oak_med_3'],
+    [28.4, 23.0, 'oak_large_2'],
   ];
-  for (const [tx, ty, frame, scale] of oaks) {
-    placeSprite(scene, tx * TILE_SIZE, ty * TILE_SIZE, P, frame, DEPTH.entity + 3, scale, 0.5, 1, out);
+  for (const [tx, ty, frame] of oaks) {
+    placePixelSprite(scene, tx * TILE_SIZE, ty * TILE_SIZE, P, frame, DEPTH.entity + 3, 1, out);
   }
 
+  // Exact 2x ansimuz tall pine trees
   const pines: ReadonlyArray<[number, number]> = [
-    [1.5, 7.2],
-    [10.2, 5.2],
-    [19.8, 5.2],
-    [28.5, 7.6],
-    [8.4, 22.8],
-    [21.6, 22.8],
+    [10.4, 6.2],
+    [19.6, 6.2],
+    [8.6, 23.2],
+    [21.4, 23.2],
   ];
   for (const [tx, ty] of pines) {
-    placeSprite(scene, tx * TILE_SIZE, ty * TILE_SIZE, A, 'pine_single', DEPTH.entity + 3, 1.05, 0.5, 1, out);
+    placePixelSprite(scene, tx * TILE_SIZE, ty * TILE_SIZE, A, 'pine_single', DEPTH.entity + 3, 2, out);
   }
 
-  // Peaceful animated wildlife (chickens near cottages + woodland fox near north outskirts)
+  // Native 1x animated wildlife (chickens & woodland fox)
   if (scene.textures.exists(HAVENFALL_ATLAS_KEYS.chicken) && scene.anims.exists('hf_chicken_walk')) {
     const spots: ReadonlyArray<[number, number]> = [
-      [7.5 * TILE_SIZE, 21.3 * TILE_SIZE],
-      [22.4 * TILE_SIZE, 21.2 * TILE_SIZE],
+      [7.5 * TILE_SIZE, 21.4 * TILE_SIZE],
+      [22.4 * TILE_SIZE, 21.4 * TILE_SIZE],
     ];
     for (const [sx, sy] of spots) {
       const chick = scene.add
-        .sprite(sx, sy, HAVENFALL_ATLAS_KEYS.chicken)
-        .setScale(0.95)
+        .sprite(Math.round(sx), Math.round(sy), HAVENFALL_ATLAS_KEYS.chicken)
+        .setScale(1)
         .setDepth(DEPTH.entity - 1);
       chick.play('hf_chicken_walk');
       scene.tweens.add({
         targets: chick,
-        x: sx + 32,
+        x: Math.round(sx + 32),
         duration: 2400,
         yoyo: true,
         repeat: -1,
@@ -188,13 +191,13 @@ function renderRealTreesAndWildlife(scene: Phaser.Scene, out: Phaser.GameObjects
 
   if (scene.textures.exists(HAVENFALL_ATLAS_KEYS.fox) && scene.anims.exists('hf_fox_walk')) {
     const fox = scene.add
-      .sprite(9.8 * TILE_SIZE, 6.2 * TILE_SIZE, HAVENFALL_ATLAS_KEYS.fox)
-      .setScale(0.68)
+      .sprite(Math.round(9.8 * TILE_SIZE), Math.round(6.3 * TILE_SIZE), HAVENFALL_ATLAS_KEYS.fox)
+      .setScale(1)
       .setDepth(DEPTH.entity - 1);
     fox.play('hf_fox_walk');
     scene.tweens.add({
       targets: fox,
-      x: 11.4 * TILE_SIZE,
+      x: Math.round(11.4 * TILE_SIZE),
       duration: 3200,
       yoyo: true,
       repeat: -1,
@@ -208,8 +211,7 @@ function renderRealTreesAndWildlife(scene: Phaser.Scene, out: Phaser.GameObjects
 
 /**
  * Renders Havenfall Town's 7 handcrafted districts using 100% real bitmap pixel-art sprites
- * (Hyptosis/Zabin/Cook CC-BY 3.0, ansimuz CC0, Kenney CC0, Cainos A-01, LPC Wildlife CC-BY).
- * Zero geometric rectangle/triangle placeholder buildings.
+ * at strict integer scales (1x for 32px native, 2x for 16px native) for razor-sharp pixels.
  */
 export function renderHavenfallDistricts(
   scene: Phaser.Scene,

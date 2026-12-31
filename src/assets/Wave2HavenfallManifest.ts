@@ -1,4 +1,4 @@
-import type Phaser from 'phaser';
+import Phaser from 'phaser';
 
 export const HAVENFALL_ATLAS_KEYS = {
   hyptosis: 'hf_hyptosis_castle_town',
@@ -20,7 +20,7 @@ interface FrameRect {
 
 const HYPTOSIS_FRAMES: readonly FrameRect[] = [
   { name: 'wall_battlement', x: 0, y: 64, w: 96, h: 112 },
-  { name: 'watchtower', x: 196, y: 0, w: 118, h: 224 },
+  { name: 'watchtower', x: 196, y: 0, w: 118, h: 128 },
   { name: 'gate_arch', x: 320, y: 0, w: 96, h: 96 },
   { name: 'gate_arch_twin', x: 320, y: 112, w: 96, h: 80 },
   { name: 'market_stall', x: 0, y: 288, w: 64, h: 64 },
@@ -65,6 +65,7 @@ const CAINOS_PLANT_FRAMES: readonly FrameRect[] = [
 function addFrames(scene: Phaser.Scene, key: string, frames: readonly FrameRect[]): void {
   if (!scene.textures.exists(key)) return;
   const tex = scene.textures.get(key);
+  tex.setFilter(Phaser.Textures.FilterMode.NEAREST);
   for (const f of frames) {
     if (!tex.has(f.name)) {
       tex.add(f.name, 0, f.x, f.y, f.w, f.h);
@@ -110,6 +111,12 @@ export function registerWave2HavenfallFrames(scene: Phaser.Scene): void {
   addFrames(scene, HAVENFALL_ATLAS_KEYS.ansimuz, ANSIMUZ_FRAMES);
   addFrames(scene, HAVENFALL_ATLAS_KEYS.kenney, KENNEY_FRAMES);
   addFrames(scene, HAVENFALL_ATLAS_KEYS.cainosPlants, CAINOS_PLANT_FRAMES);
+
+  for (const k of [HAVENFALL_ATLAS_KEYS.chicken, HAVENFALL_ATLAS_KEYS.fox, HAVENFALL_ATLAS_KEYS.deer]) {
+    if (scene.textures.exists(k)) {
+      scene.textures.get(k).setFilter(Phaser.Textures.FilterMode.NEAREST);
+    }
+  }
 
   if (scene.textures.exists(HAVENFALL_ATLAS_KEYS.chicken) && !scene.anims.exists('hf_chicken_walk')) {
     scene.anims.create({

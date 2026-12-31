@@ -83,10 +83,12 @@ export class ZoneManager {
     if (!cam) return;
     const sw = Math.max(1, this.scene.scale.width);
     const sh = Math.max(1, this.scene.scale.height);
-    // Ensure world always fills 100% of ultrawide / tall viewports with ZERO black borders!
-    const minZoom = Math.max(1, sw / worldW, sh / worldH);
-    this.vfx.setBaseZoom(minZoom);
-    cam.setZoom(minZoom);
+    // Snap camera zoom to crisp integer steps (1x / 2x) so pixel art never suffers fractional blur!
+    const rawZoom = Math.max(1, sw / worldW, sh / worldH);
+    const crispZoom = rawZoom <= 1.05 ? 1 : Math.ceil(rawZoom);
+    this.vfx.setBaseZoom(crispZoom);
+    cam.setZoom(crispZoom);
+    cam.setRoundPixels(true);
   }
 
   get currentHarvest(): HarvestManager | undefined { return this.harvest; }
