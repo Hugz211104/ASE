@@ -25,10 +25,11 @@ html, body, #game-container, #ui-layer {
   position: absolute;
   top: 10px;
   left: 10px;
-  width: 458px;
+  width: 382px;
+  max-width: calc(100vw - 260px);
   border-style: solid;
-  border-width: 14px;
-  border-image: url('../assets/gui/panel_dragon_b.png') 24 fill / 14px stretch;
+  border-width: 12px;
+  border-image: url('../assets/gui/panel_dragon_b.png') 24 fill / 12px stretch;
   image-rendering: pixelated;
   padding: 2px 5px;
   color: #f8eed8;
@@ -204,7 +205,7 @@ html, body, #game-container, #ui-layer {
 
 .as-zone-tag {
   position: absolute;
-  top: 254px;
+  top: 244px;
   left: 10px;
   border-style: solid;
   border-width: 6px 16px;
@@ -212,12 +213,64 @@ html, body, #game-container, #ui-layer {
   image-rendering: pixelated;
   padding: 2px 8px;
   line-height: 1.3;
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 700;
   color: #fef3c7;
   text-shadow: 1px 2px 0 #18102a;
   filter: drop-shadow(0 3px 0 rgba(12, 7, 24, 0.7));
+  max-width: calc(100vw - 160px);
 }
+
+/* ==================== WORLD CLOCK & EVENT BADGES (DRAGON REGALIA) ==================== */
+.as-world-clock {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  border-style: solid;
+  border-width: 5px 14px;
+  border-image: url('../assets/gui/header_slate.png') 6 18 6 18 fill / 5px 14px stretch;
+  image-rendering: pixelated;
+  padding: 1px 8px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #fef3c7;
+  letter-spacing: 0.7px;
+  text-shadow: 1px 2px 0 #140c26;
+  filter: drop-shadow(0 3px 0 rgba(10, 6, 20, 0.75));
+  pointer-events: none;
+  white-space: nowrap;
+  z-index: 24;
+}
+
+.as-world-events {
+  position: absolute;
+  top: 44px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  max-width: min(360px, 52vw);
+  pointer-events: none;
+  z-index: 25;
+}
+
+.as-event-card {
+  border-style: solid;
+  border-width: 6px 14px;
+  border-image: url('../assets/gui/panel_crimson.png') 16 fill / 6px 14px stretch;
+  image-rendering: pixelated;
+  padding: 1px 6px;
+  font-size: 11px;
+  color: #f8eed8;
+  text-shadow: 1px 1px 0 #120a24;
+  text-align: center;
+  filter: drop-shadow(0 3px 0 rgba(10, 6, 20, 0.78));
+}
+.as-event-title { font-weight: 700; color: #f3e8ff; }
+.as-event-meta { color: #fde68a; font-weight: 700; }
+.as-event-desc { font-size: 10px; color: #e2d9f3; }
 
 /* ==================== BOSS HUD & BANNERS ==================== */
 .as-boss-hud {
@@ -611,10 +664,12 @@ html, body, #game-container, #ui-layer {
   align-items: center;
   gap: 6px;
   margin-top: 6px;
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 700;
   color: #e0c389;
   text-shadow: 1px 1px 0 #120a24;
+  flex-wrap: nowrap;
+  white-space: nowrap;
 }
 .as-xp-track {
   flex: 1;
@@ -637,8 +692,10 @@ html, body, #game-container, #ui-layer {
   border: 2px solid #f4b41b;
   color: #fef08a;
   padding: 0 5px;
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
   animation: as-pulse 0.9s infinite alternate;
 }
 .as-scroll-pill {
@@ -648,7 +705,7 @@ html, body, #game-container, #ui-layer {
 }
 .as-shrine-pill {
   position: absolute;
-  top: 278px;
+  top: 282px;
   left: 10px;
   border-style: solid;
   border-width: 6px 14px;
@@ -1263,8 +1320,42 @@ body.as-touch-mode .as-shrine-pill { top: 72px; left: max(8px, env(safe-area-ins
 .as-mob-sk.sk-e { right: 82px; bottom: 106px; }
 .as-mob-sk.sk-r { right: 24px; bottom: 106px; width: 46px; height: 46px; }
 
-/* ==================== RESPONSIVE ULTRA-MINIMALIST MOBILE LAYOUT ==================== */
-@media (max-width: 960px), (pointer: coarse) {
+/* ==================== RESPONSIVE DESKTOP COMPACT & MOBILE LAYOUT ==================== */
+@media (max-width: 960px) and (pointer: fine) {
+  .as-hud {
+    top: 8px;
+    left: 8px;
+    width: clamp(290px, 38vw, 356px);
+    max-width: calc(100vw - 140px);
+    border-width: 10px;
+    padding: 1px 4px;
+  }
+  .as-hud-top { font-size: 12px; gap: 4px; }
+  .as-hud-top > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .as-hud-stats { font-size: 11.5px; }
+  .as-zone-tag { top: 232px; left: 8px; font-size: 11px; }
+  .as-shrine-pill { top: 268px; left: 8px; font-size: 11px; }
+  .as-controls-bar { font-size: 11px; padding: 3px 10px; max-width: 96vw; overflow: hidden; text-overflow: ellipsis; }
+}
+
+body.as-touch-mode .as-hud {
+  top: max(6px, env(safe-area-inset-top));
+  left: max(6px, env(safe-area-inset-left));
+  width: 178px;
+  border-width: 8px;
+  padding: 0 2px;
+  opacity: 0.9;
+}
+body.as-touch-mode .as-hud-top { font-size: 10.5px; margin-bottom: 2px; gap: 4px; }
+body.as-touch-mode .as-hud-top > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+body.as-touch-mode .as-hud-crest { width: 14px; height: 14px; }
+body.as-touch-mode .as-bar-track { height: 11px; }
+body.as-touch-mode .as-guard-track { height: 7px; }
+body.as-touch-mode .as-bar-icon { width: 11px; height: 11px; }
+body.as-touch-mode .as-world-clock { font-size: 10px; top: max(6px, env(safe-area-inset-top)); border-width: 4px 10px; padding: 0 5px; }
+body.as-touch-mode .as-world-events { top: 34px; max-width: 72vw; }
+
+@media (max-width: 680px) {
   .as-hud {
     top: max(6px, env(safe-area-inset-top));
     left: max(6px, env(safe-area-inset-left));
@@ -1279,6 +1370,11 @@ body.as-touch-mode .as-shrine-pill { top: 72px; left: max(8px, env(safe-area-ins
   .as-bar-track { height: 11px; }
   .as-guard-track { height: 7px; }
   .as-bar-icon { width: 11px; height: 11px; }
+  .as-world-clock { font-size: 10px; top: max(6px, env(safe-area-inset-top)); border-width: 4px 10px; padding: 0 5px; }
+  .as-world-events { top: 34px; max-width: 72vw; }
+}
+
+@media (max-width: 960px), (pointer: coarse) {
   .as-boss-hud { width: min(290px, 56vw); top: max(46px, env(safe-area-inset-top)); }
   .as-boss-head { font-size: 11px; }
   .as-toast { top: 46px; font-size: 12px; max-width: 86vw; white-space: normal; text-align: center; }

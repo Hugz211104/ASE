@@ -78,9 +78,11 @@ export function generateEmeraldDeepwoodMap(floor = 1, customSeed = 6001): WorldM
   carveLine(tiles, 18, 43, 28, 43, 2, WorldTileKind.Grass, borderTiles);
   carveLine(tiles, 18, 43, 28, 43, 0, WorldTileKind.Dirt, borderTiles);
 
-  // Crystal Creek open valley + Stone Bridge walkway (y: 35..37)
+  // Crystal Creek open valley + Stone Bridge walkway + flush east/west dirt approaches (y: 35..37)
   const ck = DEEPWOOD_CREEK_BOUNDS;
   carveRect(tiles, ck.x1 - 3, ck.y1 - 2, ck.x2 + 4, ck.y2 + 2, WorldTileKind.Grass);
+  carveLine(tiles, ck.x1 - 6, ck.bridgeY1 + 1, ck.x1, ck.bridgeY1 + 1, 1, WorldTileKind.Dirt, borderTiles);
+  carveLine(tiles, ck.x2, ck.bridgeY1 + 1, ck.x2 + 6, ck.bridgeY1 + 1, 1, WorldTileKind.Dirt, borderTiles);
   carveRect(tiles, ck.x1 - 1, ck.bridgeY1, ck.x2 + 1, ck.bridgeY2, WorldTileKind.Stone);
 
   // Ensure all 5 habitat camp clearings are open & walkable before stamping water/ruin solids

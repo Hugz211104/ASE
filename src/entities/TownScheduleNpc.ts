@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { HAVENFALL_ATLAS_KEYS } from '../assets/Wave2HavenfallManifest';
 import { DEPTH, TEXTURE_KEYS } from '../config/constants';
 import { WORLD_CONFIG } from '../config/worldConfig';
 import { EventBus } from '../core/EventBus';
@@ -34,13 +35,28 @@ export class TownScheduleNpc implements WorldInteractable {
     this.x = st?.x ?? 480;
     this.y = st?.y ?? 384;
 
-    this.sprite = scene.add
-      .sprite(this.x, this.y, TEXTURE_KEYS.npcSmith)
-      .setTint(def?.tint ?? 0xffffff)
-      .setDepth(DEPTH.entity);
+    const npcFrameById: Record<string, number> = {
+      npc_guild_receptionist: 3, // Brunette woman (ansimuz CC0)
+      npc_innkeeper: 6,          // Blonde girl (ansimuz CC0)
+      npc_town_guard: 9,         // Dark-haired guard (ansimuz CC0)
+    };
+    const frameIdx = npcFrameById[npcId];
+    const hasCustomSheet = frameIdx !== undefined && scene.textures.exists(HAVENFALL_ATLAS_KEYS.ansimuzNpc);
+
+    this.sprite = hasCustomSheet
+      ? scene.add
+          .sprite(this.x, this.y, HAVENFALL_ATLAS_KEYS.ansimuzNpc, frameIdx)
+          .setScale(2)
+          .setOrigin(0.5, 0.85)
+          .setTint(npcId === 'npc_town_guard' ? 0xdbeafe : 0xffffff)
+          .setDepth(DEPTH.entity)
+      : scene.add
+          .sprite(this.x, this.y, TEXTURE_KEYS.npcSmith)
+          .setTint(def?.tint ?? 0xffffff)
+          .setDepth(DEPTH.entity);
 
     this.nameTag = scene.add
-      .text(this.x, this.y - 20, def?.displayName ?? npcId, {
+      .text(this.x, this.y - 26, def?.displayName ?? npcId, {
         fontFamily: UI_FONT,
         fontSize: '8px',
         fontStyle: 'bold',
@@ -53,7 +69,7 @@ export class TownScheduleNpc implements WorldInteractable {
       .setDepth(DEPTH.popup);
 
     this.prompt = scene.add
-      .text(this.x, this.y - 32, '[F] Trò chuyện', {
+      .text(this.x, this.y - 38, '[F] Trò chuyện', {
         fontFamily: UI_FONT,
         fontSize: '8.5px',
         fontStyle: 'bold',
@@ -79,9 +95,10 @@ export class TownScheduleNpc implements WorldInteractable {
     }
     this.bobClock += deltaMs * (st?.moving ? 0.01 : 0.004);
     const bob = Math.sin(this.bobClock) * (st?.moving ? 1.8 : 1.0);
-    this.sprite.setPosition(this.x, this.y + bob);
-    this.nameTag.setPosition(this.x, this.y - 20);
-    this.prompt.setPosition(this.x, this.y - 32);
+    this.sprite.setPosition(this.x, Math.round(this.y + bob));
+    this.sprite.setDepth(DEPTH.entity + Math.min(2, Math.max(-1, (this.y / 768) * 2 - 0.5)));
+    this.nameTag.setPosition(this.x, this.y - 26);
+    this.prompt.setPosition(this.x, this.y - 38);
 
     const near = Math.hypot(player.hitboxCenterX - this.x, player.hitboxCenterY - this.y) <= this.radius;
     this.prompt.setVisible(near && !player.isDead);

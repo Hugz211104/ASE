@@ -3,6 +3,7 @@ import Phaser from 'phaser';
 export const HAVENFALL_ATLAS_KEYS = {
   hyptosis: 'hf_hyptosis_castle_town',
   ansimuz: 'hf_ansimuz_town',
+  ansimuzNpc: 'hf_ansimuz_npc',
   kenney: 'hf_kenney_tiny_town',
   cainosPlants: 'w1_cainos_plants',
   chicken: 'hf_wildlife_chicken',
@@ -19,32 +20,44 @@ interface FrameRect {
 }
 
 const HYPTOSIS_FRAMES: readonly FrameRect[] = [
-  { name: 'wall_battlement', x: 0, y: 64, w: 96, h: 112 },
-  { name: 'watchtower', x: 196, y: 0, w: 118, h: 128 },
-  { name: 'gate_arch', x: 320, y: 0, w: 96, h: 96 },
-  { name: 'gate_arch_twin', x: 320, y: 112, w: 96, h: 80 },
+  { name: 'wall_top_light', x: 64, y: 64, w: 128, h: 32 },
+  { name: 'wall_top_dark', x: 0, y: 64, w: 64, h: 32 },
+  { name: 'wall_body_strip', x: 0, y: 96, w: 32, h: 64 },
+  { name: 'wall_battlement', x: 64, y: 64, w: 128, h: 32 },
+  { name: 'watchtower', x: 192, y: 64, w: 120, h: 128 },
+  { name: 'gate_arch', x: 64, y: 96, w: 128, h: 96 },
+  { name: 'gate_arch_twin', x: 320, y: 96, w: 192, h: 96 },
   { name: 'market_stall', x: 0, y: 288, w: 64, h: 64 },
-  { name: 'anvil', x: 106, y: 290, w: 48, h: 30 },
-  { name: 'ore_crates', x: 96, y: 256, w: 64, h: 32 },
-  { name: 'banner_blue', x: 224, y: 232, w: 30, h: 72 },
-  { name: 'banner_red', x: 256, y: 232, w: 30, h: 72 },
-  { name: 'fountain', x: 288, y: 384, w: 64, h: 66 },
-  { name: 'bench', x: 450, y: 312, w: 62, h: 36 },
-  { name: 'street_lamp', x: 488, y: 352, w: 24, h: 96 },
-  { name: 'stone_well', x: 454, y: 448, w: 58, h: 64 },
-  { name: 'crate_stack', x: 224, y: 456, w: 64, h: 56 },
-  { name: 'barrel', x: 290, y: 448, w: 28, h: 36 },
-  { name: 'statue', x: 352, y: 448, w: 32, h: 64 },
+  { name: 'anvil', x: 96, y: 288, w: 64, h: 32 },
+  { name: 'ore_crates', x: 96, y: 256, w: 32, h: 32 },
+  { name: 'gold_bin', x: 128, y: 256, w: 32, h: 32 },
+  { name: 'apple_bin', x: 192, y: 288, w: 32, h: 32 },
+  { name: 'banner_blue', x: 224, y: 224, w: 32, h: 64 },
+  { name: 'banner_red', x: 256, y: 224, w: 32, h: 64 },
+  { name: 'fountain', x: 288, y: 384, w: 64, h: 64 },
+  { name: 'bench', x: 448, y: 288, w: 64, h: 32 },
+  { name: 'street_lamp', x: 480, y: 352, w: 32, h: 96 },
+  { name: 'stone_well', x: 448, y: 448, w: 64, h: 64 },
+  { name: 'crate_stack', x: 224, y: 448, w: 96, h: 64 },
+  { name: 'crate_single', x: 320, y: 480, w: 32, h: 32 },
+  { name: 'crate_2stack', x: 352, y: 448, w: 32, h: 64 },
+  { name: 'barrel', x: 320, y: 448, w: 32, h: 32 },
+  { name: 'statue', x: 352, y: 416, w: 32, h: 96 },
+  { name: 'lantern_small', x: 128, y: 224, w: 32, h: 32 },
 ];
 
 const ANSIMUZ_FRAMES: readonly FrameRect[] = [
-  { name: 'inn_building', x: 144, y: 12, w: 96, h: 108 },
+  { name: 'inn_building', x: 144, y: 10, w: 96, h: 108 },
+  { name: 'inn_wing', x: 240, y: 46, w: 48, h: 66 },
   { name: 'gable_house', x: 288, y: 12, w: 48, h: 132 },
-  { name: 'pine_single', x: 126, y: 40, w: 18, h: 80 },
-  { name: 'pine_grove', x: 74, y: 16, w: 52, h: 104 },
-  { name: 'wood_fence', x: 0, y: 16, w: 48, h: 18 },
-  { name: 'wood_barrel', x: 145, y: 128, w: 14, h: 16 },
-  { name: 'wood_chest', x: 129, y: 128, w: 16, h: 16 },
+  // Exact tight bounding box with zero neighbor bleed pixels!
+  { name: 'pine_single', x: 128, y: 40, w: 16, h: 78 },
+  { name: 'pine_grove', x: 73, y: 18, w: 50, h: 99 },
+  { name: 'wood_fence', x: 8, y: 16, w: 32, h: 16 },
+  { name: 'wood_barrel', x: 144, y: 128, w: 16, h: 16 },
+  { name: 'wood_chest', x: 128, y: 128, w: 16, h: 16 },
+  { name: 'flower_patch', x: 96, y: 128, w: 16, h: 16 },
+  { name: 'daisy_pair', x: 64, y: 144, w: 16, h: 16 },
 ];
 
 const KENNEY_FRAMES: readonly FrameRect[] = [
@@ -86,6 +99,12 @@ export function preloadWave2HavenfallAssets(scene: Phaser.Scene): void {
     }
   }
 
+  if (!scene.textures.exists(HAVENFALL_ATLAS_KEYS.ansimuzNpc)) {
+    scene.load.spritesheet(HAVENFALL_ATLAS_KEYS.ansimuzNpc, 'assets/external/havenfall/ansimuz_npc.png', {
+      frameWidth: 16,
+      frameHeight: 16,
+    });
+  }
   if (!scene.textures.exists(HAVENFALL_ATLAS_KEYS.chicken)) {
     scene.load.spritesheet(HAVENFALL_ATLAS_KEYS.chicken, 'assets/external/havenfall/wildlife_chicken_walk.png', {
       frameWidth: 32,
@@ -112,7 +131,7 @@ export function registerWave2HavenfallFrames(scene: Phaser.Scene): void {
   addFrames(scene, HAVENFALL_ATLAS_KEYS.kenney, KENNEY_FRAMES);
   addFrames(scene, HAVENFALL_ATLAS_KEYS.cainosPlants, CAINOS_PLANT_FRAMES);
 
-  for (const k of [HAVENFALL_ATLAS_KEYS.chicken, HAVENFALL_ATLAS_KEYS.fox, HAVENFALL_ATLAS_KEYS.deer]) {
+  for (const k of [HAVENFALL_ATLAS_KEYS.ansimuzNpc, HAVENFALL_ATLAS_KEYS.chicken, HAVENFALL_ATLAS_KEYS.fox, HAVENFALL_ATLAS_KEYS.deer]) {
     if (scene.textures.exists(k)) {
       scene.textures.get(k).setFilter(Phaser.Textures.FilterMode.NEAREST);
     }

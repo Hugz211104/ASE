@@ -136,16 +136,22 @@ export function collectDeepwoodWaterSolidTiles(): TileCoord[] {
   return out;
 }
 
-/** Modular solid collision tiles for major ruin pillars, statue base & giant oak trunks only (canopies stay passable!) */
+/** Modular solid collision tiles for major ruin pillars, statue base, cliff, camp props & giant oak trunks only (canopies & doorways stay passable!) */
 export const DEEPWOOD_LANDMARK_SOLIDS: readonly TileCoord[] = [
-  // Ancient Ruins flanking pillars & central statue plinth (doorway x:31..33 stays open!)
+  // Ancient Ruins flanking pillars, statue plinth, ruined well & stone bench (doorway x:31..33 stays open!)
   { x: 27, y: 13 }, { x: 27, y: 17 },
   { x: 37, y: 13 }, { x: 37, y: 17 },
-  { x: 32, y: 12 },
-  // Abandoned Camp shelter back posts
-  { x: 11, y: 40 }, { x: 12, y: 40 },
-  // Giant Ancient Oak trunk in Ancient Woods (only 1-tile trunk is solid; canopy is passable!)
-  { x: 14, y: 18 },
-  // Central Meadow Oak trunk (only 1-tile trunk is solid)
-  { x: 36, y: 40 },
+  { x: 32, y: 12 }, { x: 32, y: 13 },
+  { x: 29, y: 15 }, { x: 35, y: 16 },
+  // Crystal Creek waterfall cliff rock ledge behind cascade (keeps East route waypoint 53,24 open!)
+  { x: 48, y: 24 }, { x: 49, y: 24 }, { x: 50, y: 24 }, { x: 51, y: 24 }, { x: 52, y: 24 },
+  { x: 49, y: 25 }, { x: 50, y: 25 }, { x: 51, y: 25 }, { x: 52, y: 25 },
+  // Abandoned Camp supply crates, barrels & campfire ring (paths stay open!)
+  { x: 11, y: 40 }, { x: 13, y: 40 }, { x: 14, y: 41 }, { x: 13, y: 43 },
+  // Forest Entrance arch side piers & boulders
+  { x: 29, y: 58 }, { x: 35, y: 58 }, { x: 26, y: 40 },
+  // Standalone oak & pine tree trunks (canopies remain passable!)
+  { x: 14, y: 18 }, { x: 10, y: 21 }, { x: 18, y: 15 },
+  { x: 36, y: 40 }, { x: 27, y: 55 }, { x: 37, y: 55 },
+  { x: 25, y: 12 }, { x: 38, y: 12 },
 ];

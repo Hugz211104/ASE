@@ -106,16 +106,17 @@ export class EmeraldDeepwoodPreviewScene extends Phaser.Scene {
     cam.setRoundPixels(true);
 
     if (target === 'overview') {
-      const z = Math.min(this.scale.width / worldW, (this.scale.height - 54) / worldH) * 0.96;
+      const z = Math.min(this.scale.width / worldW, (this.scale.height - 84) / worldH) * 0.94;
       cam.setZoom(Math.max(0.28, Math.min(1, z)));
-      cam.centerOn(worldW / 2, worldH / 2 - 20);
+      cam.centerOn(worldW / 2, worldH / 2 - 42);
       return;
     }
 
     const area = DEEPWOOD_AREAS.find((a) => a.id === target);
     if (!area) return;
     cam.setZoom(1);
-    cam.centerOn(Math.round((area.center.x + 0.5) * TILE_SIZE), Math.round((area.center.y + 0.5) * TILE_SIZE));
+    const cy = target === 'crystal_creek' ? area.center.y - 4.5 : area.center.y;
+    cam.centerOn(Math.round((area.center.x + 0.5) * TILE_SIZE), Math.round((cy + 0.5) * TILE_SIZE));
   }
 
   private readonly handleResize = (): void => {

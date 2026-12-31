@@ -130,28 +130,38 @@ export class WeatherSystem {
     // Subterranean caves & night get atmospheric darkness with radial torchlight around Kael!
     let darkAlpha = timeCfg.darknessAlpha;
     if (zone === 'FIELD' && biome.isUnderground) {
-      darkAlpha = Math.max(darkAlpha, env.biomeId === 'shadow_cavern' ? 0.68 : 0.44);
+      darkAlpha = Math.max(darkAlpha, env.biomeId === 'shadow_cavern' ? 0.5 : 0.36);
     } else if (env.weather === 'thunderstorm') {
-      darkAlpha = Math.max(darkAlpha, 0.34);
+      darkAlpha = Math.max(darkAlpha, 0.32);
     }
     this.darkMask.setAlpha(darkAlpha);
 
-    // Diagonal golden sunbeams for Dawn / Day / Dusk when sunny
+    // Soft feathered diagonal sunbeams for Dawn / Day / Dusk when sunny
     const sw = this.scene.scale.width;
     const sh = this.scene.scale.height;
     this.sunRays.clear();
     if (!biome.isUnderground && timeCfg.sunRays && env.weather === 'clear_sun') {
       const rayCol = env.timeOfDay === 'dawn' ? 0xfda4af : env.timeOfDay === 'dusk' ? 0xfb923c : 0xfef08a;
-      const rayCount = Math.max(4, Math.ceil(sw / 160));
+      const rayCount = Math.max(3, Math.ceil(sw / 260));
       for (let i = 0; i < rayCount; i += 1) {
-        const bx = 65 + i * 165;
-        this.sunRays.fillStyle(rayCol, 0.085);
+        const bx = 90 + i * 260;
+        this.sunRays.fillStyle(rayCol, 0.022);
         this.sunRays.fillPoints(
           [
-            { x: bx, y: 0 },
-            { x: bx + 64, y: 0 },
-            { x: bx - 78, y: sh },
-            { x: bx - 134, y: sh },
+            { x: bx - 22, y: 0 },
+            { x: bx + 112, y: 0 },
+            { x: bx - 54, y: sh },
+            { x: bx - 188, y: sh },
+          ],
+          true,
+        );
+        this.sunRays.fillStyle(rayCol, 0.02);
+        this.sunRays.fillPoints(
+          [
+            { x: bx + 8, y: 0 },
+            { x: bx + 82, y: 0 },
+            { x: bx - 84, y: sh },
+            { x: bx - 158, y: sh },
           ],
           true,
         );

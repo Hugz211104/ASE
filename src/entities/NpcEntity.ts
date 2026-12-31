@@ -118,7 +118,6 @@ export class HealingFountain implements WorldInteractable {
     ring.lineStyle(1.5, 0x52b788, 0.45).strokeCircle(0, 0, this.radius);
     ring.fillStyle(0x52b788, 0.08).fillCircle(0, 0, this.radius);
 
-    const sprite = scene.add.sprite(this.x, this.y, TEXTURE_KEYS.fountain).setDepth(DEPTH.landmark);
     const label = scene.add
       .text(this.x, this.y + 25, t('npc.fountain'), {
         fontFamily: UI_FONT,
@@ -132,7 +131,8 @@ export class HealingFountain implements WorldInteractable {
       .setResolution(2)
       .setOrigin(0.5)
       .setDepth(DEPTH.popup);
-    this.objects.push(ring, sprite, label);
+    // Visual stone fountain is rendered by HavenfallRenderer; keep healing ring + label only.
+    this.objects.push(ring, label);
   }
 
   update(deltaMs: number, player: Player): void {

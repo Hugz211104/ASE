@@ -272,6 +272,7 @@ export class GameScene extends Phaser.Scene {
     EventBus.on('inventory:changed', this.onInventoryChanged);
     this.unsubClockPhase = WorldManager.clock.onPhaseChange((phase) => {
       const nextTime = dayPhaseToEnvironmentTime(phase);
+      this.zones.syncDayNightLighting(nextTime);
       const overrideWeather = WorldManager.events.getActiveWeatherOverride(WorldManager.currentRegionId);
       const env = { ...this.zones.environment, timeOfDay: nextTime, ...(overrideWeather ? { weather: overrideWeather } : {}) };
       this.weather?.configure(env, this.zones.zone, this.zones.worldWidth, this.zones.worldHeight);

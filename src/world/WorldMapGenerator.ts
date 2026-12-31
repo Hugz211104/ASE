@@ -47,20 +47,19 @@ function generateTown(): WorldMapData {
   carveRect(tiles, 7, 16, 13, 17, WorldTileKind.Dirt);
   carveRect(tiles, 7, 17, 8, 20, WorldTileKind.Dirt);
   carveRect(tiles, 17, 16, 22, 17, WorldTileKind.Dirt);
-  carveRect(tiles, 21, 17, 22, 20, WorldTileKind.Dirt);
+  carveRect(tiles, 21, 17, 22, 21, WorldTileKind.Dirt);
+  carveRect(tiles, 21, 20, 26, 21, WorldTileKind.Dirt); // Connecting path to SE cottage doorway
 
   carveLine(tiles, cfg.blacksmith.tx - 1, cfg.blacksmith.ty, cfg.plaza.x1, cfg.blacksmith.ty, 1, WorldTileKind.Dirt);
   carveLine(tiles, cfg.plaza.x2, cfg.teleportGate.ty, cfg.teleportGate.tx + 1, cfg.teleportGate.ty, 1, WorldTileKind.Dirt);
   carveRect(tiles, cfg.blacksmith.tx - 1, cfg.blacksmith.ty - 1, cfg.blacksmith.tx + 2, cfg.blacksmith.ty + 2, WorldTileKind.Stone);
   carveRect(tiles, cfg.teleportGate.tx - 1, cfg.teleportGate.ty - 1, cfg.teleportGate.tx + 1, cfg.teleportGate.ty + 2, WorldTileKind.Stone);
 
-  // Perimeter trees framing Havenfall without overlapping any district buildings or paths
+  // Trunk collision tiles aligned 1-to-1 with real oak & pine sprites placed by HavenfallRenderer
   const decoTrees: TileCoord[] = [
-    { x: 1, y: 2 }, { x: 1, y: 5 }, { x: 9, y: 2 }, { x: 10, y: 3 },
-    { x: 20, y: 2 }, { x: 28, y: 2 }, { x: 28, y: 5 },
-    { x: 1, y: 12 }, { x: 2, y: 14 }, { x: 28, y: 11 }, { x: 27, y: 14 },
-    { x: 1, y: 19 }, { x: 1, y: 22 }, { x: 8, y: 22 },
-    { x: 21, y: 22 }, { x: 28, y: 19 }, { x: 28, y: 22 },
+    { x: 1, y: 5 }, { x: 9, y: 4 }, { x: 20, y: 4 }, { x: 28, y: 5 },
+    { x: 1, y: 15 }, { x: 28, y: 14 },
+    { x: 1, y: 22 }, { x: 9, y: 22 }, { x: 21, y: 22 }, { x: 28, y: 22 },
   ];
   for (const t of decoTrees) tiles[t.y][t.x] = WorldTileKind.Tree;
 

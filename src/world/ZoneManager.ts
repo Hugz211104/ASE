@@ -21,6 +21,7 @@ import { dayPhaseToEnvironmentTime } from './WorldClock';
 import { WorldManager } from './WorldManager';
 import { generateWorldMap, type WorldMapData } from './WorldMapGenerator';
 import { renderWorld, type RenderedWorld } from './WorldRenderer';
+import { updateHavenfallLighting } from './HavenfallRenderer';
 import { FieldEventsManager } from './WorldShrines';
 
 export interface ZoneCallbacks {
@@ -98,6 +99,12 @@ export class ZoneManager {
   get isTransitioning(): boolean { return this.transitioning; }
   get worldWidth(): number { return this.currentWorldW; }
   get worldHeight(): number { return this.currentWorldH; }
+  syncDayNightLighting(timeOfDay: EnvironmentState['timeOfDay']): void {
+    this.environment = { ...this.environment, timeOfDay };
+    if (this.zone === 'TOWN') {
+      updateHavenfallLighting(this.rendered?.overlayProps, timeOfDay);
+    }
+  }
   attach(player: Player, callbacks: ZoneCallbacks): void { this.player = player; this.callbacks = callbacks; }
   getEnemies(): readonly EnemyBase[] {
     if (this.boss?.alive) return [this.boss];
@@ -177,6 +184,7 @@ export class ZoneManager {
       ? WorldManager.events.getActiveWeatherOverride(regionCtx.definition.id)
       : undefined;
     this.environment = rollRandomEnvironment(this.floor, zone, {
+      ...(zone === 'FIELD' && this.floor === 1 ? { biomeId: 'emerald_forest' as const } : {}),
       timeOfDay: clockTimeOfDay,
       ...(activeEventWeather ? { weather: activeEventWeather } : {}),
       ...envOverride,
@@ -196,6 +204,9 @@ export class ZoneManager {
     this.lastRevealTx = -999;
     this.lastRevealTy = -999;
     this.rendered = renderWorld(this.scene, this.map);
+    if (zone === 'TOWN') {
+      updateHavenfallLighting(this.rendered.overlayProps, this.environment.timeOfDay);
+    }
     const worldW = this.map.cols * TILE_SIZE;
     const worldH = this.map.rows * TILE_SIZE;
     this.scene.physics.world.setBounds(0, 0, worldW, worldH);

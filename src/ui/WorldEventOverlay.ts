@@ -16,8 +16,8 @@ export class WorldEventOverlay {
   constructor() {
     this.el = document.createElement('div');
     this.el.id = 'as-world-events';
-    this.el.style.cssText =
-      'position:absolute;top:38px;left:50%;transform:translateX(-50%);display:none;flex-direction:column;gap:4px;max-width:min(360px,86vw);pointer-events:none;z-index:25;';
+    this.el.className = 'as-world-events';
+    this.el.style.display = 'none';
     getUiLayer().appendChild(this.el);
 
     this.unsubEvents = WorldManager.events.onEventNotification((n) => {
@@ -64,9 +64,9 @@ export class WorldEventOverlay {
         const h = Math.floor(remMin / 60);
         const m = remMin % 60;
         const remTxt = h > 0 ? `${h}h${String(m).padStart(2, '0')}m` : `${m}m`;
-        return `<div style="background:rgba(15,12,30,0.88);border:1px solid #a855f7;border-radius:4px;padding:3px 9px;font-size:11px;color:#f3e8ff;text-shadow:1px 1px 0 #090612;text-align:center;">
-          <div style="font-weight:700;color:#e9d5ff">✦ ${escHtml(def?.name ?? inst.definitionId)} <span style="color:#fde68a">[${escHtml(regionName)} • ${remTxt}]</span></div>
-          <div style="font-size:10px;color:#cbd5e1">${escHtml(def?.description ?? '')}</div>
+        return `<div class="as-event-card">
+          <div class="as-event-title">✦ ${escHtml(def?.name ?? inst.definitionId)} <span class="as-event-meta">[${escHtml(regionName)} • ${remTxt}]</span></div>
+          <div class="as-event-desc">${escHtml(def?.description ?? '')}</div>
         </div>`;
       })
       .join('');

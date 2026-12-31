@@ -140,8 +140,8 @@ export const HAVENFALL_GATE_TOWERS: readonly TileCoord[] = [
 ];
 
 export const HAVENFALL_LAMP_POSTS: readonly TileCoord[] = [
-  { x: 11, y: 8 },
-  { x: 19, y: 8 },
+  { x: 10, y: 7 },
+  { x: 20, y: 7 },
   { x: 11, y: 16 },
   { x: 19, y: 16 },
   { x: 8, y: 6 },
@@ -153,10 +153,20 @@ export const HAVENFALL_LAMP_POSTS: readonly TileCoord[] = [
 export const HAVENFALL_BENCHES: readonly TileCoord[] = [
   { x: 12, y: 10 },
   { x: 18, y: 10 },
-  { x: 12, y: 14 },
+  { x: 11, y: 14 },
   { x: 18, y: 14 },
-  { x: 5, y: 6 },
-  { x: 24, y: 6 },
+  { x: 3, y: 6 },
+  { x: 26, y: 6 },
+];
+
+/** Solid decorative landmarks & street props (verified non-blocking for BFS & NPC paths) */
+export const HAVENFALL_PROP_SOLIDS: readonly TileCoord[] = [
+  { x: 8, y: 18 },  // Residential stone well
+  { x: 17, y: 8 },  // Plaza monument statue
+  { x: 6, y: 9 },   // Forge ore crates
+  { x: 10, y: 7 }, { x: 20, y: 7 }, { x: 11, y: 16 }, { x: 19, y: 16 }, // Corner street lamps
+  { x: 12, y: 10 }, { x: 18, y: 10 }, { x: 11, y: 14 }, { x: 18, y: 14 }, // Plaza benches
+  { x: 3, y: 6 }, { x: 26, y: 6 }, // Inn & Guild side benches
 ];
 
 export const HAVENFALL_FLOWER_BEDS: readonly TileCoord[] = [
@@ -194,6 +204,9 @@ export function collectHavenfallSolidTiles(): TileCoord[] {
   }
   for (const g of HAVENFALL_GATE_TOWERS) {
     out.push({ x: g.x, y: g.y });
+  }
+  for (const p of HAVENFALL_PROP_SOLIDS) {
+    out.push({ x: p.x, y: p.y });
   }
   return out;
 }

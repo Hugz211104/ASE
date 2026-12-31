@@ -7,6 +7,7 @@ import { WORLD_CONFIG } from '../config/worldConfig';
 import { AmbientVfxManager } from '../world/AmbientVfxManager';
 import { generateWorldMap, type WorldMapData } from '../world/WorldMapGenerator';
 import { renderWorld, type RenderedWorld } from '../world/WorldRenderer';
+import { updateHavenfallLighting } from '../world/HavenfallRenderer';
 
 const TIME_TINTS: Record<TimeOfDay, { color: number; alpha: number }> = {
   dawn: { color: 0xf59e0b, alpha: 0.12 },
@@ -115,13 +116,14 @@ export class HavenfallV2PreviewScene extends Phaser.Scene {
   private buildDistrictLabels(): void {
     for (const d of HAVENFALL_DISTRICTS) {
       const txt = this.add
-        .text((d.tx + 0.5) * TILE_SIZE, (d.ty + 0.5) * TILE_SIZE, d.name.toUpperCase(), {
+        .text(Math.round((d.tx + 0.5) * TILE_SIZE), Math.round((d.ty - 0.8) * TILE_SIZE), d.name.toUpperCase(), {
           fontFamily: 'monospace',
-          fontSize: '11px',
+          fontSize: '10px',
           color: '#fef3c7',
           backgroundColor: 'rgba(10, 15, 28, 0.85)',
           padding: { x: 5, y: 2 },
         })
+        .setResolution(2)
         .setOrigin(0.5)
         .setDepth(DEPTH.popup + 6);
       this.labelGroup.push(txt);
@@ -131,32 +133,32 @@ export class HavenfallV2PreviewScene extends Phaser.Scene {
   private buildSpriteGallery(): void {
     const H = HAVENFALL_ATLAS_KEYS.hyptosis;
     const A = HAVENFALL_ATLAS_KEYS.ansimuz;
-    const K = HAVENFALL_ATLAS_KEYS.kenney;
     const P = HAVENFALL_ATLAS_KEYS.cainosPlants;
 
     const bg = this.add.rectangle(480, 384, 1400, 1000, 0x0f172a, 1).setDepth(DEPTH.popup + 10);
     const header = this.add
-      .text(480, 54, 'HAVENFALL V2 — REAL BITMAP PIXEL ART GALLERY (ZERO PRIMITIVE SHAPES)', {
+      .text(480, 54, 'HAVENFALL V2 — REAL BITMAP PIXEL ART GALLERY (COHESIVE STYLE)', {
         fontFamily: 'monospace',
-        fontSize: '15px',
+        fontSize: '14px',
         color: '#facc15',
       })
+      .setResolution(2)
       .setOrigin(0.5)
       .setDepth(DEPTH.popup + 11);
     this.galleryGroup.push(bg, header);
 
     const cards: ReadonlyArray<{ label: string; key: string; frame?: string; x: number; y: number; scale: number }> = [
-      { label: 'Adventurer Inn\n(ansimuz CC0)', key: A, frame: 'inn_building', x: 140, y: 210, scale: 1.35 },
-      { label: 'Gable Cottage\n(ansimuz CC0)', key: A, frame: 'gable_house', x: 310, y: 210, scale: 1.05 },
-      { label: 'Forge Workshop\n(Kenney CC0)', key: K, frame: 'slate_house', x: 460, y: 210, scale: 1.7 },
-      { label: 'Terracotta House\n(Kenney CC0)', key: K, frame: 'terracotta_house', x: 630, y: 210, scale: 1.7 },
-      { label: 'Market Stall\n(Hyptosis CC-BY)', key: H, frame: 'market_stall', x: 800, y: 210, scale: 1.6 },
+      { label: 'Adventurer Inn\n(ansimuz CC0)', key: A, frame: 'inn_building', x: 150, y: 215, scale: 1.35 },
+      { label: 'Gable Cottage\n(ansimuz CC0)', key: A, frame: 'gable_house', x: 340, y: 215, scale: 1.05 },
+      { label: 'Market Stall\n(Hyptosis CC-BY)', key: H, frame: 'market_stall', x: 530, y: 215, scale: 1.5 },
+      { label: 'Stone Well\n(Hyptosis CC-BY)', key: H, frame: 'stone_well', x: 700, y: 215, scale: 1.4 },
+      { label: 'Bench\n(Hyptosis CC-BY)', key: H, frame: 'bench', x: 840, y: 215, scale: 1.5 },
 
       { label: 'Fortress Wall\n(Hyptosis CC-BY)', key: H, frame: 'wall_battlement', x: 140, y: 425, scale: 1.05 },
       { label: 'Watchtower\n(Hyptosis CC-BY)', key: H, frame: 'watchtower', x: 310, y: 425, scale: 0.62 },
       { label: 'Gate Portcullis\n(Hyptosis CC-BY)', key: H, frame: 'gate_arch', x: 465, y: 425, scale: 1.15 },
       { label: 'Stone Fountain\n(Hyptosis CC-BY)', key: H, frame: 'fountain', x: 625, y: 425, scale: 1.35 },
-      { label: 'Street Lamp & Bench\n(Hyptosis CC-BY)', key: H, frame: 'street_lamp', x: 800, y: 425, scale: 1.15 },
+      { label: 'Street Lamp\n(Hyptosis CC-BY)', key: H, frame: 'street_lamp', x: 800, y: 425, scale: 1.15 },
 
       { label: 'Oak Tree 1\n(Cainos A-01)', key: P, frame: 'oak_large_1', x: 140, y: 650, scale: 0.85 },
       { label: 'Oak Tree 2\n(Cainos A-01)', key: P, frame: 'oak_large_2', x: 310, y: 650, scale: 0.85 },
@@ -170,7 +172,8 @@ export class HavenfallV2PreviewScene extends Phaser.Scene {
         this.galleryGroup.push(img);
       }
       const lbl = this.add
-        .text(c.x, c.y + 8, c.label, { fontFamily: 'monospace', fontSize: '11px', color: '#e2e8f0', align: 'center' })
+        .text(c.x, c.y + 8, c.label, { fontFamily: 'monospace', fontSize: '10px', color: '#e2e8f0', align: 'center' })
+        .setResolution(2)
         .setOrigin(0.5, 0)
         .setDepth(DEPTH.popup + 11);
       this.galleryGroup.push(lbl);
@@ -181,7 +184,8 @@ export class HavenfallV2PreviewScene extends Phaser.Scene {
       const fox = this.add.sprite(795, 610, HAVENFALL_ATLAS_KEYS.fox).setScale(1.4).setDepth(DEPTH.popup + 11);
       fox.play('hf_fox_walk');
       const lbl = this.add
-        .text(795, 658, 'Animated Wildlife\n(LPC CC-BY 4.0)', { fontFamily: 'monospace', fontSize: '11px', color: '#e2e8f0', align: 'center' })
+        .text(795, 658, 'Animated Wildlife\n(LPC CC-BY 4.0)', { fontFamily: 'monospace', fontSize: '10px', color: '#e2e8f0', align: 'center' })
+        .setResolution(2)
         .setOrigin(0.5, 0)
         .setDepth(DEPTH.popup + 11);
       this.galleryGroup.push(fox, lbl);
@@ -200,6 +204,7 @@ export class HavenfallV2PreviewScene extends Phaser.Scene {
     this.ambientVfx?.configure('TOWN', env, this.map.cols * TILE_SIZE, this.map.rows * TILE_SIZE);
     const tint = TIME_TINTS[this.timeOfDay];
     this.timeOverlay?.setFillStyle(tint.color, tint.alpha);
+    updateHavenfallLighting(this.rendered?.overlayProps, this.timeOfDay);
   }
 
   private applyCameraMode(): void {

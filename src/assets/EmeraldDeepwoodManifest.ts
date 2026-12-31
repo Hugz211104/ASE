@@ -4,6 +4,7 @@ import { HAVENFALL_ATLAS_KEYS } from './Wave2HavenfallManifest';
 export const DEEPWOOD_ATLAS_KEYS = {
   cainosProps: 'w1_cainos_props',
   cainosStruct: 'w1_cainos_struct',
+  cainosWall: 'w1_cainos_wall',
   stealthixSpring: 'w1_stealthix_spring',
 } as const;
 
@@ -42,13 +43,30 @@ const CAINOS_STRUCT_FRAMES: readonly FrameRect[] = [
   { name: 'stairs_mossy', x: 32, y: 160, w: 64, h: 96 },
 ];
 
+const CAINOS_WALL_FRAMES: readonly FrameRect[] = [
+  { name: 'cliff_l', x: 32, y: 192, w: 32, h: 64 },
+  { name: 'cliff_m', x: 64, y: 192, w: 32, h: 64 },
+  { name: 'cliff_m2', x: 96, y: 192, w: 32, h: 64 },
+  { name: 'cliff_r', x: 128, y: 192, w: 32, h: 64 },
+];
+
 const STEALTHIX_FRAMES: readonly FrameRect[] = [
   { name: 'pine_tree', x: 0, y: 0, w: 32, h: 48 },
+  { name: 'shrub_cone', x: 32, y: 32, w: 32, h: 32 },
   { name: 'sign_board', x: 64, y: 0, w: 32, h: 32 },
   { name: 'mushroom_red', x: 96, y: 0, w: 32, h: 32 },
   { name: 'fallen_log', x: 128, y: 0, w: 32, h: 32 },
   { name: 'rock_moss', x: 64, y: 32, w: 32, h: 32 },
   { name: 'water_tile', x: 32, y: 64, w: 32, h: 32 },
+  // Shoreline transitions (mapped from grass-island-in-water block at 160,96,96,96)
+  { name: 'bank_left', x: 224, y: 128, w: 32, h: 32 },  // Grass on left, water on right
+  { name: 'bank_right', x: 160, y: 128, w: 32, h: 32 }, // Water on left, grass on right
+  { name: 'bank_top', x: 192, y: 160, w: 32, h: 32 },   // Grass above, water below
+  { name: 'bank_bottom', x: 192, y: 96, w: 32, h: 32 }, // Water above, grass below
+  { name: 'bank_tl', x: 256, y: 96, w: 32, h: 32 },
+  { name: 'bank_tr', x: 288, y: 96, w: 32, h: 32 },
+  { name: 'bank_bl', x: 256, y: 128, w: 32, h: 32 },
+  { name: 'bank_br', x: 288, y: 128, w: 32, h: 32 },
 ];
 
 const HYPTOSIS_EXTRA_FRAMES: readonly FrameRect[] = [
@@ -70,6 +88,7 @@ export function preloadEmeraldDeepwoodAssets(scene: Phaser.Scene): void {
   const images: ReadonlyArray<[string, string]> = [
     [DEEPWOOD_ATLAS_KEYS.cainosProps, 'assets/external/environment/cainos_props.png'],
     [DEEPWOOD_ATLAS_KEYS.cainosStruct, 'assets/external/environment/cainos_struct.png'],
+    [DEEPWOOD_ATLAS_KEYS.cainosWall, 'assets/external/environment/cainos_wall_tiles.png'],
     [DEEPWOOD_ATLAS_KEYS.stealthixSpring, 'assets/external/environment/stealthix_nature_spring.png'],
   ];
   for (const [key, path] of images) {
@@ -82,6 +101,7 @@ export function preloadEmeraldDeepwoodAssets(scene: Phaser.Scene): void {
 export function registerEmeraldDeepwoodFrames(scene: Phaser.Scene): void {
   addNearestFrames(scene, DEEPWOOD_ATLAS_KEYS.cainosProps, CAINOS_PROPS_FRAMES);
   addNearestFrames(scene, DEEPWOOD_ATLAS_KEYS.cainosStruct, CAINOS_STRUCT_FRAMES);
+  addNearestFrames(scene, DEEPWOOD_ATLAS_KEYS.cainosWall, CAINOS_WALL_FRAMES);
   addNearestFrames(scene, DEEPWOOD_ATLAS_KEYS.stealthixSpring, STEALTHIX_FRAMES);
   addNearestFrames(scene, HAVENFALL_ATLAS_KEYS.hyptosis, HYPTOSIS_EXTRA_FRAMES);
 }

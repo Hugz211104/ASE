@@ -68,8 +68,7 @@ export class UIScene extends Phaser.Scene {
 
     this.clockEl = document.createElement('div');
     this.clockEl.id = 'as-world-clock';
-    this.clockEl.style.cssText =
-      'position:absolute;top:10px;left:50%;transform:translateX(-50%);background:rgba(13,18,34,0.88);border:1.5px solid #d4a34a;border-radius:4px;padding:3px 10px;font-size:12px;font-weight:700;color:#fef3c7;letter-spacing:0.8px;text-shadow:1px 1px 0 #120a24;pointer-events:none;white-space:nowrap;';
+    this.clockEl.className = 'as-world-clock';
     this.clockEl.textContent = WorldManager.clock.getHudLabel();
     this.unsubClockTick = WorldManager.clock.onMinuteTick(() => {
       if (this.clockEl) this.clockEl.textContent = WorldManager.clock.getHudLabel();
