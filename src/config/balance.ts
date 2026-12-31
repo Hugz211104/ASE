@@ -107,7 +107,7 @@ export const BALANCE = {
   },
   parry: {
     windowMs: 220,
-    cooldownMs: 1500,
+    cooldownMs: 200,
     hitstopMs: 70,
     staggerMs: 1200,
     staggerDamageMult: 1.5,

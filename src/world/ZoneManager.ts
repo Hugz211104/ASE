@@ -4,7 +4,7 @@ import { BgmSynth } from '../audio/BgmSynth';
 import type { CombatSystem } from '../combat/CombatSystem';
 import type { VfxManager } from '../combat/VfxManager';
 import { DEPTH, TEXTURE_KEYS, TILE_SIZE, type EnemyKind, type WorldLayer, type ZoneId } from '../config/constants';
-import { ENEMY_BALANCE, getEnemyAtkScale, getEnemyHpScale } from '../config/enemyBalance';
+import { getEnemyAtkScale, getEnemyHpScale } from '../config/enemyBalance';
 import { BIOME_CONFIGS, rollRandomEnvironment, type EnvironmentState } from '../config/environmentConfig';
 import { WORLD_CONFIG } from '../config/worldConfig';
 import { EventBus, type TravelPayload } from '../core/EventBus';
@@ -15,6 +15,7 @@ import type { EnemyBase } from '../entities/EnemyBase';
 import { BlacksmithNpc, HealingFountain, WorldPortal, type WorldInteractable } from '../entities/NpcEntity';
 import type { Player } from '../entities/Player';
 import { TownScheduleNpc } from '../entities/TownScheduleNpc';
+import { getBossThemeForFloor } from './BossArenaThemes';
 import { CampSpawner } from './CampSpawner';
 import { DungeonTrapManager } from './DungeonTrapManager';
 import { HarvestManager, type HarvestKind } from './HarvestManager';
@@ -384,7 +385,8 @@ export class ZoneManager {
     this.interactables = [];
     this.southLockBarrier = this.scene.add.rectangle((b.cols / 2) * TILE_SIZE, (b.rows - 0.5) * TILE_SIZE, b.cols * TILE_SIZE, TILE_SIZE, 0xe63946, 0.25).setDepth(DEPTH.wall);
 
-    const bossName = this.floor % 2 === 1 ? ENEMY_BALANCE.bossFloor1.name : ENEMY_BALANCE.bossFloor2.name;
+    const theme = getBossThemeForFloor(this.floor);
+    const bossName = theme.bossNameVi;
     const onDeath = (dead: EnemyBase): void => {
       this.bossGroup.remove(dead, false, false);
       this.bossCleared = true; this.totalKills += 1;
@@ -406,9 +408,9 @@ export class ZoneManager {
       );
     };
 
-    this.boss = this.floor % 2 === 1
-      ? new BossFloor1(this.scene, bx, by, hpScale, onDeath, atkScale)
-      : new BossFloor2(this.scene, bx, by, hpScale, onDeath, atkScale);
+    this.boss = theme.bossEngine === 'warlord'
+      ? new BossFloor1(this.scene, bx, by, hpScale, onDeath, atkScale, theme)
+      : new BossFloor2(this.scene, bx, by, hpScale, onDeath, atkScale, theme);
     this.bossGroup.add(this.boss);
     BgmSynth.setMode('BOSS');
     EventBus.emit('ui:toast', { message: bossName, color: '#ff4d6d' });

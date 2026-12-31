@@ -22,6 +22,7 @@ interface SkillSlotDom {
 }
 
 export class SaoHud {
+  private readonly charHudEl: HTMLDivElement;
   private readonly hudEl: HTMLDivElement;
   private readonly zoneEl: HTMLDivElement;
   private readonly shrineEl: HTMLDivElement;
@@ -53,6 +54,7 @@ export class SaoHud {
   private readonly potBoxEl: HTMLElement;
 
   private lastStats?: PlayerStatsPayload;
+  private hudDockedTop = false;
   private lastKnownLevel = InventorySystem.level;
   private comboPopTimer?: number;
   private mainFlashTimer?: number;
@@ -67,49 +69,57 @@ export class SaoHud {
     this.lowHpEl = document.createElement('div');
     this.lowHpEl.className = 'as-low-hp-vignette';
 
-    this.hudEl = document.createElement('div');
-    this.hudEl.className = 'as-hud';
-    this.hudEl.innerHTML = `
-      <div class="as-hud-3cluster">
-        <!-- CLUSTER 01: CHARACTER STATUS -->
-        <section class="as-cluster as-c1-char" aria-label="Character Status">
-          <div class="as-char-avatar">
-            <img class="as-char-avatar-img" src="assets/generated/player_idle.png" alt="Kael" />
-            <span class="as-char-lv-badge" data-el="lvbadge">1</span>
-          </div>
-          <div class="as-char-info">
-            <div class="as-hud-top">
-              <span class="as-hud-identity" data-el="name">KAEL</span>
-              <span class="as-hud-actions">
-                <button class="as-help-btn" data-el="help" tabindex="-1" title="Controls">?</button>
-                <button class="as-fs-btn" data-el="fs" tabindex="-1" title="Fullscreen">⛶</button>
-                <button class="as-mute-btn" data-el="mute" tabindex="-1"><img class="as-inline-px" src="assets/icons/raven/sound_note.png" alt="" /><span data-el="mutetxt">ÂM</span></button>
-              </span>
-            </div>
-            <div class="as-bar-row">
-              <img class="as-bar-icon" src="assets/gui/heart_red.png" alt="HP" />
-              <div class="as-bar-track">
-                <div class="as-bar-trail" data-el="trail" style="width:100%"></div>
-                <div class="as-bar-fill" data-el="hpfill" style="width:100%"></div>
-                <span class="as-bar-num" data-el="hpnum">100 / 100</span>
-              </div>
-            </div>
-            <div class="as-bar-row" style="margin-top:3px">
-              <img class="as-bar-icon" src="assets/gui/heart_blue.png" alt="MP" />
-              <div class="as-guard-track">
-                <div class="as-guard-fill" data-el="guard" style="width:100%"></div>
-                <span class="as-bar-num" data-el="guardnum">100 / 100</span>
-              </div>
-            </div>
-            <div class="as-char-status" data-el="status"></div>
-          </div>
-        </section>
+    // CLUSTER 01 (DETACHED TOP-LEFT): Compact Hero Siege-style Character Unit Frame
+    this.charHudEl = document.createElement('div');
+    this.charHudEl.className = 'as-char-unit';
+    this.charHudEl.setAttribute('aria-label', 'Character Status');
+    this.charHudEl.innerHTML = `
+      <div class="as-char-portrait-col">
+        <div class="as-char-avatar">
+          <img class="as-char-avatar-img" src="assets/generated/player_idle.png" alt="Kael" />
+        </div>
+        <span class="as-char-lv-ribbon" data-el="lvbadge">1</span>
+      </div>
+      <div class="as-char-bars-col">
+        <div class="as-hud-top">
+          <span class="as-hud-identity" data-el="name">KAEL</span>
+          <span class="as-hud-actions">
+            <button class="as-help-btn" data-el="help" tabindex="-1" title="Controls">?</button>
+            <button class="as-fs-btn" data-el="fs" tabindex="-1" title="Fullscreen">⛶</button>
+            <button class="as-mute-btn" data-el="mute" tabindex="-1"><img class="as-inline-px" src="assets/icons/raven/sound_note.png" alt="" /><span data-el="mutetxt">ÂM</span></button>
+          </span>
+        </div>
+        <div class="as-bar-track as-unit-hp">
+          <div class="as-bar-trail" data-el="trail" style="width:100%"></div>
+          <div class="as-bar-fill" data-el="hpfill" style="width:100%"></div>
+          <span class="as-bar-num" data-el="hpnum">100 / 100</span>
+        </div>
+        <div class="as-guard-track as-unit-mp">
+          <div class="as-guard-fill" data-el="guard" style="width:100%"></div>
+          <span class="as-bar-num" data-el="guardnum">100 / 100</span>
+        </div>
+        <div class="as-char-status" data-el="status"></div>
+      </div>`;
 
-        <!-- CLUSTER 02: DUAL WIELD EQUIPMENT -->
-        <section class="as-cluster as-c2-equip" aria-label="Dual Wield Equipment">
+    // CLUSTER 02 + 03 (DETACHED BOTTOM-CENTER): EXP Lip + Dual-Wield Slots + Action Hotbar
+    this.hudEl = document.createElement('div');
+    this.hudEl.className = 'as-hud as-bottom-hotbar';
+    this.hudEl.innerHTML = `
+      <div class="as-xp-row as-xp-top" data-el="xprow"></div>
+      <div class="as-hotbar-body">
+        <section class="as-hb-actions" aria-label="Skills and Consumables">
+          <div class="as-act-slot as-act-skill" data-skbox="0"><img data-si="0" alt="Q" /><span class="as-act-key">Q</span><span class="as-act-rank" data-sr="0"></span><div class="as-act-cd" data-scd="0"></div></div>
+          <div class="as-act-slot as-act-skill" data-skbox="1"><img data-si="1" alt="E" /><span class="as-act-key">E</span><span class="as-act-rank" data-sr="1"></span><div class="as-act-cd" data-scd="1"></div></div>
+          <div class="as-act-slot as-act-skill" data-skbox="2"><img data-si="2" alt="R" /><span class="as-act-key">R</span><span class="as-act-rank" data-sr="2"></span><div class="as-act-cd" data-scd="2"></div></div>
+          <div class="as-hb-divider"></div>
+          <div class="as-act-slot as-act-cons" data-el="potbox"><img src="assets/icons/raven/potion.png" alt="HP Potion" /><span class="as-act-key">1</span><span class="as-act-qty" data-el="potqty">3</span><div class="as-act-cd" data-el="potcd"></div></div>
+          <div class="as-act-slot as-act-cons is-empty-cons" title="Ô vật phẩm 2 (Trống)"><span class="as-cons-dash">—</span><span class="as-act-key">2</span></div>
+          <div class="as-act-slot as-act-cons is-empty-cons" title="Ô vật phẩm 3 (Trống)"><span class="as-cons-dash">—</span><span class="as-act-key">3</span></div>
+        </section>
+        <section class="as-hb-equip" aria-label="Dual Wield Equipment">
           <div class="as-dual-combo-badge" data-el="dualcombo">✦ DUAL COMBO</div>
           <div class="as-equip-hdr">
-            <span class="as-cluster-kicker">TRANG BỊ</span>
+            <span class="as-cluster-kicker">VŨ KHÍ</span>
             <span class="as-dual-status-pill" data-el="dualstatus"></span>
           </div>
           <div class="as-hud-weapons">
@@ -117,22 +127,7 @@ export class SaoHud {
             <div class="as-wpn-slot is-off" data-el="offwpn" tabindex="0"></div>
           </div>
         </section>
-
-        <!-- CLUSTER 03: ACTIVE SKILLS & CONSUMABLES -->
-        <section class="as-cluster as-c3-actions" aria-label="Skills and Consumables">
-          <div class="as-action-row as-skills-row">
-            <div class="as-act-slot as-act-skill" data-skbox="0"><span class="as-act-key">Q</span><img data-si="0" alt="Q" /><span class="as-act-rank" data-sr="0"></span><div class="as-act-cd" data-scd="0"></div></div>
-            <div class="as-act-slot as-act-skill" data-skbox="1"><span class="as-act-key">E</span><img data-si="1" alt="E" /><span class="as-act-rank" data-sr="1"></span><div class="as-act-cd" data-scd="1"></div></div>
-            <div class="as-act-slot as-act-skill" data-skbox="2"><span class="as-act-key">R</span><img data-si="2" alt="R" /><span class="as-act-rank" data-sr="2"></span><div class="as-act-cd" data-scd="2"></div></div>
-          </div>
-          <div class="as-action-row as-consumables-row">
-            <div class="as-act-slot as-act-cons" data-el="potbox"><span class="as-act-key">1</span><img src="assets/icons/raven/potion.png" alt="HP Potion" /><span class="as-act-qty" data-el="potqty">3</span><div class="as-act-cd" data-el="potcd"></div></div>
-            <div class="as-act-slot as-act-cons is-empty-cons" title="Ô vật phẩm 2 (Trống)"><span class="as-act-key">2</span><span class="as-cons-dash">—</span></div>
-            <div class="as-act-slot as-act-cons is-empty-cons" title="Ô vật phẩm 3 (Trống)"><span class="as-act-key">3</span><span class="as-cons-dash">—</span></div>
-          </div>
-        </section>
-      </div>
-      <div class="as-xp-row" data-el="xprow"></div>`;
+      </div>`;
 
     this.helpEl = document.createElement('div');
     this.helpEl.className = 'as-controls-help';
@@ -148,19 +143,19 @@ export class SaoHud {
     this.comboEl = document.createElement('div');
     this.comboEl.className = 'as-combo-hud';
 
-    layer.append(this.lowHpEl, this.hudEl, this.helpEl, this.zoneEl, this.shrineEl, this.comboEl);
+    layer.append(this.lowHpEl, this.charHudEl, this.hudEl, this.helpEl, this.zoneEl, this.shrineEl, this.comboEl);
 
-    this.nameSpan = this.hudEl.querySelector('[data-el="name"]')!;
-    this.lvBadge = this.hudEl.querySelector('[data-el="lvbadge"]')!;
-    this.statusSpan = this.hudEl.querySelector('[data-el="status"]')!;
-    this.muteBtn = this.hudEl.querySelector('[data-el="mute"]')!;
-    this.fsBtn = this.hudEl.querySelector('[data-el="fs"]')!;
-    this.helpBtn = this.hudEl.querySelector('[data-el="help"]')!;
-    this.hpTrail = this.hudEl.querySelector('[data-el="trail"]')!;
-    this.hpFill = this.hudEl.querySelector('[data-el="hpfill"]')!;
-    this.hpNum = this.hudEl.querySelector('[data-el="hpnum"]')!;
-    this.guardFill = this.hudEl.querySelector('[data-el="guard"]')!;
-    this.guardNum = this.hudEl.querySelector('[data-el="guardnum"]')!;
+    this.nameSpan = this.charHudEl.querySelector('[data-el="name"]')!;
+    this.lvBadge = this.charHudEl.querySelector('[data-el="lvbadge"]')!;
+    this.statusSpan = this.charHudEl.querySelector('[data-el="status"]')!;
+    this.muteBtn = this.charHudEl.querySelector('[data-el="mute"]')!;
+    this.fsBtn = this.charHudEl.querySelector('[data-el="fs"]')!;
+    this.helpBtn = this.charHudEl.querySelector('[data-el="help"]')!;
+    this.hpTrail = this.charHudEl.querySelector('[data-el="trail"]')!;
+    this.hpFill = this.charHudEl.querySelector('[data-el="hpfill"]')!;
+    this.hpNum = this.charHudEl.querySelector('[data-el="hpnum"]')!;
+    this.guardFill = this.charHudEl.querySelector('[data-el="guard"]')!;
+    this.guardNum = this.charHudEl.querySelector('[data-el="guardnum"]')!;
     this.mainSlotEl = this.hudEl.querySelector('[data-el="mainwpn"]')!;
     this.offSlotEl = this.hudEl.querySelector('[data-el="offwpn"]')!;
     this.dualStatusEl = this.hudEl.querySelector('[data-el="dualstatus"]')!;
@@ -340,6 +335,15 @@ export class SaoHud {
 
   drawPlayerHud(s: PlayerStatsPayload): void {
     this.lastStats = s;
+    if (s.playerScreenY !== undefined) {
+      if (!this.hudDockedTop && s.playerScreenY >= 0.72) {
+        this.hudDockedTop = true;
+        this.hudEl.classList.add('is-top-dock');
+      } else if (this.hudDockedTop && s.playerScreenY <= 0.60) {
+        this.hudDockedTop = false;
+        this.hudEl.classList.remove('is-top-dock');
+      }
+    }
     this.nameSpan.textContent = s.playerName;
     this.lvBadge.textContent = String(InventorySystem.level);
 
@@ -408,6 +412,7 @@ export class SaoHud {
     if (this.dualBadgeTimer) window.clearTimeout(this.dualBadgeTimer);
     this.unsubFs();
     this.lowHpEl.remove();
+    this.charHudEl.remove();
     this.hudEl.remove();
     this.helpEl.remove();
     this.zoneEl.remove();

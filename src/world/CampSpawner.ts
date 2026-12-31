@@ -100,19 +100,25 @@ export class CampSpawner {
     const spHpScale = this.hpScale * species.hpMult;
     const spAtkScale = this.atkScale * species.atkMult;
     const effectiveKind = slot.isElite ? slot.kind : species.baseKind;
+    const eliteTexture = effectiveKind === 'ranged'
+      ? 'w4_mob_monk_purple'
+      : effectiveKind === 'shield'
+        ? 'w4_mob_lancer_black'
+        : 'w4_mob_warrior_red';
+    const textureKey = slot.isElite ? eliteTexture : species.textureKey;
 
     let enemy: EnemyBase;
     if (effectiveKind === 'ranged') {
-      enemy = new RangedEnemy(this.scene, slot.spawnX, slot.spawnY, onDeath, spHpScale, campCfg, spAtkScale);
+      enemy = new RangedEnemy(this.scene, slot.spawnX, slot.spawnY, onDeath, spHpScale, campCfg, spAtkScale, textureKey);
     } else if (effectiveKind === 'shield') {
-      enemy = new ShieldEnemy(this.scene, slot.spawnX, slot.spawnY, onDeath, spHpScale, campCfg, spAtkScale);
+      enemy = new ShieldEnemy(this.scene, slot.spawnX, slot.spawnY, onDeath, spHpScale, campCfg, spAtkScale, textureKey);
     } else {
-      enemy = new MeleeEnemy(this.scene, slot.spawnX, slot.spawnY, onDeath, spHpScale, campCfg, spAtkScale);
+      enemy = new MeleeEnemy(this.scene, slot.spawnX, slot.spawnY, onDeath, spHpScale, campCfg, spAtkScale, textureKey);
     }
 
     if (!slot.isElite) {
       enemy.setScale(species.scale);
-      enemy.visual.setTint(species.tint);
+      if (species.tint !== 0xffffff) enemy.visual.setTint(species.tint);
     }
 
     slot.enemy = enemy;

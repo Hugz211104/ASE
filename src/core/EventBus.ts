@@ -32,6 +32,7 @@ export interface PlayerStatsPayload {
   totalKills: number;
   shrineKind?: ShrineKind;
   shrineSecLeft?: number;
+  playerScreenY?: number;
 }
 
 export interface BossStatsPayload {

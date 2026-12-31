@@ -23,14 +23,16 @@ export class MeleeEnemy extends EnemyBase {
     hpScale = 1,
     camp?: CampHomeConfig,
     atkScale = hpScale,
+    textureKey?: string,
   ) {
     const cfg = ENEMY_BALANCE.melee;
+    const resolvedTex = textureKey && scene.textures.exists(textureKey) ? textureKey : TEXTURE_KEYS.enemyMelee;
     super(
       scene,
       x,
       y,
       {
-        textureKey: TEXTURE_KEYS.enemyMelee,
+        textureKey: resolvedTex,
         maxHp: Math.round(cfg.maxHp * hpScale),
         hitboxWidth: cfg.hitboxWidth,
         hitboxHeight: cfg.hitboxHeight,

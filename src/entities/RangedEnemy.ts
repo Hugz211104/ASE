@@ -20,14 +20,16 @@ export class RangedEnemy extends EnemyBase {
     hpScale = 1,
     camp?: CampHomeConfig,
     atkScale = hpScale,
+    textureKey?: string,
   ) {
     const cfg = ENEMY_BALANCE.ranged;
+    const resolvedTex = textureKey && scene.textures.exists(textureKey) ? textureKey : TEXTURE_KEYS.enemyRanged;
     super(
       scene,
       x,
       y,
       {
-        textureKey: TEXTURE_KEYS.enemyRanged,
+        textureKey: resolvedTex,
         maxHp: Math.round(cfg.maxHp * hpScale),
         hitboxWidth: cfg.hitboxWidth,
         hitboxHeight: cfg.hitboxHeight,

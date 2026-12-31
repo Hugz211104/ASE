@@ -4,21 +4,44 @@ import { WorldManager } from '../world/WorldManager';
 import { escHtml, getUiLayer } from './UiDom';
 
 /**
- * Lightweight World Event HUD overlay displaying active Dynamic World Events
- * (name, region, remaining in-game duration, short description) and emitting
- * concise lifecycle toast notifications. Contains zero simulation logic.
+ * Compact World Event Bell Icon + toggleable popover.
+ * Keeps the center viewport 100% clear until the player clicks/taps the bell.
  */
 export class WorldEventOverlay {
-  private readonly el: HTMLDivElement;
+  private readonly rootEl: HTMLDivElement;
+  private readonly bellBtn: HTMLButtonElement;
+  private readonly badgeEl: HTMLSpanElement;
+  private readonly panelEl: HTMLDivElement;
+  private expanded = false;
   private unsubEvents?: () => void;
   private unsubClock?: () => void;
 
+  private readonly onToggle = (ev: MouseEvent): void => {
+    ev.stopPropagation();
+    this.expanded = !this.expanded;
+    this.bellBtn.classList.toggle('active', this.expanded);
+    this.panelEl.style.display = this.expanded ? 'flex' : 'none';
+  };
+
   constructor() {
-    this.el = document.createElement('div');
-    this.el.id = 'as-world-events';
-    this.el.className = 'as-world-events';
-    this.el.style.display = 'none';
-    getUiLayer().appendChild(this.el);
+    this.rootEl = document.createElement('div');
+    this.rootEl.id = 'as-world-events';
+    this.rootEl.className = 'as-event-bell-wrap';
+
+    this.bellBtn = document.createElement('button');
+    this.bellBtn.type = 'button';
+    this.bellBtn.className = 'as-event-bell-btn';
+    this.bellBtn.title = 'Sự kiện thế giới';
+    this.bellBtn.innerHTML = '🔔<span class="as-event-bell-badge">0</span>';
+    this.badgeEl = this.bellBtn.querySelector('.as-event-bell-badge')!;
+    this.bellBtn.addEventListener('click', this.onToggle);
+
+    this.panelEl = document.createElement('div');
+    this.panelEl.className = 'as-event-popover';
+    this.panelEl.style.display = 'none';
+
+    this.rootEl.append(this.bellBtn, this.panelEl);
+    getUiLayer().appendChild(this.rootEl);
 
     this.unsubEvents = WorldManager.events.onEventNotification((n) => {
       const regionName = RegionRegistry.get(n.instance.regionId)?.name ?? n.instance.regionId;
@@ -47,16 +70,18 @@ export class WorldEventOverlay {
 
   refresh(): void {
     const active = WorldManager.events.getActiveEvents();
+    this.badgeEl.textContent = String(active.length);
+    this.badgeEl.style.display = active.length > 0 ? 'inline-flex' : 'none';
+    this.bellBtn.classList.toggle('has-events', active.length > 0);
+
     if (active.length === 0) {
-      this.el.style.display = 'none';
-      this.el.innerHTML = '';
+      this.panelEl.innerHTML = '<div class="as-event-card"><div class="as-event-desc">Chưa có sự kiện thế giới nào đang diễn ra.</div></div>';
       return;
     }
 
     const nowMin = WorldManager.clock.getCurrentTime().totalGameMinutes;
-    this.el.style.display = 'flex';
-    this.el.innerHTML = active
-      .slice(0, 2)
+    this.panelEl.innerHTML = active
+      .slice(0, 4)
       .map((inst) => {
         const def = WorldManager.events.getDefinition(inst.definitionId);
         const regionName = RegionRegistry.get(inst.regionId)?.name ?? inst.regionId;
@@ -73,10 +98,11 @@ export class WorldEventOverlay {
   }
 
   destroy(): void {
+    this.bellBtn.removeEventListener('click', this.onToggle);
     this.unsubEvents?.();
     this.unsubClock?.();
     this.unsubEvents = undefined;
     this.unsubClock = undefined;
-    this.el.remove();
+    this.rootEl.remove();
   }
 }

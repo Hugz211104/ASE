@@ -18,6 +18,7 @@ import { getItemWeaponType } from '../items/StatCalculator';
 import { ensureWeaponTexture } from '../items/WeaponSpriteRenderer';
 import type { EnemyBase } from './EnemyBase';
 import { EntityAnimator } from './EntityAnimator';
+import { canForceDeflect } from './ParryPriority';
 import { PlayerDefense } from './PlayerDefense';
 import { PlayerVisualFx } from './PlayerVisualFx';
 
@@ -424,7 +425,15 @@ export class Player extends Phaser.GameObjects.Container implements PlayerAction
   private busy(): boolean { const s = this.fsm.state; return this.isDead || s === 'SWORD_SKILL' || s === 'SKILL2' || s === 'ULTIMATE' || s === 'HURT' || s === 'GUARD_BREAK'; }
   private tryStartAttack(): void { if (!this.busy()) { if (this.fsm.state === 'ATTACK') { this.actions.tryBufferAttack(); return; } this.actions.prepareNextComboStep(this); this.fsm.transition('ATTACK', true); } }
   private tryStartDash(): void { if (!this.busy() && this.dashCooldownMs <= 0) this.fsm.transition('DASH', true); }
-  private tryStartParry(): void { if (!this.busy() && this.parryCooldownMs <= 0) this.fsm.transition('PARRY', true); }
+  private tryStartParry(): void {
+    if (!canForceDeflect(this.fsm.state, this.isDead, this.parryCooldownMs)) return;
+    // Highest-priority deflect: immediately cancel active skills/attacks/dashes and reset visuals
+    this.body.setVelocity(0, 0);
+    this.visual.clearTint().setAlpha(1);
+    this.sword.setScale(this.mainBaseScale).clearTint();
+    this.offSword.setScale(this.offBaseScale).clearTint();
+    this.fsm.transition('PARRY', true);
+  }
   private tryStartSkill1(): void { if (!this.busy() && this.skillCooldownMs <= 0) this.fsm.transition('SWORD_SKILL', true); }
   private tryStartSkill2(): void { if (!this.busy() && this.skill2CooldownMs <= 0) this.fsm.transition('SKILL2', true); }
   private tryStartUlt(): void { if (!this.busy() && this.ultCooldownMs <= 0) this.fsm.transition('ULTIMATE', true); }
@@ -460,10 +469,15 @@ export class Player extends Phaser.GameObjects.Container implements PlayerAction
   tryParryProjectile(bx: number, by: number): boolean { if (this.fsm.state !== 'PARRY') return false; this.defense.triggerParrySuccess(this.y, this.hitboxCenterX, bx, by, this.vfx); this.invulnMs = Math.max(this.invulnMs, 260); return true; }
   tryBlockProjectile(bx: number, by: number, damage: number): boolean { if (this.fsm.state !== 'BLOCK') return false; this.handleBlockHit(damage, bx, by, BALANCE.block.bulletGuardCost); return true; }
 
-  takeDamage(amount: number, fromX: number, fromY: number, attacker?: EnemyBase): boolean {
+  takeDamage(amount: number, fromX: number, fromY: number, attacker?: EnemyBase, unparryable = false): boolean {
     if (this.isDead || this.currentZone === 'TOWN') return false;
-    if (this.fsm.state === 'PARRY') { this.defense.triggerParrySuccess(this.y, this.hitboxCenterX, (this.hitboxCenterX + fromX) / 2, (this.hitboxCenterY + fromY) / 2, this.vfx, attacker); this.applyThornsCounter(attacker, amount * 1.4); this.invulnMs = Math.max(this.invulnMs, 260); return false; }
-    if (this.fsm.state === 'BLOCK') { this.handleBlockHit(amount, fromX, fromY, amount * BALANCE.block.guardCostMult, attacker); return true; }
+    if (!unparryable) {
+      if (this.fsm.state === 'PARRY') { this.defense.triggerParrySuccess(this.y, this.hitboxCenterX, (this.hitboxCenterX + fromX) / 2, (this.hitboxCenterY + fromY) / 2, this.vfx, attacker); this.applyThornsCounter(attacker, amount * 1.4); this.invulnMs = Math.max(this.invulnMs, 260); return false; }
+      if (this.fsm.state === 'BLOCK') { this.handleBlockHit(amount, fromX, fromY, amount * BALANCE.block.guardCostMult, attacker); return true; }
+    } else if (this.fsm.state === 'PARRY' || this.fsm.state === 'BLOCK') {
+      this.vfx.spawnTextPopup(this.hitboxCenterX, this.y - 28, '⚠ KHÔNG THỂ ĐỠ!', '#facc15');
+      this.vfx.flashScreen(0xfacc15, 0.24, 160);
+    }
     if (this.invulnMs > 0) return false;
     const effAmount = this.activeShrine === 'aegis' ? Math.max(1, Math.round(amount * 0.55)) : amount;
     if (this.fsm.state === 'ULTIMATE' && this.dualBlades) {
@@ -501,6 +515,8 @@ export class Player extends Phaser.GameObjects.Container implements PlayerAction
   private emitStats(force: boolean): void {
     if (!force && this.lastStatsEmitMs < 50) return;
     this.lastStatsEmitMs = 0;
+    const cam = this.scene?.cameras?.main;
+    const playerScreenY = cam && cam.height > 0 ? (this.hitboxCenterY - cam.scrollY) / cam.height : 0.5;
     EventBus.emit('player:stats', {
       hp: this.hp, maxHp: this.maxHp, atk: this.atk, critChance: this.getCritChance(), cdr: this.cdr,
       potions: this.potions, maxPotions: BALANCE.potion.maxCount,
@@ -513,6 +529,7 @@ export class Player extends Phaser.GameObjects.Container implements PlayerAction
       zone: this.currentZone, floor: this.currentFloor, playerName: BALANCE.player.name, totalKills: this.totalKills,
       shrineKind: this.activeShrine ?? undefined,
       shrineSecLeft: this.activeShrine ? Math.ceil(this.shrineRemainingMs / 1000) : 0,
+      playerScreenY,
     });
   }
 

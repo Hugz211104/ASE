@@ -3,10 +3,11 @@ import { AudioManager } from '../audio/AudioManager';
 import type { CombatSystem } from '../combat/CombatSystem';
 import type { VfxManager } from '../combat/VfxManager';
 import { ENEMY_BALANCE } from '../config/enemyBalance';
-import { TEXTURE_KEYS, type BossState } from '../config/constants';
+import { TEXTURE_KEYS, TILE_SIZE, type BossState } from '../config/constants';
 import { EventBus } from '../core/EventBus';
 import { t } from '../core/I18n';
 import { StateMachine } from '../core/StateMachine';
+import { getBossThemeForFloor, type BossArenaThemeConfig } from '../world/BossArenaThemes';
 import { EnemyBase } from './EnemyBase';
 import type { Player } from './Player';
 
@@ -14,6 +15,8 @@ export class BossFloor1 extends EnemyBase {
   private readonly fsm: StateMachine<BossState, BossFloor1>;
   private readonly scaleFactor: number;
   private readonly phase2Aura: Phaser.GameObjects.Graphics;
+  private readonly theme: BossArenaThemeConfig;
+  private readonly resolvedTextureKey: string;
 
   private phase2 = false;
   private stateTimerMs = 0;
@@ -22,6 +25,7 @@ export class BossFloor1 extends EnemyBase {
   private targetY = 0;
   private attackCounter = 0;
   private dashHitsRemaining = 0;
+  private comboHitsRemaining = 0;
   private hitThisDash = false;
   private pulseClock = 0;
   private activeCombat?: CombatSystem;
@@ -35,23 +39,27 @@ export class BossFloor1 extends EnemyBase {
     hpScale: number,
     onDeath: (enemy: EnemyBase) => void,
     atkScale = hpScale,
+    theme: BossArenaThemeConfig = getBossThemeForFloor(1),
   ) {
     const cfg = ENEMY_BALANCE.bossFloor1;
+    const texKey = scene.textures.exists(theme.bossTextureKey) ? theme.bossTextureKey : TEXTURE_KEYS.bossFloor1;
     super(
       scene,
       x,
       y,
       {
-        textureKey: TEXTURE_KEYS.bossFloor1,
+        textureKey: texKey,
         maxHp: Math.round(cfg.maxHp * hpScale),
         hitboxWidth: cfg.hitboxWidth,
         hitboxHeight: cfg.hitboxHeight,
         showMiniHpBar: false,
         isBoss: true,
-        monsterTag: 'boss_iron_fang',
+        monsterTag: theme.monsterTag,
       },
       onDeath,
     );
+    this.theme = theme;
+    this.resolvedTextureKey = texKey;
     this.scaleFactor = atkScale;
     this.phase2Aura = scene.add.graphics().setDepth(this.depth - 1).setVisible(false);
     this.fsm = new StateMachine<BossState, BossFloor1>(this);
@@ -107,7 +115,7 @@ export class BossFloor1 extends EnemyBase {
       })
       .addState('CLEAVE_STRIKE', {
         onEnter: () => {
-          this.activeVfx?.spawnSlashArc(this.hitboxCenterX, this.hitboxCenterY, this.aimAngle, cfg.cleave.range, cfg.cleave.arcDeg, false, true);
+          this.activeVfx?.spawnSlashArc(this.hitboxCenterX, this.hitboxCenterY, this.aimAngle, cfg.cleave.range, cfg.cleave.arcDeg, false, true, this.theme.accentColor);
           this.activeVfx?.shakeCamera(110, 0.005);
           const p = this.activePlayer!;
           const dx = p.hitboxCenterX - this.hitboxCenterX;
@@ -119,6 +127,104 @@ export class BossFloor1 extends EnemyBase {
         },
         onUpdate: (_c, dt) => { if ((this.stateTimerMs -= dt) <= 0) this.fsm.transition('CHASE'); },
       })
+      .addState('DELAYED_COMBO_WINDUP', {
+        onEnter: () => {
+          const p = this.activePlayer!;
+          this.aimAngle = Math.atan2(p.hitboxCenterY - this.hitboxCenterY, p.hitboxCenterX - this.hitboxCenterX);
+          this.visual.setFlipX(Math.cos(this.aimAngle) < 0);
+          this.body.setVelocity(0, 0);
+          this.comboHitsRemaining = this.phase2 ? 3 : 2;
+          this.stateTimerMs = (cfg.cleave.windupMs * 1.38) / this.spd();
+          this.activeVfx?.spawnSectorTelegraph(this.hitboxCenterX, this.hitboxCenterY, this.aimAngle, cfg.cleave.range + 14, cfg.cleave.arcDeg + 18, this.stateTimerMs, this.theme.accentColor);
+          this.activeVfx?.spawnShockwave(this.hitboxCenterX, this.hitboxCenterY, 2.2, this.theme.accentColor, 260, 12);
+          AudioManager.playBossTelegraph();
+        },
+        onUpdate: (_c, dt) => {
+          const p = this.activePlayer;
+          if (p && this.stateTimerMs > 180) {
+            this.aimAngle = Math.atan2(p.hitboxCenterY - this.hitboxCenterY, p.hitboxCenterX - this.hitboxCenterX);
+            this.visual.setFlipX(Math.cos(this.aimAngle) < 0);
+          }
+          if ((this.stateTimerMs -= dt) <= 0) this.fsm.transition('DELAYED_COMBO_STRIKE');
+        },
+      })
+      .addState('DELAYED_COMBO_STRIKE', {
+        onEnter: () => {
+          const p = this.activePlayer!;
+          this.aimAngle = Math.atan2(p.hitboxCenterY - this.hitboxCenterY, p.hitboxCenterX - this.hitboxCenterX);
+          this.visual.setFlipX(Math.cos(this.aimAngle) < 0);
+          const flip = this.comboHitsRemaining % 2 === 0;
+          this.body.setVelocity(Math.cos(this.aimAngle) * 140, Math.sin(this.aimAngle) * 140);
+          this.activeVfx?.spawnSlashArc(this.hitboxCenterX, this.hitboxCenterY, this.aimAngle, cfg.cleave.range + 14, cfg.cleave.arcDeg + 18, flip, true, this.theme.accentColor);
+          this.activeVfx?.shakeCamera(115, 0.006);
+          AudioManager.playSlash(flip ? 2 : 0);
+          const dx = p.hitboxCenterX - this.hitboxCenterX;
+          const dy = p.hitboxCenterY - this.hitboxCenterY;
+          if (Math.hypot(dx, dy) <= cfg.cleave.range + 22 && Math.abs(Phaser.Math.Angle.Wrap(Math.atan2(dy, dx) - this.aimAngle)) <= Phaser.Math.DegToRad((cfg.cleave.arcDeg + 20) / 2)) {
+            p.takeDamage(this.dmg(cfg.cleave.damage * 0.92), this.hitboxCenterX, this.hitboxCenterY, this);
+          }
+          this.comboHitsRemaining -= 1;
+          this.stateTimerMs = this.comboHitsRemaining > 0 ? 250 / this.spd() : cfg.cleave.recoverMs / this.spd();
+        },
+        onUpdate: (_c, dt) => {
+          this.body.setVelocity(this.body.velocity.x * 0.85, this.body.velocity.y * 0.85);
+          if ((this.stateTimerMs -= dt) <= 0) {
+            if (this.comboHitsRemaining > 0) this.fsm.transition('DELAYED_COMBO_STRIKE', true);
+            else this.fsm.transition('CHASE');
+          }
+        },
+      })
+      .addState('FEINT_BLINK_WINDUP', {
+        onEnter: () => {
+          const p = this.activePlayer!;
+          this.aimAngle = Math.atan2(p.hitboxCenterY - this.hitboxCenterY, p.hitboxCenterX - this.hitboxCenterX);
+          this.visual.setFlipX(Math.cos(this.aimAngle) < 0);
+          this.body.setVelocity(0, 0);
+          this.stateTimerMs = 340 / this.spd();
+          this.activeVfx?.spawnSectorTelegraph(this.hitboxCenterX, this.hitboxCenterY, this.aimAngle, cfg.cleave.range * 0.85, 70, this.stateTimerMs, 0xfacc15);
+          AudioManager.playBossTelegraph();
+        },
+        onUpdate: (_c, dt) => {
+          if ((this.stateTimerMs -= dt) <= 0) {
+            const p = this.activePlayer;
+            if (p) {
+              this.activeVfx?.spawnAfterimage(this.x, this.y, this.resolvedTextureKey, this.visual.flipX, this.theme.accentColor);
+              const bounds = this.scene.physics.world.bounds;
+              const pad = TILE_SIZE * 2.2;
+              const behindX = Phaser.Math.Clamp(p.hitboxCenterX - Math.cos(this.aimAngle) * 66, pad, bounds.width - pad);
+              const behindY = Phaser.Math.Clamp(p.hitboxCenterY - Math.sin(this.aimAngle) * 66, pad, bounds.height - pad);
+              this.setPosition(behindX, behindY);
+              this.aimAngle = Math.atan2(p.hitboxCenterY - this.hitboxCenterY, p.hitboxCenterX - this.hitboxCenterX);
+              this.visual.setFlipX(Math.cos(this.aimAngle) < 0);
+              this.activeVfx?.spawnShockwave(this.hitboxCenterX, this.hitboxCenterY, 2.0, this.theme.accentColor, 200, 10);
+            }
+            this.fsm.transition('FEINT_BLINK_STRIKE');
+          }
+        },
+      })
+      .addState('FEINT_BLINK_STRIKE', {
+        onEnter: () => {
+          this.body.setVelocity(0, 0);
+          this.stateTimerMs = 290 / this.spd();
+          this.activeVfx?.spawnSectorTelegraph(this.hitboxCenterX, this.hitboxCenterY, this.aimAngle, cfg.cleave.range + 10, cfg.cleave.arcDeg, this.stateTimerMs, this.theme.accentColor);
+        },
+        onUpdate: (_c, dt) => {
+          if ((this.stateTimerMs -= dt) <= 0) {
+            this.activeVfx?.spawnSlashArc(this.hitboxCenterX, this.hitboxCenterY, this.aimAngle, cfg.cleave.range + 10, cfg.cleave.arcDeg, true, true, this.theme.accentColor);
+            this.activeVfx?.shakeCamera(135, 0.007);
+            AudioManager.playSlash(2);
+            const p = this.activePlayer;
+            if (p) {
+              const dx = p.hitboxCenterX - this.hitboxCenterX;
+              const dy = p.hitboxCenterY - this.hitboxCenterY;
+              if (Math.hypot(dx, dy) <= cfg.cleave.range + 18 && Math.abs(Phaser.Math.Angle.Wrap(Math.atan2(dy, dx) - this.aimAngle)) <= Phaser.Math.DegToRad((cfg.cleave.arcDeg + 14) / 2)) {
+                p.takeDamage(this.dmg(cfg.cleave.damage * 1.15), this.hitboxCenterX, this.hitboxCenterY, this);
+              }
+            }
+            this.fsm.transition('RECOVER');
+          }
+        },
+      })
       .addState('LEAP_WINDUP', {
         onEnter: () => {
           const p = this.activePlayer!;
@@ -126,7 +232,10 @@ export class BossFloor1 extends EnemyBase {
           this.targetY = p.hitboxCenterY;
           this.body.setVelocity(0, 0);
           this.stateTimerMs = cfg.leapSlam.windupMs / this.spd();
-          this.activeVfx?.spawnGroundTelegraph(this.targetX, this.targetY, cfg.leapSlam.slamRadius, this.stateTimerMs);
+          // Gold Perilous Attack: cannot be deflected or blocked — player must dash
+          this.activeVfx?.spawnGroundTelegraph(this.targetX, this.targetY, cfg.leapSlam.slamRadius, this.stateTimerMs, 0xfacc15);
+          this.activeVfx?.spawnShockwave(this.hitboxCenterX, this.hitboxCenterY, 2.8, 0xfacc15, 280, 14);
+          this.activeVfx?.spawnTextPopup(this.hitboxCenterX, this.y - 34, '⚠ CHIÊU VÀNG • NÉ!', '#facc15');
           AudioManager.playBossTelegraph();
         },
         onUpdate: (_c, dt) => { if ((this.stateTimerMs -= dt) <= 0) this.fsm.transition('LEAP_AIR'); },
@@ -174,7 +283,7 @@ export class BossFloor1 extends EnemyBase {
           );
         },
         onUpdate: (_c, dt) => {
-          this.activeVfx?.spawnAfterimage(this.x, this.y, TEXTURE_KEYS.bossFloor1, this.visual.flipX, 0xe63946);
+          this.activeVfx?.spawnAfterimage(this.x, this.y, this.resolvedTextureKey, this.visual.flipX, this.theme.accentColor);
           const p = this.activePlayer!;
           const dist = Math.hypot(p.hitboxCenterX - this.hitboxCenterX, p.hitboxCenterY - this.hitboxCenterY);
           if (!this.hitThisDash && dist <= cfg.doubleDash.hitRadius) {
@@ -204,13 +313,16 @@ export class BossFloor1 extends EnemyBase {
   }
 
   private chooseNextAttack(_dist: number): void {
-    const cycle = this.phase2 ? this.attackCounter % 3 : this.attackCounter % 2;
+    const cycle = this.phase2 ? this.attackCounter % 5 : this.attackCounter % 4;
     this.attackCounter += 1;
-    if (cycle === 0) this.fsm.transition('CLEAVE_WINDUP');
-    else if (cycle === 1) this.fsm.transition('LEAP_WINDUP');
-    else {
-      this.dashHitsRemaining = 2;
+    if (cycle === 0) this.fsm.transition('DELAYED_COMBO_WINDUP');
+    else if (cycle === 1) this.fsm.transition('FEINT_BLINK_WINDUP');
+    else if (cycle === 2) this.fsm.transition('LEAP_WINDUP');
+    else if (cycle === 3) {
+      this.dashHitsRemaining = this.phase2 ? 3 : 2;
       this.fsm.transition('DOUBLE_DASH_WINDUP');
+    } else {
+      this.fsm.transition('CLEAVE_WINDUP');
     }
   }
 
@@ -220,7 +332,7 @@ export class BossFloor1 extends EnemyBase {
     this.activeVfx?.shakeCamera(180, 0.009);
     const p = this.activePlayer!;
     if (Math.hypot(p.hitboxCenterX - this.hitboxCenterX, p.hitboxCenterY - this.hitboxCenterY) <= cfg.slamRadius) {
-      p.takeDamage(this.dmg(cfg.damage), this.hitboxCenterX, this.hitboxCenterY, this);
+      p.takeDamage(this.dmg(cfg.damage), this.hitboxCenterX, this.hitboxCenterY, this, true);
     }
     for (let i = 0; i < cfg.bulletCount; i += 1) {
       const ang = (Math.PI * 2 * i) / cfg.bulletCount;
@@ -239,14 +351,14 @@ export class BossFloor1 extends EnemyBase {
     const applied = super.takeDamage(amount, kbX * 0.2, kbY * 0.2);
     if (!this.phase2 && this.isAlive && this.hp / this.maxHp <= ENEMY_BALANCE.bossFloor1.phase2Threshold) {
       this.phase2 = true;
-      this.restingTint = 0xff6b81;
+      this.restingTint = this.theme.phase2Tint;
       if (!this.isStaggered) {
-        this.animator.setBaseTint(0xff6b81);
+        this.animator.setBaseTint(this.theme.phase2Tint);
       }
       this.phase2Aura.setVisible(true);
       this.activeVfx?.shakeCamera(200, 0.008);
-      this.activeVfx?.spawnShockwave(this.hitboxCenterX, this.hitboxCenterY, 3.8, 0xff2a54, 340, 16);
-      EventBus.emit('ui:toast', { message: t('boss.enraged', { name: ENEMY_BALANCE.bossFloor1.name }), color: '#ff4d6d' });
+      this.activeVfx?.spawnShockwave(this.hitboxCenterX, this.hitboxCenterY, 3.8, this.theme.accentColor, 340, 16);
+      EventBus.emit('ui:toast', { message: t('boss.enraged', { name: this.theme.bossNameVi }), color: '#ff4d6d' });
     }
     this.emitBossStats(this.isAlive);
     return applied;
@@ -274,7 +386,7 @@ export class BossFloor1 extends EnemyBase {
   private emitBossStats(visible: boolean): void {
     EventBus.emit('boss:stats', {
       visible,
-      name: ENEMY_BALANCE.bossFloor1.name,
+      name: this.theme.bossNameVi,
       hp: Math.max(0, this.hp),
       maxHp: this.maxHp,
       phase2: this.phase2,

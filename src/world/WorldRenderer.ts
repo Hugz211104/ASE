@@ -3,6 +3,7 @@ import { DEPTH, TEXTURE_KEYS, TILE_SIZE, WorldTileKind } from '../config/constan
 import { BIOME_CONFIGS } from '../config/environmentConfig';
 import { WORLD_CONFIG } from '../config/worldConfig';
 import { HAVENFALL_ATLAS_KEYS } from '../assets/Wave2HavenfallManifest';
+import { renderBossArenaTheme } from './BossArenaRenderer';
 import { renderEmeraldDeepwood } from './EmeraldDeepwoodRenderer';
 import { renderGroundEdgeBlend } from './GroundEdgeBlender';
 import { tileHash } from './GroundEdgeMath';
@@ -163,13 +164,8 @@ function spawnMedievalProps(scene: Phaser.Scene, map: WorldMapData, out: Phaser.
       map.camps.forEach((c, idx) => spawnCrystalGlow(scene, c.tx, c.ty, palette[idx % palette.length], out));
       map.shrineSpots.forEach((sh, idx) => spawnCrystalGlow(scene, sh.x, sh.y, palette[(idx + 2) % palette.length], out));
     }
-  } else {
-    const braziers: Array<[number, number]> = [
-      [6, 4], [17, 4], [6, 13], [17, 13],
-    ];
-    for (const [bx, by] of braziers) spawnBrazier(scene, bx, by, out);
-    spawnBanner(scene, 9, 2, out);
-    spawnBanner(scene, 14, 2, out);
+  } else if (map.zone === 'BOSS_ARENA') {
+    // Boss arena props and floor sigils are rendered per boss theme by renderBossArenaTheme
   }
 }
 
@@ -305,6 +301,10 @@ export function renderWorld(scene: Phaser.Scene, map: WorldMapData): RenderedWor
     const floorMatch = /_f(\d+)_/.exec(map.mapId);
     const parsedFloor = floorMatch ? Number(floorMatch[1]) : 1;
     renderOverworldRouteLandmarks(scene, map, parsedFloor, overlayProps);
+  } else if (map.zone === 'BOSS_ARENA') {
+    const floorMatch = /_f(\d+)/.exec(map.mapId);
+    const parsedFloor = floorMatch ? Number(floorMatch[1]) : 1;
+    renderBossArenaTheme(scene, map, parsedFloor, overlayProps);
   }
 
   const wallGroup = buildMergedSolidColliders(scene, map);

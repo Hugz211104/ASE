@@ -27,14 +27,16 @@ export class ShieldEnemy extends EnemyBase {
     hpScale = 1,
     camp?: CampHomeConfig,
     atkScale = hpScale,
+    textureKey?: string,
   ) {
     const cfg = ENEMY_BALANCE.shield;
+    const resolvedTex = textureKey && scene.textures.exists(textureKey) ? textureKey : TEXTURE_KEYS.enemyShield;
     super(
       scene,
       x,
       y,
       {
-        textureKey: TEXTURE_KEYS.enemyShield,
+        textureKey: resolvedTex,
         maxHp: Math.round(cfg.maxHp * hpScale),
         hitboxWidth: cfg.hitboxWidth,
         hitboxHeight: cfg.hitboxHeight,

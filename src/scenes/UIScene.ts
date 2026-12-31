@@ -94,9 +94,9 @@ export class UIScene extends Phaser.Scene {
     });
 
     this.worldMapBtnEl = document.createElement('button');
-    this.worldMapBtnEl.className = 'as-wmap-btn';
-    this.worldMapBtnEl.style.cssText = 'position:fixed;top:34px;left:50%;transform:translateX(-50%);z-index:45;pointer-events:auto;padding:2px 8px;font-size:10px;border-radius:3px;';
-    this.worldMapBtnEl.textContent = '🗺 BẢN ĐỒ [N]';
+    this.worldMapBtnEl.className = 'as-wmap-btn as-wmap-minimap-btn';
+    this.worldMapBtnEl.textContent = '🗺 [N]';
+    this.worldMapBtnEl.title = 'Mở Bản Đồ Thế Giới [N]';
     this.worldMapBtnEl.addEventListener('click', this.handleOpenWorldMap);
 
     layer.append(this.controlsEl, this.toastEl, this.clockEl, this.worldMapBtnEl);
