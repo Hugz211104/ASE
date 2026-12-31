@@ -18,4 +18,10 @@
   - Extended existing `AudioManager` settings store (`aether_spire_settings_v1`) + Pause Settings UI (`SaoOverlays.ts`) for Ambient Volume & Ambient VFX Density.
   - Fixed `AssetPreviewScene.ts` label spacing overlap.
   - Verified: `typecheck` PASS, **23/23 unit tests PASS** (4 suites), `build` PASS, **6/6 production browser smoke tests PASS** (0 console errors, 0 failed local requests).
-- [ ] **AS-005 (Next)** — Awaiting developer review before proceeding.
+- [x] **AS-005 — Havenfall Art Pass & Town Environment Design**
+  - Created data-driven 7-district Town layout (`src/config/havenfallLayout.ts`) & layered architectural renderer (`src/world/HavenfallRenderer.ts`) covering Central Plaza, Adventurer Guild, Blacksmith District, Market Street, Residential District, Adventurer Inn, and Town Gate on the existing `30×24` grid with 1:1 collision footprints and Y-depth roof eaves.
+  - Wired connecting district walkways, perimeter trees, and solid footprints into `WorldMapGenerator.ts` (`generateTown`) & `WorldRenderer.ts` (`renderHavenfallDistricts`) while preserving all existing NPC/portal/spawn coordinates.
+  - Added development-only interactive Town preview route `?preview=havenfall` (`src/scenes/HavenfallPreviewScene.ts`) with FIT/1X pan, Day/Dusk/Night, Clear/Rain/Fog, Collision overlay, and District Labels — never modifying SaveSystem.
+  - Added `src/config/havenfallLayout.test.ts` (7-district verification, non-overlapping footprints, BFS reachability from `spawnCenter` to all 7 districts & critical interaction points).
+  - Verified: `typecheck` PASS, **26/26 unit tests PASS** (5 suites), `build` PASS, **live production browser verification PASS** (Part 1 `?preview=havenfall` 6/6 + Part 2 `/` gameplay 7/7; 0 console errors, 0 failed HTTP requests).
+- [ ] **AS-006 (Next)** — Awaiting developer review before proceeding.

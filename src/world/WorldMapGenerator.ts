@@ -1,5 +1,6 @@
 import { WorldTileKind, type TileCoord, type ZoneId } from '../config/constants';
 import type { BiomeId } from '../config/environmentConfig';
+import { collectHavenfallSolidTiles } from '../config/havenfallLayout';
 import { WORLD_CONFIG, type CampConfig } from '../config/worldConfig';
 import { generateFieldMap } from './FieldMazeGenerator';
 import { buildSolidGrid, carveLine, carveRect, collectPathCoords, makeGrid } from './MapGridUtils';
@@ -35,17 +36,39 @@ function generateTown(): WorldMapData {
   carveRect(tiles, cfg.northExit.x1, 0, cfg.northExit.x2, cfg.plaza.y1, WorldTileKind.Dirt);
   carveRect(tiles, cfg.plaza.x1, cfg.plaza.y1, cfg.plaza.x2, cfg.plaza.y2, WorldTileKind.Stone);
 
+  // Market Street south avenue (cobble core + flanking dirt walkways in front of stalls)
+  carveRect(tiles, 12, cfg.plaza.y2 + 1, 17, 21, WorldTileKind.Dirt);
+  carveRect(tiles, 14, cfg.plaza.y2 + 1, 16, cfg.rows - 2, WorldTileKind.Stone);
+
+  // District connecting pathways: Inn (NW), Guild (NE), Residential (SW & SE)
+  carveRect(tiles, 4, 5, 13, 6, WorldTileKind.Dirt);
+  carveRect(tiles, 17, 5, 25, 6, WorldTileKind.Dirt);
+  carveRect(tiles, 7, 16, 13, 17, WorldTileKind.Dirt);
+  carveRect(tiles, 7, 17, 8, 20, WorldTileKind.Dirt);
+  carveRect(tiles, 17, 16, 22, 17, WorldTileKind.Dirt);
+  carveRect(tiles, 21, 17, 22, 20, WorldTileKind.Dirt);
+
   carveLine(tiles, cfg.blacksmith.tx - 1, cfg.blacksmith.ty, cfg.plaza.x1, cfg.blacksmith.ty, 1, WorldTileKind.Dirt);
   carveLine(tiles, cfg.plaza.x2, cfg.teleportGate.ty, cfg.teleportGate.tx + 1, cfg.teleportGate.ty, 1, WorldTileKind.Dirt);
   carveRect(tiles, cfg.blacksmith.tx - 1, cfg.blacksmith.ty - 1, cfg.blacksmith.tx + 2, cfg.blacksmith.ty + 2, WorldTileKind.Stone);
   carveRect(tiles, cfg.teleportGate.tx - 1, cfg.teleportGate.ty - 1, cfg.teleportGate.tx + 1, cfg.teleportGate.ty + 2, WorldTileKind.Stone);
 
+  // Perimeter trees framing Havenfall without overlapping any district buildings or paths
   const decoTrees: TileCoord[] = [
-    { x: 2, y: 2 }, { x: 4, y: 3 }, { x: 3, y: 17 }, { x: 5, y: 20 },
-    { x: 26, y: 2 }, { x: 25, y: 4 }, { x: 26, y: 18 }, { x: 24, y: 20 },
-    { x: 9, y: 4 }, { x: 21, y: 4 }, { x: 10, y: 20 }, { x: 20, y: 20 },
+    { x: 1, y: 2 }, { x: 1, y: 5 }, { x: 9, y: 2 }, { x: 10, y: 3 },
+    { x: 20, y: 2 }, { x: 28, y: 2 }, { x: 28, y: 5 },
+    { x: 1, y: 12 }, { x: 2, y: 14 }, { x: 28, y: 11 }, { x: 27, y: 14 },
+    { x: 1, y: 19 }, { x: 1, y: 22 }, { x: 8, y: 22 },
+    { x: 21, y: 22 }, { x: 28, y: 19 }, { x: 28, y: 22 },
   ];
   for (const t of decoTrees) tiles[t.y][t.x] = WorldTileKind.Tree;
+
+  const solidGrid = buildSolidGrid(tiles);
+  for (const s of collectHavenfallSolidTiles()) {
+    if (s.y >= 0 && s.y < cfg.rows && s.x >= 0 && s.x < cfg.cols) {
+      solidGrid[s.y][s.x] = true;
+    }
+  }
 
   return {
     mapId: `town_${Date.now()}`,
@@ -53,7 +76,7 @@ function generateTown(): WorldMapData {
     cols: cfg.cols,
     rows: cfg.rows,
     tiles,
-    solidGrid: buildSolidGrid(tiles),
+    solidGrid,
     biomeIndex: 0,
     biomeId: 'emerald_forest',
     pathCoords: collectPathCoords(tiles),

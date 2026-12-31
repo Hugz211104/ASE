@@ -66,9 +66,15 @@ export class BootScene extends Phaser.Scene {
     registerWave1Animations(this);
     registerItemTextureManager(this.textures);
 
-    if (typeof window !== 'undefined' && window.location.search.includes('preview=wave1')) {
-      this.scene.start('AssetPreviewScene');
-      return;
+    if (typeof window !== 'undefined') {
+      if (window.location.search.includes('preview=havenfall')) {
+        this.scene.start('HavenfallPreviewScene');
+        return;
+      }
+      if (window.location.search.includes('preview=wave1')) {
+        this.scene.start('AssetPreviewScene');
+        return;
+      }
     }
     this.scene.start(SCENE_KEYS.title);
   }

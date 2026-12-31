@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { DEPTH, TEXTURE_KEYS, TILE_SIZE, WorldTileKind } from '../config/constants';
 import { BIOME_CONFIGS } from '../config/environmentConfig';
 import { WORLD_CONFIG } from '../config/worldConfig';
+import { renderHavenfallDistricts } from './HavenfallRenderer';
 import type { WorldMapData } from './WorldMapGenerator';
 
 export interface RenderedWorld {
@@ -222,6 +223,9 @@ export function renderWorld(scene: Phaser.Scene, map: WorldMapData): RenderedWor
   overlayProps.push(propsRt);
 
   spawnMedievalProps(scene, map, overlayProps);
+  if (map.zone === 'TOWN') {
+    renderHavenfallDistricts(scene, overlayProps);
+  }
 
   const wallGroup = buildMergedSolidColliders(scene, map);
   return { wallGroup, renderTexture: rt, overlayProps };

@@ -1,6 +1,6 @@
-# AETHER SPIRE — ASSET CREDITS & ATTRIBUTION LEDGER (AS-002.1)
+# AETHER SPIRE — ASSET CREDITS & ATTRIBUTION LEDGER (AS-005)
 
-> **Status:** No assets from this catalog have been downloaded or imported yet. Entries below reflect verified attribution requirements for Wave 1 and deferred `VERIFIED` packs.
+> **Status:** Wave 1 runtime assets (26 files, `2.44 MB`) were integrated in AS-003 (`9042f90`) and are active in AS-004 / AS-005 (`public/assets/external/`). No new external packs were downloaded in AS-005; Havenfall Town uses approved Wave 1 + existing generated assets and crisp pixel-aligned Phaser primitives. `RawAssets/` remains excluded from Git.
 
 ---
 

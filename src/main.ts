@@ -8,6 +8,7 @@ import { InventorySystem } from './items/InventorySystem';
 import { AssetPreviewScene } from './scenes/AssetPreviewScene';
 import { BootScene } from './scenes/BootScene';
 import { GameScene } from './scenes/GameScene';
+import { HavenfallPreviewScene } from './scenes/HavenfallPreviewScene';
 import { TitleScene } from './scenes/TitleScene';
 import { UIScene } from './scenes/UIScene';
 
@@ -67,7 +68,7 @@ const config: Phaser.Types.Core.GameConfig = {
       debug: false,
     },
   },
-  scene: [BootScene, TitleScene, GameScene, UIScene, AssetPreviewScene],
+  scene: [BootScene, TitleScene, GameScene, UIScene, AssetPreviewScene, HavenfallPreviewScene],
 };
 
 installMobileViewportGuards();
