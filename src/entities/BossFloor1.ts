@@ -108,7 +108,7 @@ export class BossFloor1 extends EnemyBase {
           this.visual.setFlipX(Math.cos(this.aimAngle) < 0);
           this.body.setVelocity(0, 0);
           this.stateTimerMs = cfg.cleave.windupMs / this.spd();
-          this.activeVfx?.spawnSectorTelegraph(this.hitboxCenterX, this.hitboxCenterY, this.aimAngle, cfg.cleave.range, cfg.cleave.arcDeg, this.stateTimerMs);
+          this.activeVfx?.spawnSectorTelegraph(this.hitboxCenterX, this.hitboxCenterY, this.aimAngle, cfg.cleave.range, cfg.cleave.arcDeg, this.stateTimerMs, this.theme.accentColor);
           AudioManager.playBossTelegraph();
         },
         onUpdate: (_c, dt) => { if ((this.stateTimerMs -= dt) <= 0) this.fsm.transition('CLEAVE_STRIKE'); },
@@ -265,6 +265,7 @@ export class BossFloor1 extends EnemyBase {
             this.hitboxCenterY + Math.sin(this.aimAngle) * dist,
             26,
             this.stateTimerMs,
+            this.theme.accentColor,
           );
           AudioManager.playBossTelegraph();
         },
@@ -378,7 +379,7 @@ export class BossFloor1 extends EnemyBase {
       this.pulseClock += deltaMs * 0.008;
       this.phase2Aura.clear();
       this.phase2Aura.setPosition(this.hitboxCenterX, this.hitboxCenterY);
-      this.phase2Aura.lineStyle(2.5, 0xff2a54, 0.65 + Math.sin(this.pulseClock) * 0.25);
+      this.phase2Aura.lineStyle(2.5, this.theme.accentColor, 0.65 + Math.sin(this.pulseClock) * 0.25);
       this.phase2Aura.strokeCircle(0, 0, 28 + Math.sin(this.pulseClock) * 3);
     }
   }

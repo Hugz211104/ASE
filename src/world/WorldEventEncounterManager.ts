@@ -59,13 +59,31 @@ export class WorldEventEncounterManager {
     const bx = (tile.tx + 0.5) * TILE_SIZE;
     const by = (tile.ty + 0.5) * TILE_SIZE;
 
-    const baseTheme = getBossThemeForFloor(this.floor + 2);
-    const eventTheme = {
-      ...baseTheme,
-      bossNameVi: `✦ ${def?.name ?? 'THỦ LĨNH SỰ KIỆN'}`,
-      accentColor: 0xc084fc,
-      phase2Tint: 0xe879f9,
-    };
+    const baseTheme = getBossThemeForFloor(this.floor);
+    const isTreant = active.definitionId === 'evt_deepwood_elite_hunt';
+    const isAlphaWolf = active.definitionId === 'evt_wolf_pack_hunt';
+    const eventTheme = isTreant
+      ? {
+          ...baseTheme,
+          bossNameVi: '✦ THỦ LĨNH TINH ANH CỔ THỤ',
+          bossTextureKey: 'w4_boss_ancient_treant',
+          accentColor: 0x22c55e,
+          phase2Tint: 0x86efac,
+        }
+      : isAlphaWolf
+        ? {
+            ...baseTheme,
+            bossNameVi: '✦ THỦ LĨNH SÓI HOANG SĂN ĐÊM',
+            bossTextureKey: 'w4_boss_alpha_wolf',
+            accentColor: 0x818cf8,
+            phase2Tint: 0xc4b5fd,
+          }
+        : {
+            ...baseTheme,
+            bossNameVi: `✦ ${def?.name ?? 'THỦ LĨNH SỰ KIỆN'}`,
+            accentColor: 0xc084fc,
+            phase2Tint: 0xe879f9,
+          };
 
     const hpScale = getEnemyHpScale(this.floor, this.playerAtk) * 0.65;
     const atkScale = getEnemyAtkScale(this.floor) * 0.85;
@@ -89,7 +107,7 @@ export class WorldEventEncounterManager {
     this.boss = new BossFloor1(this.scene, bx, by, hpScale, onDeath, atkScale, eventTheme);
     this.group.add(this.boss);
 
-    this.beacon = this.scene.add.circle(bx, by, 54, 0xc084fc, 0.14).setStrokeStyle(2.5, 0xfacc15, 0.78).setDepth(DEPTH.floor + 2);
+    this.beacon = this.scene.add.circle(bx, by, 54, eventTheme.accentColor, 0.16).setStrokeStyle(2.5, 0xfacc15, 0.82).setDepth(DEPTH.floor + 2);
     this.scene.tweens.add({
       targets: this.beacon,
       scale: { from: 0.9, to: 1.12 },

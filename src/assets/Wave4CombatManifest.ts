@@ -15,6 +15,8 @@ export const WAVE4_COMBAT_KEYS = {
   bossVoidArchon: 'w4_boss_void_archon',
   bossObsidianLancer: 'w4_boss_obsidian_lancer',
   bossBoneSovereign: 'w4_boss_bone_sovereign',
+  bossAncientTreant: 'w4_boss_ancient_treant',
+  bossAlphaWolf: 'w4_boss_alpha_wolf',
 } as const;
 
 export type Wave4CombatTextureKey = (typeof WAVE4_COMBAT_KEYS)[keyof typeof WAVE4_COMBAT_KEYS];
@@ -34,6 +36,8 @@ const WAVE4_COMBAT_IMAGES: ReadonlyArray<readonly [Wave4CombatTextureKey, string
   [WAVE4_COMBAT_KEYS.bossVoidArchon, 'assets/wave4/combat/boss_void_archon.png'],
   [WAVE4_COMBAT_KEYS.bossObsidianLancer, 'assets/wave4/combat/boss_obsidian_lancer.png'],
   [WAVE4_COMBAT_KEYS.bossBoneSovereign, 'assets/wave4/combat/boss_bone_sovereign.png'],
+  [WAVE4_COMBAT_KEYS.bossAncientTreant, 'assets/wave4/combat/boss_ancient_treant.png'],
+  [WAVE4_COMBAT_KEYS.bossAlphaWolf, 'assets/wave4/combat/boss_alpha_wolf.png'],
 ];
 
 export function preloadWave4CombatAssets(scene: Phaser.Scene): void {

@@ -259,7 +259,7 @@ export class PlayerActionController {
       arch.heavyImpact || isFinisher ? 1.16 : 1.09,
       arch.heavyImpact || isFinisher ? 0.9 : 0.95,
     );
-    host.spawnAttackKick(this.lockedAngle, arch.colors.slash);
+    host.spawnAttackKick(this.lockedAngle, this.getSlashColor(host, false));
     const lunge = step.lungeSpeed * arch.lungeMult;
     host.body.setVelocity(Math.cos(this.lockedAngle) * lunge, Math.sin(this.lockedAngle) * lunge);
     AudioManager.playWeaponSlash(wt, this.comboStep, isFinisher);
@@ -484,7 +484,6 @@ export class PlayerActionController {
 
   enterDash(host: PlayerActionHost): void {
     const cfg = BALANCE.dash;
-    const arch = WEAPON_ARCHETYPES[host.getMainWeaponType()];
     this.stateTimerMs = cfg.durationMs;
     this.afterimageTimerMs = 0;
     this.lockedAngle = host.getMoveAngle();
@@ -492,7 +491,7 @@ export class PlayerActionController {
     host.body.setVelocity(Math.cos(this.lockedAngle) * cfg.speed, Math.sin(this.lockedAngle) * cfg.speed);
     host.visual.setAlpha(0.75);
     this.vfx.spawnDustPuff(host.body.center.x, host.body.center.y + 4, 6);
-    this.vfx.spawnShockwave(host.body.center.x, host.body.center.y, 1.6, arch.colors.slash, 170, 9);
+    this.vfx.spawnShockwave(host.body.center.x, host.body.center.y, 1.6, this.getSlashColor(host, false), 170, 9);
     // Legendary Aspect: Tempest Blink — Dashing zaps nearby enemies!
     if (host.hasAspect('tempest_dash')) {
       const zapHits = new Set<number>();
@@ -511,7 +510,7 @@ export class PlayerActionController {
     this.afterimageTimerMs -= dt;
     if (this.afterimageTimerMs <= 0) {
       this.afterimageTimerMs = BALANCE.dash.afterimageIntervalMs;
-      const col = WEAPON_ARCHETYPES[host.getMainWeaponType()].colors.slash;
+      const col = this.getSlashColor(host, false);
       this.vfx.spawnAfterimage(host.x, host.y, TEXTURE_KEYS.player, host.visual.flipX, col);
     }
     if (this.stateTimerMs <= 0) host.finishAction();
