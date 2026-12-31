@@ -1,7 +1,8 @@
 import { REGION_IDS, type RegionPersistentState } from '../RegionTypes';
 import { deriveRegionSeed } from '../RegionRegistry';
+import { createInitialClockState, type WorldClockState } from '../WorldClock';
 
-export const WORLD_SCHEMA_VERSION = 3;
+export const WORLD_SCHEMA_VERSION = 4;
 
 export interface WorldSaveMetadata {
   saveId: string;
@@ -32,6 +33,7 @@ export interface WorldSaveData {
   };
   regions: Record<string, RegionPersistentState>;
   progression: WorldProgressionState;
+  clock?: WorldClockState;
 }
 
 export function createEmptyRegionState(
@@ -83,5 +85,6 @@ export function createInitialWorldSaveData(worldSeed: number, now = Date.now()):
       totalDiscoveries: 1,
       totalUniqueDefeats: 0,
     },
+    clock: createInitialClockState(now),
   };
 }

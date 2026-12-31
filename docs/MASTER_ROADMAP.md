@@ -14,12 +14,13 @@
 - [x] **AS-005 — Havenfall Art Pass & Town Environment Design** (`b7b50ac`): 7-district layout (`havenfallLayout.ts`), `?preview=havenfall`, BFS reachability tests (**26/26 unit tests**).
 - [x] **AS-005.2 & AS-005.3 — Real Bitmap Pixel Art Overhaul (Havenfall V2)** (`6929b25`, `838c382`, `fca31f7`): 100% real pixel-art sprites replacing all primitive shapes, strict integer pixel scaling, `?preview=havenfall-v2`, 0 console errors.
 - [x] **AS-006 — Emerald Deepwood (Open World Forest Environment & Exploration Design)** (`0bab50e`, `0b097e5`): 6 handcrafted areas & 3 reconnecting routes on `64×64` Field T1, `?preview=emerald-deepwood`, **29/29 unit tests**.
-- [x] **AS-007 — Persistent World Foundation**: `RegionRegistry`, `WorldStateStore`, `WorldManager`, atomic `SaveSystem` v3 with `v1/v2 → v3` migration & backup recovery, Region persistence integration, **43/43 unit tests** (11 suites), **8/8 production browser smoke tests** (0 console errors).
+- [x] **AS-007 — Persistent World Foundation** (`84d49e8`): `RegionRegistry`, `WorldStateStore`, `WorldManager`, atomic `SaveSystem` v3, **43/43 unit tests** (11 suites), **8/8 production browser smoke tests**.
+- [x] **AS-008 — World Clock & Living NPC Schedule System**: `WorldClock.ts` (integer minutes, 12h bounded offline catch-up, `#as-world-clock` HUD), Save Schema v4 migration, 4 Havenfall NPC schedules & waypoint walker (`TownScheduleNpc.ts`), **53/53 unit tests** (15 suites), **8/8 production browser smoke tests** (0 console errors).
 
 ---
 
-## Upcoming Phases (Awaiting Developer Approval of AS-007)
-- [ ] **AS-008 — WorldClock, NPC Schedule & Offline Simulation** *(awaiting developer approval)*
+## Upcoming Phases (Awaiting Developer Approval of AS-008)
+- [ ] **AS-009 — Monster Ecology & Habitat Simulation** *(awaiting developer approval)*
 - [ ] **Phase 1 — Combat & Gameplay Overhaul**
 - [ ] **Phase 2 — World, Encounters & Boss Depth**
 - [ ] **Phase 3 — Progression, Crafting & Endgame Loop**

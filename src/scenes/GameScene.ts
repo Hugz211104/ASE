@@ -19,6 +19,7 @@ import { rollEnemyDrops, rollGearItem } from '../items/ItemGenerator';
 import { LootDropManager } from '../items/LootDropManager';
 import { AmbientVfxManager } from '../world/AmbientVfxManager';
 import { WeatherSystem } from '../world/WeatherSystem';
+import { dayPhaseToEnvironmentTime } from '../world/WorldClock';
 import { WorldManager } from '../world/WorldManager';
 import { ZoneManager } from '../world/ZoneManager';
 
@@ -36,6 +37,7 @@ export class GameScene extends Phaser.Scene {
   private hitstopPaused = false;
   private cleanedUp = false;
   private leavingToTitle = false;
+  private unsubClockPhase?: () => void;
 
   private readonly onTravel = (payload: TravelPayload): void => {
     this.teleport.cancel(false);
@@ -250,6 +252,12 @@ export class GameScene extends Phaser.Scene {
     EventBus.on('world:respawn_town', this.onRespawnTown);
     EventBus.on('world:save_and_title', this.onSaveAndTitle);
     EventBus.on('inventory:changed', this.onInventoryChanged);
+    this.unsubClockPhase = WorldManager.clock.onPhaseChange((phase) => {
+      const nextTime = dayPhaseToEnvironmentTime(phase);
+      const env = { ...this.zones.environment, timeOfDay: nextTime };
+      this.weather?.configure(env, this.zones.zone, this.zones.worldWidth, this.zones.worldHeight);
+      this.ambientVfx?.configure(this.zones.zone, env, this.zones.worldWidth, this.zones.worldHeight);
+    });
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.cleanup, this);
   }
 
@@ -280,6 +288,7 @@ export class GameScene extends Phaser.Scene {
       return;
     }
     if (this.hitstopPaused) { this.physics.world.resume(); this.hitstopPaused = false; }
+    WorldManager.clock.tickRealMs(dt);
     this.player.update(dt);
     this.teleport.update(dt, this.player);
     this.zones.update(dt, this.player);
@@ -297,6 +306,8 @@ export class GameScene extends Phaser.Scene {
     EventBus.off('world:respawn_town', this.onRespawnTown);
     EventBus.off('world:save_and_title', this.onSaveAndTitle);
     EventBus.off('inventory:changed', this.onInventoryChanged);
+    this.unsubClockPhase?.();
+    this.unsubClockPhase = undefined;
     BgmSynth.stop();
     this.ambientAudio?.destroy();
     this.ambientVfx?.destroy();

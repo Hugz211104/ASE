@@ -14,8 +14,10 @@ import { BossFloor2 } from '../entities/BossFloor2';
 import type { EnemyBase } from '../entities/EnemyBase';
 import { BlacksmithNpc, HealingFountain, WorldPortal, type WorldInteractable } from '../entities/NpcEntity';
 import type { Player } from '../entities/Player';
+import { TownScheduleNpc } from '../entities/TownScheduleNpc';
 import { CampSpawner } from './CampSpawner';
 import { HarvestManager, type HarvestKind } from './HarvestManager';
+import { dayPhaseToEnvironmentTime } from './WorldClock';
 import { WorldManager } from './WorldManager';
 import { generateWorldMap, type WorldMapData } from './WorldMapGenerator';
 import { renderWorld, type RenderedWorld } from './WorldRenderer';
@@ -94,6 +96,8 @@ export class ZoneManager {
 
   get currentHarvest(): HarvestManager | undefined { return this.harvest; }
   get isTransitioning(): boolean { return this.transitioning; }
+  get worldWidth(): number { return this.currentWorldW; }
+  get worldHeight(): number { return this.currentWorldH; }
   attach(player: Player, callbacks: ZoneCallbacks): void { this.player = player; this.callbacks = callbacks; }
   getEnemies(): readonly EnemyBase[] {
     if (this.boss?.alive) return [this.boss];
@@ -167,7 +171,8 @@ export class ZoneManager {
     this.clearZone();
     this.zone = zone; this.floor = Math.max(1, floor);
     this.bossTriggered = false; this.bossCleared = false;
-    this.environment = rollRandomEnvironment(this.floor, zone, envOverride);
+    const clockTimeOfDay = dayPhaseToEnvironmentTime(WorldManager.clock.getCurrentPhase());
+    this.environment = rollRandomEnvironment(this.floor, zone, { timeOfDay: clockTimeOfDay, ...envOverride });
     const regionCtx = WorldManager.enterZone(zone, this.floor);
     this.map = generateWorldMap(zone, this.floor, this.environment.biomeId, regionCtx?.state.regionSeed);
     this.exploredGrid = zone === 'FIELD' ? new Uint8Array(this.map.cols * this.map.rows) : undefined;
@@ -187,9 +192,13 @@ export class ZoneManager {
       const town = WORLD_CONFIG.town;
       const sp = spawnKey === 'north' ? town.spawnFromNorth : town.spawnCenter;
       spawnX = (sp.tx + 0.5) * TILE_SIZE; spawnY = (sp.ty + 0.5) * TILE_SIZE;
+      WorldManager.npcSchedules.reconcileAllForClock(WorldManager.clock.getMinuteOfDay(), true);
       this.interactables.push(
         new HealingFountain(this.scene, town.fountain.tx, town.fountain.ty),
         new BlacksmithNpc(this.scene, town.blacksmith.tx, town.blacksmith.ty, town.blacksmith.anvilTx, town.blacksmith.anvilTy, () => EventBus.emit('ui:open_blacksmith', {})),
+        new TownScheduleNpc(this.scene, 'npc_guild_receptionist'),
+        new TownScheduleNpc(this.scene, 'npc_innkeeper'),
+        new TownScheduleNpc(this.scene, 'npc_town_guard'),
         new WorldPortal(this.scene, town.teleportGate.tx, town.teleportGate.ty, t('portal.floor_select'), 0x38bdf8, () => EventBus.emit('ui:open_floor_select', {})),
         new WorldPortal(this.scene, 15, town.northExit.ty, t('portal.to_field', { floor: this.floor }), 0x86efac, () => this.loadZone('FIELD', this.floor, 'south'), true, true),
       );
@@ -335,6 +344,9 @@ export class ZoneManager {
   }
 
   update(deltaMs: number, player: Player): void {
+    if (this.zone === 'TOWN' && this.map) {
+      WorldManager.npcSchedules.stepMovement(deltaMs, 'havenfall', this.map.solidGrid);
+    }
     for (const i of this.interactables) i.update(deltaMs, player);
     this.camps?.update(deltaMs, player, this.combat);
     this.harvest?.update(deltaMs, player);

@@ -1,6 +1,7 @@
 import type { SaveSnapshot } from '../../items/ItemTypes';
 import { RegionRegistry } from '../RegionRegistry';
 import { REGION_IDS } from '../RegionTypes';
+import { createInitialClockState } from '../WorldClock';
 import {
   WORLD_SCHEMA_VERSION,
   createInitialWorldSaveData,
@@ -49,13 +50,35 @@ export function migrateSaveSnapshot(raw: unknown, now = Date.now()): MigrationRe
     };
   }
 
-  // Already v3 with valid worldState -> idempotent pass-through (zero duplicate migration)
-  if (parsed.version === WORLD_SCHEMA_VERSION && parsed.worldState) {
+  // Already current version (v4) with valid worldState & clock -> idempotent pass-through
+  if (parsed.version === WORLD_SCHEMA_VERSION && parsed.worldState && parsed.worldState.clock) {
     const check = validateSaveSnapshot(parsed);
     if (!check.ok) {
       return { status: 'corrupt', snapshot: null, error: check.errors.join(' ') };
     }
     return { status: 'ok', snapshot: parsed as SaveSnapshot };
+  }
+
+  // Migrate v3 -> v4 cleanly while preserving 100% of existing worldState, regions & worldSeed
+  if (parsed.version === 3 && parsed.worldState) {
+    const v3Check = validateSaveSnapshot(parsed);
+    if (!v3Check.ok) {
+      return { status: 'corrupt', snapshot: null, error: v3Check.errors.join(' ') };
+    }
+    const upgradedWorld: WorldSaveData = {
+      ...parsed.worldState,
+      schemaVersion: WORLD_SCHEMA_VERSION,
+      clock: parsed.worldState.clock ?? createInitialClockState(now),
+    };
+    return {
+      status: 'migrated',
+      migratedFromVersion: 3,
+      snapshot: {
+        ...(parsed as SaveSnapshot),
+        version: WORLD_SCHEMA_VERSION,
+        worldState: upgradedWorld,
+      },
+    };
   }
 
   // Validate required legacy fields before migrating

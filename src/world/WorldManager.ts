@@ -1,6 +1,8 @@
 import { RegionRegistry, type RegionRegistryStore } from './RegionRegistry';
 import { REGION_IDS, type RegionDefinition, type RegionPersistentState } from './RegionTypes';
+import { WorldClockController, type OfflineAdvanceResult } from './WorldClock';
 import { WorldStateStore, type WorldStateChangeEvent } from './WorldStateStore';
+import { NpcScheduleManager } from './npc/NpcScheduleManager';
 import type { WorldSaveData } from './persistence/WorldSaveSchema';
 
 export type WorldLifecycleState = 'UNINITIALIZED' | 'INITIALIZING' | 'READY' | 'SAVING' | 'DISPOSED';
@@ -13,39 +15,58 @@ export type WorldLifecycleState = 'UNINITIALIZED' | 'INITIALIZING' | 'READY' | '
 export class WorldManagerController {
   private lifecycle: WorldLifecycleState = 'UNINITIALIZED';
   private activeRegionId: string = REGION_IDS.havenfall;
+  private lastOfflineResult: OfflineAdvanceResult | null = null;
   readonly store: WorldStateStore;
+  readonly clock: WorldClockController;
+  readonly npcSchedules: NpcScheduleManager;
 
   constructor(private readonly registry: RegionRegistryStore = RegionRegistry) {
     this.store = new WorldStateStore(registry);
+    this.clock = new WorldClockController();
+    this.npcSchedules = new NpcScheduleManager();
+    this.clock.onMinuteTick((view) => {
+      this.npcSchedules.reconcileAllForClock(view.minuteOfDay, false);
+    });
   }
 
   get state(): WorldLifecycleState { return this.lifecycle; }
   get currentRegionId(): string { return this.activeRegionId; }
   get isReady(): boolean { return this.lifecycle === 'READY' || this.lifecycle === 'SAVING'; }
+  get lastOfflineAdvance(): OfflineAdvanceResult | null { return this.lastOfflineResult; }
 
   getCurrentRegionDefinition(): RegionDefinition | undefined {
     return this.registry.get(this.activeRegionId);
   }
 
   /** Idempotent initialization: safe to call repeatedly across scene restarts. */
-  initializeNewWorld(seed = Date.now()): WorldSaveData {
+  initializeNewWorld(seed = Date.now(), nowWallMs = Date.now()): WorldSaveData {
     this.lifecycle = 'INITIALIZING';
     const snap = this.store.createNewWorld(seed);
+    this.clock.reset(nowWallMs);
+    this.lastOfflineResult = null;
+    this.npcSchedules.reconcileAllForClock(this.clock.getMinuteOfDay(), true);
     this.activeRegionId = snap.playerLocation.regionId;
     this.lifecycle = 'READY';
     return snap;
   }
 
-  /** Restores persistent world state from validated SaveSnapshot.worldState. */
-  hydrateFromSave(worldData?: WorldSaveData | null): WorldSaveData {
+  /** Restores persistent world state from validated SaveSnapshot.worldState and runs bounded offline time. */
+  hydrateFromSave(worldData?: WorldSaveData | null, nowWallMs = Date.now()): WorldSaveData {
     if (!worldData) {
       if (this.isReady && this.store.isInitialized) {
         return this.store.getWorldSnapshot();
       }
-      return this.initializeNewWorld();
+      return this.initializeNewWorld(nowWallMs, nowWallMs);
     }
     this.lifecycle = 'INITIALIZING';
     this.store.hydrateFromSave(worldData);
+    if (worldData.clock) {
+      this.lastOfflineResult = this.clock.restore(worldData.clock, nowWallMs);
+    } else {
+      this.clock.reset(nowWallMs);
+      this.lastOfflineResult = null;
+    }
+    this.npcSchedules.reconcileAllForClock(this.clock.getMinuteOfDay(), true);
     const resolved = this.registry.resolveRegionId(worldData.playerLocation.regionId) ?? REGION_IDS.havenfall;
     this.activeRegionId = resolved;
     this.lifecycle = 'READY';
@@ -147,6 +168,7 @@ export class WorldManagerController {
     this.lifecycle = 'SAVING';
     try {
       const snap = this.store.getWorldSnapshot();
+      snap.clock = this.clock.serialize();
       this.store.clearDirty();
       return snap;
     } finally {

@@ -39,4 +39,9 @@
   - Implemented `WorldSaveSchema.ts`, `WorldSaveValidator.ts`, `WorldSaveMigration.ts` (idempotent `v1/v2 → v3` migration preserving all player progression & `openedChests`), and upgraded `SaveSystem.ts` to atomic `_tmp` + `_backup` writes with backup recovery and no silent wipe on corrupt/future saves.
   - Integrated Region persistence into `TitleScene.ts`, `ZoneManager.ts` (deterministic `regionSeed`, container persistence, POI discovery), and `GameScene.ts` (containers, resources, unique enemies, unlocked paths).
   - Verified: `typecheck` PASS, **43/43 unit tests PASS** (11 suites, +5 new AS-007 suites), `build` PASS, **8/8 production browser smoke test checkpoints PASS** (0 console errors, 0 failed HTTP requests).
-- [ ] **AS-008 (Next)** — Awaiting developer approval of AS-007 before proceeding.
+- [x] **AS-008 — World Clock & Living NPC Schedule System (Save Schema v4)**
+  - Implemented Phaser-independent authoritative `WorldClock.ts` (integer minutes, `1 real min = 5 game min`, Dawn/Day/Sunset/Night, pause/resume, bounded 12h offline advancement) owned by `WorldManager.ts`, with HUD pill `#as-world-clock` in `UIScene.ts` and live day/night phase sync in `GameScene.ts` / `ZoneManager.ts`.
+  - Upgraded persistence to Save Schema **v4** (`v1/v2/v3 → v4` migration, clock validation, corrupt clock rejection).
+  - Created 4 authored, collision-validated 24h Havenfall NPC schedules (`NpcScheduleDefinitions.ts`, `NpcScheduleValidator.ts`, `NpcScheduleManager.ts`, `TownScheduleNpc.ts`) for Blacksmith, Guild Receptionist, Innkeeper, and Town Guard with waypoint walking, interaction pause/resume, and offline position reconciliation.
+  - Verified: `typecheck` PASS, **53/53 unit tests PASS** (15 suites, +4 new AS-008 suites), `build` PASS, **8/8 production browser smoke test checkpoints PASS** (0 console errors, 0 failed HTTP requests).
+- [ ] **AS-009 (Next)** — Awaiting developer approval of AS-008 before proceeding.

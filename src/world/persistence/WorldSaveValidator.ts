@@ -77,6 +77,25 @@ export function validateWorldSaveData(raw: unknown): ValidationResult {
       if (!res.ok) errors.push(...res.errors.map((e) => `regions.${key}: ${e}`));
     }
   }
+  if (w.clock !== undefined) {
+    if (!isPlainObject(w.clock)) {
+      errors.push('Invalid clock object.');
+    } else {
+      const c = w.clock as Record<string, unknown>;
+      if (typeof c.dayIndex !== 'number' || !Number.isFinite(c.dayIndex) || c.dayIndex < 1) {
+        errors.push('Invalid clock.dayIndex.');
+      }
+      if (typeof c.minuteOfDay !== 'number' || !Number.isFinite(c.minuteOfDay) || c.minuteOfDay < 0 || c.minuteOfDay >= 1440) {
+        errors.push('Invalid clock.minuteOfDay.');
+      }
+      if (typeof c.totalGameMinutes !== 'number' || !Number.isFinite(c.totalGameMinutes) || c.totalGameMinutes < 0) {
+        errors.push('Invalid clock.totalGameMinutes.');
+      }
+      if (typeof c.timeScale !== 'number' || !Number.isFinite(c.timeScale) || c.timeScale <= 0) {
+        errors.push('Invalid clock.timeScale.');
+      }
+    }
+  }
   return { ok: errors.length === 0, errors };
 }
 

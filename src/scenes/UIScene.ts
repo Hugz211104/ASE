@@ -13,11 +13,14 @@ import { SaoHud } from '../ui/SaoHud';
 import { SaoOverlays } from '../ui/SaoOverlays';
 import { getUiLayer } from '../ui/UiDom';
 import { WorldMinimap } from '../ui/WorldMinimap';
+import { WorldManager } from '../world/WorldManager';
 
 export class UIScene extends Phaser.Scene {
   private minimap!: WorldMinimap;
   private toastEl!: HTMLDivElement;
   private controlsEl!: HTMLDivElement;
+  private clockEl!: HTMLDivElement;
+  private unsubClockTick?: () => void;
   private saoHud!: SaoHud;
   private overlays!: SaoOverlays;
   private inventoryOverlay!: InventoryOverlay;
@@ -60,7 +63,17 @@ export class UIScene extends Phaser.Scene {
     this.toastEl = document.createElement('div');
     this.toastEl.className = 'as-toast';
     this.toastEl.style.opacity = '0';
-    layer.append(this.controlsEl, this.toastEl);
+
+    this.clockEl = document.createElement('div');
+    this.clockEl.id = 'as-world-clock';
+    this.clockEl.style.cssText =
+      'position:absolute;top:10px;left:50%;transform:translateX(-50%);background:rgba(13,18,34,0.88);border:1.5px solid #d4a34a;border-radius:4px;padding:3px 10px;font-size:12px;font-weight:700;color:#fef3c7;letter-spacing:0.8px;text-shadow:1px 1px 0 #120a24;pointer-events:none;white-space:nowrap;';
+    this.clockEl.textContent = WorldManager.clock.getHudLabel();
+    this.unsubClockTick = WorldManager.clock.onMinuteTick(() => {
+      if (this.clockEl) this.clockEl.textContent = WorldManager.clock.getHudLabel();
+    });
+
+    layer.append(this.controlsEl, this.toastEl, this.clockEl);
 
     window.addEventListener('keydown', this.onTabPrevent);
     this.input.keyboard?.on('keydown-ESC', this.handleEscKey, this);
@@ -185,6 +198,7 @@ export class UIScene extends Phaser.Scene {
   private setGamePaused(paused: boolean): void {
     this.mobileControls.setModalHidden(paused || this.overlays.isGameOver);
     if (paused) {
+      WorldManager.clock.pause();
       this.scene.pause(SCENE_KEYS.game);
       AudioManager.setPaused(true);
       BgmSynth.setPaused(true);
@@ -192,6 +206,7 @@ export class UIScene extends Phaser.Scene {
     } else {
       AudioManager.setPaused(false);
       BgmSynth.setPaused(false);
+      WorldManager.clock.resume();
       this.scene.resume(SCENE_KEYS.game);
       AudioManager.playUiClick();
     }
@@ -267,8 +282,12 @@ export class UIScene extends Phaser.Scene {
     EventBus.off('ui:toast', this.handleToastEvent, this);
     EventBus.off('ui:interact_hint', this.handleInteractHint, this);
     if (this.toastTimer) window.clearTimeout(this.toastTimer);
+    this.unsubClockTick?.();
+    this.unsubClockTick = undefined;
+    WorldManager.clock.resume();
     this.controlsEl.remove();
     this.toastEl.remove();
+    this.clockEl?.remove();
     this.mobileControls.destroy();
     this.inventoryOverlay.destroy(); this.blacksmithOverlay.destroy(); this.floorSelectOverlay.destroy();
     this.minimap.destroy(); this.saoHud.destroy(); this.overlays.destroy();
