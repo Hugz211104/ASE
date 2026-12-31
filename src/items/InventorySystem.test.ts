@@ -185,11 +185,19 @@ describe('InventorySystem & Economy Logic', () => {
     InventorySystem.addGearToBag(katana);
     InventorySystem.addGearToBag(boots);
 
-    // Equip a mainHand-rolled weapon directly into offHand!
-    expect(InventorySystem.equipFromBag('k1', 'offHand').ok).toBe(true);
-    expect(InventorySystem.equipped.offHand?.id).toBe('k1');
-    expect(InventorySystem.swapWeaponHands()).toBe(true);
+    // Class weapon lock rejects off-class katana on longsword class; switching to katana class auto-equips k1 & allows k2 in offHand!
+    expect(InventorySystem.equipFromBag('k1', 'offHand').ok).toBe(false);
+    InventorySystem.switchHeroClass('katana');
     expect(InventorySystem.equipped.mainHand?.id).toBe('k1');
+    const katana2: GearItem = {
+      id: 'k2', name: 'Moonlit Blade', slot: 'mainHand', rarity: 'rare', floor: 1, upgradeLevel: 0, oreSpent: 0,
+      weaponType: 'katana', hasSocket: true, stats: { atk: 16 },
+    };
+    InventorySystem.addGearToBag(katana2);
+    expect(InventorySystem.equipFromBag('k2', 'offHand').ok).toBe(true);
+    expect(InventorySystem.equipped.offHand?.id).toBe('k2');
+    expect(InventorySystem.swapWeaponHands()).toBe(true);
+    expect(InventorySystem.equipped.mainHand?.id).toBe('k2');
 
     expect(InventorySystem.equipFromBag('b1').ok).toBe(true);
     expect(InventorySystem.equipped.boots?.id).toBe('b1');
@@ -313,24 +321,27 @@ describe('InventorySystem & Economy Logic', () => {
     });
     expect(InventorySystem.equipActiveSkill('fireball_volley')).toBe(false);
 
-    InventorySystem.addSkillScroll('fireball_volley', 2);
-    InventorySystem.addSkillScroll('healing_sanctuary', 1);
-    InventorySystem.addSkillScroll('solar_laser_beam', 1);
-    expect(InventorySystem.getTotalScrollCount()).toBe(4);
+    InventorySystem.addSkillScroll('fireball_volley', 1);
+    expect(InventorySystem.useSkillScroll('fireball_volley').ok).toBe(false); // Locked to Bow/Staff classes
 
-    // First scroll learns & auto-equips to Q
-    const learnRes = InventorySystem.useSkillScroll('fireball_volley');
+    InventorySystem.addSkillScroll('whirlwind_tempest', 2);
+    InventorySystem.addSkillScroll('healing_sanctuary', 1);
+    InventorySystem.addSkillScroll('judgement_of_heaven', 1);
+    expect(InventorySystem.getTotalScrollCount()).toBe(5);
+
+    // First class-compatible scroll learns & auto-equips to Q
+    const learnRes = InventorySystem.useSkillScroll('whirlwind_tempest');
     expect(learnRes).toEqual({ ok: true, learned: true, newRank: 1 });
-    expect(InventorySystem.equippedSkills.q).toBe('fireball_volley');
-    expect(InventorySystem.getSkillRank('fireball_volley')).toBe(1);
+    expect(InventorySystem.equippedSkills.q).toBe('whirlwind_tempest');
+    expect(InventorySystem.getSkillRank('whirlwind_tempest')).toBe(1);
 
     // Second scroll upgrades rank 1 -> 2
-    const upRes = InventorySystem.useSkillScroll('fireball_volley');
+    const upRes = InventorySystem.useSkillScroll('whirlwind_tempest');
     expect(upRes).toEqual({ ok: true, learned: false, newRank: 2 });
-    expect(InventorySystem.getSkillRank('fireball_volley')).toBe(2);
-    expect(InventorySystem.getTotalScrollCount()).toBe(2);
+    expect(InventorySystem.getSkillRank('whirlwind_tempest')).toBe(2);
+    expect(InventorySystem.getTotalScrollCount()).toBe(3);
 
-    // Learn E & R magic scrolls too
+    // Learn E magic scroll too
     expect(InventorySystem.useSkillScroll('healing_sanctuary').learned).toBe(true);
     expect(InventorySystem.equippedSkills.e).toBe('healing_sanctuary');
 
@@ -338,14 +349,14 @@ describe('InventorySystem & Economy Logic', () => {
     expect(InventorySystem.equipActiveSkill('gale_dash')).toBe(true);
     const snap = InventorySystem.toSnapshot();
     InventorySystem.initNewGame();
-    expect(InventorySystem.learnedSkills.has('fireball_volley')).toBe(false);
+    expect(InventorySystem.learnedSkills.has('whirlwind_tempest')).toBe(false);
     expect(InventorySystem.loadSnapshot(snap)).toBe(false);
-    expect(InventorySystem.learnedSkills.has('fireball_volley')).toBe(true);
+    expect(InventorySystem.learnedSkills.has('whirlwind_tempest')).toBe(true);
     expect(InventorySystem.learnedSkills.has('healing_sanctuary')).toBe(true);
-    expect(InventorySystem.getSkillRank('fireball_volley')).toBe(2);
+    expect(InventorySystem.getSkillRank('whirlwind_tempest')).toBe(2);
     expect(InventorySystem.equippedSkills.q).toBe('gale_dash');
     expect(InventorySystem.equippedSkills.e).toBe('healing_sanctuary');
-    expect(InventorySystem.skillScrolls.solar_laser_beam).toBe(1);
+    expect(InventorySystem.skillScrolls.judgement_of_heaven).toBe(1);
   });
 
   it('handles MobileInput virtual joystick deadzone, clamping, action queue, and clean reset', () => {

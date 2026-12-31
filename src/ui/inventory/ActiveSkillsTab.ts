@@ -1,3 +1,4 @@
+import { getHeroClass, isSkillAllowedForClass } from '../../config/heroClasses';
 import {
   ALL_ACTIVE_SKILLS,
   MAX_SKILL_RANK,
@@ -13,7 +14,16 @@ import { escHtml } from '../UiDom';
 
 export function renderSkillsTabHtml(): string {
   const isVi = I18n.getLang() === 'vi';
+  const heroCls = getHeroClass(InventorySystem.heroClass);
   const cdrMult = 1 - Math.max(0, Math.min(0.55, InventorySystem.getComputedStats().cdr));
+  const classBannerHtml = `
+    <div class="as-scroll-strip" style="border-color:${heroCls.accentCss};background:rgba(15,12,32,0.92)">
+      <img src="${heroCls.portraitUrl}" alt="" style="width:32px;height:32px;object-fit:contain;image-rendering:pixelated;border:1px solid ${heroCls.accentCss};background:#120d22" />
+      <div style="flex:1;min-width:0">
+        <div style="font-size:12px;font-weight:800;color:${heroCls.accentCss}">CÂY KỸ NĂNG: ${escHtml(isVi ? heroCls.nameVi : heroCls.nameEn)} • KHÓA VŨ KHÍ [${escHtml(heroCls.weaponLabelVi)}]</div>
+        <div style="font-size:10.5px;color:#e2d9f3">${escHtml(heroCls.masteryVi)}</div>
+      </div>
+    </div>`;
   const slots: Array<{ key: SkillSlotKey; title: string; accent: string }> = [
     { key: 'q', title: isVi ? 'Ô [Q] — ĐỘT KÍCH / CƠ ĐỘNG' : 'SLOT [Q] — MOBILITY / STRIKE', accent: '#38bdf8' },
     { key: 'e', title: isVi ? 'Ô [E] — DIỆN RỘNG / KHỐNG CHẾ' : 'SLOT [E] — AOE / CONTROL', accent: '#f97316' },
@@ -66,7 +76,7 @@ export function renderSkillsTabHtml(): string {
        </div>`;
 
   const colsHtml = slots.map(({ key, title, accent }) => {
-    const cards = ALL_ACTIVE_SKILLS.filter((s) => s.slot === key).map((s) => {
+    const cards = ALL_ACTIVE_SKILLS.filter((s) => s.slot === key && isSkillAllowedForClass(heroCls.id, s.id)).map((s) => {
       const learned = InventorySystem.learnedSkills.has(s.id);
       const equipped = InventorySystem.equippedSkills[key] === s.id;
       const rank = InventorySystem.getSkillRank(s.id);
@@ -127,6 +137,7 @@ export function renderSkillsTabHtml(): string {
 
   return `
     <div class="as-skill-shell">
+      ${classBannerHtml}
       <div class="as-skill-loadout">${loadoutHtml}</div>
       ${scrollStripHtml}
       <div class="as-skill-grid">${colsHtml}</div>

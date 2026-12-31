@@ -6,6 +6,7 @@ import type { CombatSystem } from '../combat/CombatSystem';
 import type { VfxManager } from '../combat/VfxManager';
 import { SHRINE_CONFIG, type ShrineKind } from '../config/arpgConfig';
 import { BALANCE } from '../config/balance';
+import { getHeroClass } from '../config/heroClasses';
 import { computeYDepth, DEPTH, TEXTURE_KEYS, type PlayerState, type ZoneId } from '../config/constants';
 import type { ElementType } from '../config/elementConfig';
 import { getSkillRankCdMult, SKILLS_BY_ID, type SkillSlotKey } from '../config/skillsConfig';
@@ -149,6 +150,9 @@ export class Player extends Phaser.GameObjects.Container implements PlayerAction
   }
 
   syncWeaponVisuals(mainHand: GearItem | null, offHand: GearItem | null): void {
+    const cls = getHeroClass(InventorySystem.heroClass);
+    const heroTex = this.scene.textures.exists(cls.spriteKey) ? cls.spriteKey : TEXTURE_KEYS.player;
+    if (this.visual.texture.key !== heroTex) this.visual.setTexture(heroTex);
     if (mainHand) {
       const wt = getItemWeaponType(mainHand);
       const arch = WEAPON_ARCHETYPES[wt];

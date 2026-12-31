@@ -33,6 +33,7 @@ import {
 } from './ItemTypes';
 
 export interface InventoryPersistState {
+  heroClass: WeaponType;
   currentFloor: number;
   maxUnlockedFloor: number;
   dualBladesUnlocked: boolean;
@@ -129,6 +130,11 @@ export function applySnapshotToState(state: InventoryPersistState, snap: SaveSna
   const rawBag = Array.isArray(snap.bag) ? snap.bag : [];
   const cleanBag = rawBag.map(sanitizeGearItem).filter((x): x is GearItem => x !== null).slice(0, ITEMS_CONFIG.maxBagSize);
 
+  const inferredClass: WeaponType =
+    typeof snap.heroClass === 'string' && VALID_WEAPON_TYPES.has(snap.heroClass)
+      ? (snap.heroClass as WeaponType)
+      : (mainHand?.weaponType ?? 'longsword');
+  state.heroClass = inferredClass;
   state.currentFloor = Math.max(1, Number(snap.currentFloor) || 1);
   state.maxUnlockedFloor = Math.max(1, Number(snap.maxUnlockedFloor) || 1);
   state.dualBladesUnlocked = Boolean(snap.dualBladesUnlocked);
@@ -204,6 +210,7 @@ export function applySnapshotToState(state: InventoryPersistState, snap: SaveSna
 export function buildSnapshotFromState(state: InventoryPersistState): SaveSnapshot {
   return {
     version: SAVE_VERSION,
+    heroClass: state.heroClass,
     currentFloor: state.currentFloor,
     maxUnlockedFloor: state.maxUnlockedFloor,
     dualBladesUnlocked: state.dualBladesUnlocked,

@@ -173,6 +173,7 @@ export interface ComputedStats {
 
 export interface SaveSnapshot {
   version: number;
+  heroClass?: WeaponType;
   currentFloor: number;
   maxUnlockedFloor: number;
   dualBladesUnlocked: boolean;

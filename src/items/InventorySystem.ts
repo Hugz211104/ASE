@@ -1,5 +1,6 @@
 import { TALENT_BY_ID, TALENT_NODES, xpRequiredForLevel } from '../config/arpgConfig';
 import { BALANCE } from '../config/balance';
+import { getHeroClass, isSkillAllowedForClass, isWeaponAllowedForClass, type HeroClassId } from '../config/heroClasses';
 import { ITEMS_CONFIG, MATERIAL_META } from '../config/itemsConfig';
 import {
   BOSS_DROP_SKILL_IDS,
@@ -42,9 +43,10 @@ import {
   type TalentRanks,
   type WeaponType,
 } from './ItemTypes';
-import { computePlayerStats } from './StatCalculator';
+import { computePlayerStats, getItemWeaponType } from './StatCalculator';
 
 class InventoryStore {
+  heroClass: HeroClassId = 'longsword';
   currentFloor = 1;
   maxUnlockedFloor = 1;
   dualBladesUnlocked = false;
@@ -84,8 +86,10 @@ class InventoryStore {
     if (persist) this.onPersist?.();
   }
 
-  initNewGame(): void {
-    const starter = createStarterItems();
+  initNewGame(classId: HeroClassId = 'longsword'): void {
+    const cls = getHeroClass(classId);
+    const starter = createStarterItems(cls.id);
+    this.heroClass = cls.id;
     this.currentFloor = 1;
     this.maxUnlockedFloor = 1;
     this.dualBladesUnlocked = false;
@@ -107,15 +111,49 @@ class InventoryStore {
     this.xp = 0;
     this.talentPoints = 0;
     this.talents = {};
-    this.learnedSkills = new Set<ActiveSkillId>(['gale_dash', 'quad_nova', 'crimson_tempest']);
-    this.equippedSkills = { ...DEFAULT_EQUIPPED_SKILLS };
+    this.learnedSkills = new Set<ActiveSkillId>([cls.starterSkills.q, cls.starterSkills.e, cls.starterSkills.r]);
+    this.equippedSkills = { ...cls.starterSkills };
     this.skillScrolls = {};
-    this.skillRanks = { gale_dash: 1, quad_nova: 1, crimson_tempest: 1 };
+    this.skillRanks = {
+      [cls.starterSkills.q]: 1,
+      [cls.starterSkills.e]: 1,
+      [cls.starterSkills.r]: 1,
+    };
     this.openedChests.clear();
     this.eliteCoreClaimedFloors.clear();
     this.bestFloor = 1;
     this.totalKills = 0;
     this.emitChanged();
+  }
+
+  switchHeroClass(classId: HeroClassId): void {
+    const cls = getHeroClass(classId);
+    this.heroClass = cls.id;
+    // Ensure mainHand matches the newly locked class; stash incompatible weapons safely in bag
+    const curMain = this.equipped.mainHand;
+    if (!curMain || getItemWeaponType(curMain) !== cls.id) {
+      const bagMatchIdx = this.bag.findIndex((i) => isWeaponSlot(i.slot) && getItemWeaponType(i) === cls.id);
+      if (curMain && this.bag.length < ITEMS_CONFIG.maxBagSize) this.bag.push(curMain);
+      if (bagMatchIdx >= 0) {
+        const picked = this.bag.splice(bagMatchIdx, 1)[0];
+        picked.slot = 'mainHand';
+        this.equipped.mainHand = picked;
+      } else {
+        this.equipped.mainHand = createStarterItems(cls.id).mainHand;
+      }
+    }
+    const curOff = this.equipped.offHand;
+    if (curOff && getItemWeaponType(curOff) !== cls.id) {
+      this.equipped.offHand = null;
+      if (this.bag.length < ITEMS_CONFIG.maxBagSize) this.bag.push(curOff);
+    }
+    // Activate the new class's starter Q/E/R skill tree loadout
+    for (const sid of [cls.starterSkills.q, cls.starterSkills.e, cls.starterSkills.r]) {
+      this.learnedSkills.add(sid);
+      if (!this.skillRanks[sid]) this.skillRanks[sid] = 1;
+    }
+    this.equippedSkills = { ...cls.starterSkills };
+    this.commitChange(true);
   }
 
   loadSnapshot(snap: SaveSnapshot): boolean {
@@ -222,6 +260,9 @@ class InventoryStore {
   }
 
   useSkillScroll(skillId: ActiveSkillId): { ok: boolean; learned?: boolean; newRank?: number; reason?: string } {
+    if (!isSkillAllowedForClass(this.heroClass, skillId)) {
+      return { ok: false, reason: `🔒 Kỹ năng này không thuộc cây kỹ năng của ${getHeroClass(this.heroClass).nameVi}!` };
+    }
     const count = this.skillScrolls[skillId] ?? 0;
     if (count <= 0) return { ok: false, reason: 'Không có Cuộn Sách kỹ năng này!' };
     const cfg = SKILLS_BY_ID[skillId];
@@ -246,7 +287,7 @@ class InventoryStore {
   }
 
   equipActiveSkill(skillId: ActiveSkillId): boolean {
-    if (!this.learnedSkills.has(skillId)) return false;
+    if (!this.learnedSkills.has(skillId) || !isSkillAllowedForClass(this.heroClass, skillId)) return false;
     this.equippedSkills[SKILLS_BY_ID[skillId].slot] = skillId;
     this.commitChange(true);
     return true;
@@ -337,6 +378,12 @@ class InventoryStore {
     const idx = this.bag.findIndex((i) => i.id === itemId);
     if (idx === -1) return { ok: false, reason: 'Item not found' };
     const item = this.bag[idx];
+    if (isWeaponSlot(item.slot)) {
+      const wt = getItemWeaponType(item);
+      if (!isWeaponAllowedForClass(this.heroClass, wt)) {
+        return { ok: false, reason: `🔒 Khóa Class: chỉ dùng được cho ${getHeroClass(wt).nameVi}!` };
+      }
+    }
     let destSlot: EquipSlot = item.slot;
     if (targetSlot && isWeaponSlot(item.slot) && isWeaponSlot(targetSlot)) destSlot = targetSlot;
     if (destSlot === 'offHand' && !this.dualBladesUnlocked) {

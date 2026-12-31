@@ -2,6 +2,7 @@ import type Phaser from 'phaser';
 import { AudioManager } from '../audio/AudioManager';
 import { SHRINE_CONFIG, xpRequiredForLevel } from '../config/arpgConfig';
 import { BALANCE } from '../config/balance';
+import { getHeroClass } from '../config/heroClasses';
 import { SKILLS_BY_ID, getSkillRankCdMult, type SkillSlotKey } from '../config/skillsConfig';
 import { EventBus, type BossStatsPayload, type ComboHitPayload, type PlayerStatsPayload, type WeaponStrikePayload } from '../core/EventBus';
 import { isFullscreen, onFullscreenChange, toggleFullscreen } from '../core/Fullscreen';
@@ -32,6 +33,7 @@ export class SaoHud {
   private readonly bossHud: BossHud;
 
   private readonly nameSpan: HTMLElement;
+  private readonly avatarImg: HTMLImageElement;
   private readonly lvBadge: HTMLElement;
   private readonly statusSpan: HTMLElement;
   private readonly muteBtn: HTMLButtonElement;
@@ -149,6 +151,7 @@ export class SaoHud {
     layer.append(this.lowHpEl, this.charHudEl, this.hudEl, this.helpEl, this.zoneEl, this.shrineEl, this.comboEl);
 
     this.nameSpan = this.charHudEl.querySelector('[data-el="name"]')!;
+    this.avatarImg = this.charHudEl.querySelector<HTMLImageElement>('.as-char-avatar-img')!;
     this.lvBadge = this.charHudEl.querySelector('[data-el="lvbadge"]')!;
     this.statusSpan = this.charHudEl.querySelector('[data-el="status"]')!;
     this.muteBtn = this.charHudEl.querySelector('[data-el="mute"]')!;
@@ -347,7 +350,9 @@ export class SaoHud {
         this.hudEl.classList.remove('is-top-dock');
       }
     }
-    this.nameSpan.textContent = s.playerName;
+    const cls = getHeroClass(InventorySystem.heroClass);
+    if (this.avatarImg.getAttribute('src') !== cls.portraitUrl) this.avatarImg.setAttribute('src', cls.portraitUrl);
+    this.nameSpan.textContent = `${s.playerName} • ${cls.nameVi}`;
     this.lvBadge.textContent = String(InventorySystem.level);
 
     const hpRatio = Math.max(0, Math.min(1, s.hp / Math.max(1, s.maxHp)));

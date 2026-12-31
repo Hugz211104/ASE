@@ -1,18 +1,20 @@
 import type Phaser from 'phaser';
 import { AudioManager } from '../audio/AudioManager';
 import { RUNES_CONFIG } from '../config/arpgConfig';
+import { getHeroClass, type HeroClassId } from '../config/heroClasses';
 import { MAX_SKILL_RANK, SKILLS_BY_ID, type ActiveSkillId } from '../config/skillsConfig';
 import { EventBus } from '../core/EventBus';
 import { I18n, t } from '../core/I18n';
 import { InventorySystem } from '../items/InventorySystem';
 import type { EquipSlot, RuneId, TalentId } from '../items/ItemTypes';
 import { renderSkillsTabHtml } from './inventory/ActiveSkillsTab';
+import { renderClassSwitchTabHtml } from './inventory/ClassSwitchTab';
 import { renderGearTabHtml, slotToFilter, type BagFilter } from './inventory/GearBagTab';
 import { renderMaterialsTabHtml } from './inventory/MaterialsTab';
 import { renderTalentsTabHtml } from './inventory/TalentTreeTab';
 import { bindClick, escHtml, getUiLayer } from './UiDom';
 
-export type InventoryTab = 'gear' | 'skills' | 'talents' | 'materials';
+export type InventoryTab = 'gear' | 'skills' | 'talents' | 'materials' | 'class';
 
 export class InventoryOverlay {
   private readonly root: HTMLDivElement;
@@ -57,7 +59,9 @@ export class InventoryOverlay {
           ? renderSkillsTabHtml()
           : this.tab === 'talents'
             ? renderTalentsTabHtml(this.selectedTalentId)
-            : renderMaterialsTabHtml();
+            : this.tab === 'class'
+              ? renderClassSwitchTabHtml()
+              : renderMaterialsTabHtml();
 
     this.root.innerHTML = `
       <div class="as-modal">
@@ -68,6 +72,7 @@ export class InventoryOverlay {
             <button class="as-btn purple ${this.tab === 'skills' ? 'active' : ''}" data-tab="skills"><img class="as-inline-px" src="assets/icons/raven/grimoire.png" alt="" />${escHtml(t('inv.tab_skills'))}${scrollBadge}</button>
             <button class="as-btn gold ${this.tab === 'talents' ? 'active' : ''}" data-tab="talents"><img class="as-inline-px" src="assets/icons/raven/talent_trophy.png" alt="" />${escHtml(t('inv.tab_talents'))}${tpBadge}</button>
             <button class="as-btn green ${this.tab === 'materials' ? 'active' : ''}" data-tab="materials"><img class="as-inline-px" src="assets/icons/raven/rune_sapphire.png" alt="" />${escHtml(t('inv.tab_mat'))}</button>
+            <button class="as-btn ${this.tab === 'class' ? 'gold active' : ''}" data-tab="class">⚔ CLASS</button>
             <button class="as-close-x" data-act="close" title="${escHtml(t('inv.close'))}"></button>
           </div>
         </div>
@@ -83,6 +88,23 @@ export class InventoryOverlay {
     bindClick(this.root.querySelector('[data-tab="skills"]'), () => { this.tab = 'skills'; this.render(); });
     bindClick(this.root.querySelector('[data-tab="talents"]'), () => { this.tab = 'talents'; this.render(); });
     bindClick(this.root.querySelector('[data-tab="materials"]'), () => { this.tab = 'materials'; this.render(); });
+    bindClick(this.root.querySelector('[data-tab="class"]'), () => { this.tab = 'class'; this.render(); });
+
+    this.root.querySelectorAll<HTMLElement>('[data-switch-class]').forEach((el) => {
+      bindClick(el, () => {
+        if ((EventBus.getLastZone()?.zone ?? 'TOWN') !== 'TOWN') {
+          EventBus.emit('ui:toast', { message: '🔒 Chỉ đổi Class khi ở trong Làng!', color: '#f87171' });
+          return;
+        }
+        const id = el.dataset.switchClass as HeroClassId;
+        if (id === InventorySystem.heroClass) return;
+        InventorySystem.switchHeroClass(id);
+        const cls = getHeroClass(id);
+        AudioManager.playLevelUp();
+        EventBus.emit('ui:toast', { message: `⚔ Đã chuyển sang Class: ${cls.nameVi} (${cls.weaponLabelVi})!`, color: cls.accentCss });
+        this.render();
+      });
+    });
 
     this.bindSkillEvents();
     this.bindGearEvents();

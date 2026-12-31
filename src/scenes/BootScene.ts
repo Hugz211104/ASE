@@ -9,6 +9,10 @@ import {
   registerWave2HavenfallFrames,
 } from '../assets/Wave2HavenfallManifest';
 import {
+  preloadWave4ClassAssets,
+  registerWave4ClassFilters,
+} from '../assets/Wave4ClassManifest';
+import {
   preloadWave4CombatAssets,
   registerWave4CombatFilters,
 } from '../assets/Wave4CombatManifest';
@@ -72,6 +76,7 @@ export class BootScene extends Phaser.Scene {
     preloadEmeraldDeepwoodAssets(this);
     preloadWave4SettlementAssets(this);
     preloadWave4CombatAssets(this);
+    preloadWave4ClassAssets(this);
   }
 
   create(): void {
@@ -88,6 +93,7 @@ export class BootScene extends Phaser.Scene {
     registerEmeraldDeepwoodFrames(this);
     registerWave4NearestFilters(this);
     registerWave4CombatFilters(this);
+    registerWave4ClassFilters(this);
     registerItemTextureManager(this.textures);
 
     if (typeof window !== 'undefined') {

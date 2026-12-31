@@ -58,19 +58,20 @@ function rollRarity(weights: Record<Rarity, number>, magicFindPct = 0): Rarity {
   return 'legendary';
 }
 
-export function createStarterItems(): { mainHand: GearItem; armor: GearItem } {
+export function createStarterItems(weaponType: WeaponType = 'longsword'): { mainHand: GearItem; armor: GearItem } {
+  const arch = WEAPON_ARCHETYPES[weaponType] ?? WEAPON_ARCHETYPES.longsword;
   return {
     mainHand: {
       id: makeId('st'),
-      name: 'Iron Longsword',
+      name: arch.names.common[0] ?? 'Iron Longsword',
       slot: 'mainHand',
       rarity: 'common',
       floor: 1,
       upgradeLevel: 0,
       oreSpent: 0,
-      weaponType: 'longsword',
+      weaponType,
       element: 'physical',
-      stats: { atk: 10 },
+      stats: { atk: Math.max(8, Math.round(10 * arch.damageMult)) },
     },
     armor: {
       id: makeId('st'),
