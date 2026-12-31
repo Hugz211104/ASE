@@ -172,9 +172,25 @@ export class ZoneManager {
     this.zone = zone; this.floor = Math.max(1, floor);
     this.bossTriggered = false; this.bossCleared = false;
     const clockTimeOfDay = dayPhaseToEnvironmentTime(WorldManager.clock.getCurrentPhase());
-    this.environment = rollRandomEnvironment(this.floor, zone, { timeOfDay: clockTimeOfDay, ...envOverride });
     const regionCtx = WorldManager.enterZone(zone, this.floor);
+    const activeEventWeather = regionCtx
+      ? WorldManager.events.getActiveWeatherOverride(regionCtx.definition.id)
+      : undefined;
+    this.environment = rollRandomEnvironment(this.floor, zone, {
+      timeOfDay: clockTimeOfDay,
+      ...(activeEventWeather ? { weather: activeEventWeather } : {}),
+      ...envOverride,
+    });
     this.map = generateWorldMap(zone, this.floor, this.environment.biomeId, regionCtx?.state.regionSeed);
+    if (zone === 'FIELD' && regionCtx) {
+      const bloomNodes = WorldManager.events.getActiveBloomNodes(regionCtx.definition.id);
+      for (const bn of bloomNodes) {
+        const list = bn.kind === 'ore' ? this.map.oreSpots : this.map.herbSpots;
+        if (!list.some((p) => p.x === bn.coord.x && p.y === bn.coord.y) && !this.map.solidGrid[bn.coord.y]?.[bn.coord.x]) {
+          list.push({ x: bn.coord.x, y: bn.coord.y });
+        }
+      }
+    }
     this.exploredGrid = zone === 'FIELD' ? new Uint8Array(this.map.cols * this.map.rows) : undefined;
     this.exploredCount = 0;
     this.lastRevealTx = -999;

@@ -38,6 +38,7 @@ export class GameScene extends Phaser.Scene {
   private cleanedUp = false;
   private leavingToTitle = false;
   private unsubClockPhase?: () => void;
+  private unsubWorldEvents?: () => void;
 
   private readonly onTravel = (payload: TravelPayload): void => {
     this.teleport.cancel(false);
@@ -161,6 +162,11 @@ export class GameScene extends Phaser.Scene {
         if (isElite) {
           WorldManager.recordUniqueEnemyDefeat(WorldManager.currentRegionId, `elite:f${this.zones.floor}:${kind}`);
           WorldManager.recordClearedEncounter(WorldManager.currentRegionId, `elite_camp:f${this.zones.floor}`);
+          WorldManager.events.recordEliteHuntKill(
+            WorldManager.currentRegionId,
+            'camp_elite',
+            WorldManager.clock.getCurrentTime().totalGameMinutes,
+          );
           EventBus.emit('ui:toast', { message: t('toast.elite_down'), color: '#c084fc' });
         }
         this.syncPlayerFromInventory(false);
@@ -215,6 +221,18 @@ export class GameScene extends Phaser.Scene {
       },
       onHarvest: (kind, x, y, tx, ty) => {
         const regionId = WorldManager.currentRegionId;
+        if (kind === 'ore' || kind === 'herb') {
+          const bloomMatch = WorldManager.events
+            .getActiveBloomNodes(regionId)
+            .find((b) => b.kind === kind && b.coord.x === tx && b.coord.y === ty);
+          if (bloomMatch) {
+            WorldManager.events.recordBloomNodeCollected(
+              regionId,
+              bloomMatch.nodeId,
+              WorldManager.clock.getCurrentTime().totalGameMinutes,
+            );
+          }
+        }
         if (kind === 'ore') {
           WorldManager.recordDepletedResource(regionId, `ore:${tx},${ty}`);
           this.loot.spawnMaterial(x, y, 'iron_ore', Phaser.Math.Between(1, 3));
@@ -254,7 +272,18 @@ export class GameScene extends Phaser.Scene {
     EventBus.on('inventory:changed', this.onInventoryChanged);
     this.unsubClockPhase = WorldManager.clock.onPhaseChange((phase) => {
       const nextTime = dayPhaseToEnvironmentTime(phase);
-      const env = { ...this.zones.environment, timeOfDay: nextTime };
+      const overrideWeather = WorldManager.events.getActiveWeatherOverride(WorldManager.currentRegionId);
+      const env = { ...this.zones.environment, timeOfDay: nextTime, ...(overrideWeather ? { weather: overrideWeather } : {}) };
+      this.weather?.configure(env, this.zones.zone, this.zones.worldWidth, this.zones.worldHeight);
+      this.ambientVfx?.configure(this.zones.zone, env, this.zones.worldWidth, this.zones.worldHeight);
+    });
+    this.unsubWorldEvents = WorldManager.events.onEventNotification((n) => {
+      if (n.instance.type !== 'arcane_fog' || n.instance.regionId !== WorldManager.currentRegionId) return;
+      const overrideWeather = WorldManager.events.getActiveWeatherOverride(WorldManager.currentRegionId);
+      const env = {
+        ...this.zones.environment,
+        weather: overrideWeather ?? this.zones.environment.weather,
+      };
       this.weather?.configure(env, this.zones.zone, this.zones.worldWidth, this.zones.worldHeight);
       this.ambientVfx?.configure(this.zones.zone, env, this.zones.worldWidth, this.zones.worldHeight);
     });
@@ -308,6 +337,8 @@ export class GameScene extends Phaser.Scene {
     EventBus.off('inventory:changed', this.onInventoryChanged);
     this.unsubClockPhase?.();
     this.unsubClockPhase = undefined;
+    this.unsubWorldEvents?.();
+    this.unsubWorldEvents = undefined;
     BgmSynth.stop();
     this.ambientAudio?.destroy();
     this.ambientVfx?.destroy();

@@ -3,8 +3,10 @@ import { deriveRegionSeed } from '../RegionRegistry';
 import { DEFAULT_START_MINUTE, createInitialClockState, resolveDayPhase, type WorldClockState } from '../WorldClock';
 import { DEFAULT_HABITAT_DEFINITIONS } from '../ecology/HabitatDefinitions';
 import type { EcologySnapshot } from '../ecology/HabitatTypes';
+import { createInitialWorldEventSnapshot } from '../events/WorldEventManager';
+import type { WorldEventSnapshot } from '../events/WorldEventTypes';
 
-export const WORLD_SCHEMA_VERSION = 5;
+export const WORLD_SCHEMA_VERSION = 6;
 
 export interface WorldSaveMetadata {
   saveId: string;
@@ -37,6 +39,7 @@ export interface WorldSaveData {
   progression: WorldProgressionState;
   clock?: WorldClockState;
   ecology?: EcologySnapshot;
+  events?: WorldEventSnapshot;
 }
 
 export function createInitialEcologySnapshot(currentTotalGameMinutes = DEFAULT_START_MINUTE): EcologySnapshot {
@@ -110,5 +113,6 @@ export function createInitialWorldSaveData(worldSeed: number, now = Date.now()):
     },
     clock: createInitialClockState(now),
     ecology: createInitialEcologySnapshot(DEFAULT_START_MINUTE),
+    events: createInitialWorldEventSnapshot(DEFAULT_START_MINUTE),
   };
 }

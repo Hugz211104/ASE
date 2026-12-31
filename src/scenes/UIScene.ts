@@ -12,6 +12,7 @@ import { MobileControls } from '../ui/MobileControls';
 import { SaoHud } from '../ui/SaoHud';
 import { SaoOverlays } from '../ui/SaoOverlays';
 import { getUiLayer } from '../ui/UiDom';
+import { WorldEventOverlay } from '../ui/WorldEventOverlay';
 import { WorldMinimap } from '../ui/WorldMinimap';
 import { WorldManager } from '../world/WorldManager';
 
@@ -20,6 +21,7 @@ export class UIScene extends Phaser.Scene {
   private toastEl!: HTMLDivElement;
   private controlsEl!: HTMLDivElement;
   private clockEl!: HTMLDivElement;
+  private worldEventOverlay!: WorldEventOverlay;
   private unsubClockTick?: () => void;
   private saoHud!: SaoHud;
   private overlays!: SaoOverlays;
@@ -74,6 +76,7 @@ export class UIScene extends Phaser.Scene {
     });
 
     layer.append(this.controlsEl, this.toastEl, this.clockEl);
+    this.worldEventOverlay = new WorldEventOverlay();
 
     window.addEventListener('keydown', this.onTabPrevent);
     this.input.keyboard?.on('keydown-ESC', this.handleEscKey, this);
@@ -288,6 +291,7 @@ export class UIScene extends Phaser.Scene {
     this.controlsEl.remove();
     this.toastEl.remove();
     this.clockEl?.remove();
+    this.worldEventOverlay?.destroy();
     this.mobileControls.destroy();
     this.inventoryOverlay.destroy(); this.blacksmithOverlay.destroy(); this.floorSelectOverlay.destroy();
     this.minimap.destroy(); this.saoHud.destroy(); this.overlays.destroy();

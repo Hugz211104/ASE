@@ -1,6 +1,7 @@
 import type { SaveSnapshot } from '../../items/ItemTypes';
 import type { RegionPersistentState } from '../RegionTypes';
 import { validateHabitatPopulationState } from '../ecology/HabitatValidator';
+import { validateWorldEventSnapshot } from '../events/WorldEventValidator';
 import { WORLD_SCHEMA_VERSION, type WorldSaveData } from './WorldSaveSchema';
 
 export interface ValidationResult {
@@ -106,6 +107,10 @@ export function validateWorldSaveData(raw: unknown): ValidationResult {
         if (!res.ok) errors.push(...res.errors.map((e) => `ecology.${habId}: ${e}`));
       }
     }
+  }
+  if (w.events !== undefined) {
+    const evRes = validateWorldEventSnapshot(w.events);
+    if (!evRes.ok) errors.push(...evRes.errors.map((e) => `events: ${e}`));
   }
   return { ok: errors.length === 0, errors };
 }

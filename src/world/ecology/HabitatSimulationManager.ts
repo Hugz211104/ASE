@@ -116,9 +116,16 @@ export class HabitatSimulationManager {
   recordDefeatByCamp(regionId: string, campId: string, count = 1): HabitatPopulationState | null {
     const delta = Math.max(0, Math.floor(count));
     if (delta <= 0) return null;
+    return this.adjustPopulationByCamp(regionId, campId, -delta);
+  }
+
+  /** Atomically adjusts a camp's habitat population, clamped strictly to [0, carryingCapacity]. */
+  adjustPopulationByCamp(regionId: string, campId: string, delta: number): HabitatPopulationState | null {
+    const whole = Math.trunc(delta);
+    if (!Number.isFinite(whole) || whole === 0) return null;
     for (const st of this.states.values()) {
       if (st.regionId === regionId && st.campId === campId) {
-        st.population = Math.max(0, st.population - delta);
+        st.population = Math.max(0, Math.min(st.carryingCapacity, st.population + whole));
         return { ...st };
       }
     }

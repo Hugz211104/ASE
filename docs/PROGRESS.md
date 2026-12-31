@@ -49,4 +49,9 @@
   - Upgraded persistence to Save Schema **v5** (`v1/v2/v3/v4 → v5` migration, strict population bounds validation, and ecology hydration BEFORE bounded 12h offline clock advancement in `WorldManager.ts`).
   - Integrated habitat population budgets into `CampSpawner.ts` & `ZoneManager.ts` (respecting capacity, preventing duplicate spawns, and ensuring scene teardown never decrements persisted population).
   - Verified: `typecheck` PASS, **61/61 unit tests PASS** (18 suites, +3 new AS-009 suites), `build` PASS, **7/7 production browser smoke test checkpoints PASS** (0 console errors, 0 failed HTTP requests).
-- [ ] **AS-010 (Next)** — Awaiting developer approval of AS-009 before proceeding.
+- [x] **AS-010 — Dynamic World Events System (Save Schema v6, branch `feature/as-010-world-events`)**
+  - Implemented Phaser-independent Dynamic World Events domain layer (`src/world/events/WorldEventTypes.ts`, `WorldEventDefinitions.ts`, `WorldEventValidator.ts`, `WorldEventScheduler.ts`, `WorldEventManager.ts`) with FNV-1a deterministic seeds, isolated per-Region 2-hour scheduling windows, cooldowns, active caps, and chronological `processUntil()` catch-up.
+  - Implemented 4 initial world events: **Monster Migration** (atomic ecology population conservation), **Resource Bloom** (stable-ID bonus harvest nodes), **Arcane Fog** (temporary weather override with clean base restoration), and **Elite Hunt** (reusing existing `camp_elite` encounter & stats).
+  - Upgraded persistence to Save Schema **v6** (`v1..v5 → v6` idempotent migration) with strict pre-offline restore order in `WorldManager.ts`, and added lightweight `WorldEventOverlay.ts` (`#as-world-events`) in `UIScene.ts`.
+  - Verified: `typecheck` PASS, **68/68 unit tests PASS** (21 suites, +3 new AS-010 suites), `build` PASS, **7/7 production browser smoke test checkpoints PASS** (0 console errors, 0 failed HTTP requests).
+- [ ] **AS-011 (Next)** — Awaiting developer review of AS-010 before merging or proceeding.
