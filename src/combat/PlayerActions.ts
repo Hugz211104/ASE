@@ -154,88 +154,17 @@ export class PlayerActionController {
     if (!moving) {
       host.visual.setFlipX(Math.cos(aim) < 0);
     }
-    const face = host.visual.flipX ? -1 : 1;
-    const t = performance.now() * 0.001;
-    const bob = moving ? Math.sin(t * 10.5) * 1.4 : Math.sin(t * 3.0) * 0.7;
-    const sway = moving ? Math.sin(t * 10.5) * 0.14 : Math.sin(t * 2.4) * 0.04;
-    const wt = host.getMainWeaponType();
-
-    // Distinct grounded idle & walk carry stances for every weapon class!
-    let shoulderX = face * 3;
-    let shoulderY = 3;
-    let gripX = face * 5;
-    let gripY = 6 + bob;
-    let restAngle = (face > 0 ? 0.35 : Math.PI - 0.35) + sway * face;
-
-    if (wt === 'greatsword' || wt === 'battleaxe' || wt === 'warhammer') {
-      // Heroic over-the-shoulder heavy carry
-      gripX = face * 4;
-      gripY = 2 + bob * 0.8;
-      restAngle = (face > 0 ? -1.12 : Math.PI + 1.12) + sway * 0.6 * face;
-    } else if (wt === 'katana') {
-      // Low iaido hip-sheath stance
-      gripX = face * 4;
-      gripY = 7 + bob * 0.6;
-      restAngle = (face > 0 ? 0.14 : Math.PI - 0.14) + sway * 0.4 * face;
-    } else if (wt === 'spear' || wt === 'scythe') {
-      // Tall upright frontier guard-march carry
-      gripX = face * 5;
-      gripY = 5 + bob * 0.8;
-      restAngle = (face > 0 ? -1.28 : Math.PI + 1.28) + sway * 0.4 * face;
-    } else if (wt === 'staff') {
-      // Upright mage walking staff
-      gripX = face * 6;
-      gripY = 5 + bob * 0.7;
-      restAngle = (face > 0 ? -1.42 : Math.PI + 1.42) + sway * 0.35 * face;
-    } else if (wt === 'bow') {
-      // Scout bow poised gently forward at chest height
-      gripX = face * 6;
-      gripY = 4 + bob * 0.7;
-      restAngle = (face > 0 ? 0.12 : Math.PI - 0.12) + sway * 0.3 * face;
-    } else if (wt === 'twin_daggers') {
-      // Agile dual assassin reverse-grip
-      gripX = face * 5;
-      gripY = 6 + bob;
-      restAngle = (face > 0 ? 0.52 : Math.PI - 0.52) + sway * 1.1 * face;
-    } else if (wt === 'gauntlets') {
-      // Tight boxer guard tucked near chest
-      gripX = face * 6;
-      gripY = 3 + bob;
-      restAngle = face > 0 ? 0 : Math.PI;
-    }
-
-    const mainHand = this.placeBlade(host.sword, gripX, gripY, restAngle, 0, host.getMainBaseScale(), 1, 1);
-    host.sword.clearTint();
-    this.drawArmGrip(host.weaponArmGfx, shoulderX, shoulderY, mainHand.x, mainHand.y, true);
-
-    if (host.hasDualBlades()) {
-      host.offSword.setVisible(true);
-      const offGripX = -face * 5;
-      const offGripY = 6 - bob * 0.7;
-      const offAng = (face > 0 ? Math.PI - 0.55 : 0.55) - sway * face;
-      const offHand = this.placeBlade(host.offSword, offGripX, offGripY, offAng, 0, host.getOffBaseScale(), 1, 1);
-      host.offSword.clearTint();
-      this.drawArmGrip(host.weaponArmGfx, -shoulderX, shoulderY + 1, offHand.x, offHand.y, false);
-    } else {
-      host.offSword.setVisible(false);
-    }
+    host.sword.setVisible(false);
+    host.offSword.setVisible(false);
+    host.weaponArmGfx?.clear().setVisible(false);
   }
 
   updateBlockSword(host: PlayerActionHost): void {
     const aim = host.getAimAngle();
     host.visual.setFlipX(Math.cos(aim) < 0);
-    const face = host.visual.flipX ? -1 : 1;
-    const hx = face * 4;
-    const guardAng = aim + (host.visual.flipX ? 1.15 : -1.15);
-    const mainHand = this.placeBlade(host.sword, hx, 1, guardAng, 5, host.getMainBaseScale(), 1.06, 1.06);
-    host.sword.setTint(0x7dd3fc);
-    this.drawArmGrip(host.weaponArmGfx, face * 3, 2, mainHand.x, mainHand.y, true);
-    if (host.hasDualBlades()) {
-      host.offSword.setVisible(true);
-      const offHand = this.placeBlade(host.offSword, -hx, 2, aim + (host.visual.flipX ? -0.85 : 0.85), 4, host.getOffBaseScale(), 1.05, 1.05);
-      host.offSword.setTint(0x7dd3fc);
-      this.drawArmGrip(host.weaponArmGfx, -face * 3, 3, offHand.x, offHand.y, false);
-    }
+    host.sword.setVisible(false);
+    host.offSword.setVisible(false);
+    host.weaponArmGfx?.clear().setVisible(false);
   }
 
   enterAttack(host: PlayerActionHost): void {

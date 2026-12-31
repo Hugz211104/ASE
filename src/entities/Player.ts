@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { AudioManager } from '../audio/AudioManager';
+import { getHeroAnimKey, getHeroSheetKey, type HeroAnimKind } from '../assets/Wave4ClassManifest';
 import { PlayerActionController, type PlayerActionHost } from '../combat/PlayerActions';
 import { RangedChargeController } from '../combat/RangedChargeController';
 import type { CombatSystem } from '../combat/CombatSystem';
@@ -17,7 +18,6 @@ import { StateMachine } from '../core/StateMachine';
 import { InventorySystem } from '../items/InventorySystem';
 import type { ComputedStats, GearItem, LegendaryAspectId, WeaponType } from '../items/ItemTypes';
 import { getItemWeaponType } from '../items/StatCalculator';
-import { ensureWeaponTexture } from '../items/WeaponSpriteRenderer';
 import type { EnemyBase } from './EnemyBase';
 import { EntityAnimator } from './EntityAnimator';
 import { canForceDeflect } from './ParryPriority';
@@ -101,9 +101,9 @@ export class Player extends Phaser.GameObjects.Container implements PlayerAction
     this.actions = new PlayerActionController(combat, vfx);
     this.rangedCharge = new RangedChargeController(scene, combat, vfx);
     this.visual = scene.add.sprite(0, 0, TEXTURE_KEYS.player);
-    this.sword = scene.add.sprite(4, 2, TEXTURE_KEYS.swordBlade).setOrigin(0.14, 0.5);
+    this.sword = scene.add.sprite(4, 2, TEXTURE_KEYS.swordBlade).setOrigin(0.14, 0.5).setVisible(false);
     this.offSword = scene.add.sprite(-4, 3, TEXTURE_KEYS.darkRepulser).setOrigin(0.14, 0.5).setVisible(false);
-    this.weaponArmGfx = scene.add.graphics();
+    this.weaponArmGfx = scene.add.graphics().setVisible(false);
     this.animator = new EntityAnimator(this.visual, 1);
     this.add([this.offSword, this.visual, this.sword, this.weaponArmGfx]);
     this.visualFx = new PlayerVisualFx(scene, this);
@@ -149,30 +149,29 @@ export class Player extends Phaser.GameObjects.Container implements PlayerAction
     this.emitStats(true);
   }
 
+  private playHeroAnim(kind: HeroAnimKind, force = false): void {
+    const animKey = getHeroAnimKey(InventorySystem.heroClass, kind);
+    if (!this.scene?.anims.exists(animKey)) return;
+    if (force || this.visual.anims.currentAnim?.key !== animKey) {
+      this.visual.anims.play(animKey, !force);
+    }
+  }
+
   syncWeaponVisuals(mainHand: GearItem | null, offHand: GearItem | null): void {
     const cls = getHeroClass(InventorySystem.heroClass);
-    const heroTex = this.scene.textures.exists(cls.spriteKey) ? cls.spriteKey : TEXTURE_KEYS.player;
-    if (this.visual.texture.key !== heroTex) this.visual.setTexture(heroTex);
+    const sheetKey = getHeroSheetKey(cls.id);
+    const heroTex = this.scene.textures.exists(sheetKey) ? sheetKey : (this.scene.textures.exists(cls.spriteKey) ? cls.spriteKey : TEXTURE_KEYS.player);
+    if (this.visual.texture.key !== heroTex) { this.visual.setTexture(heroTex); this.playHeroAnim('idle', true); }
+    this.sword.setVisible(false); this.offSword.setVisible(false); this.weaponArmGfx.clear().setVisible(false);
     if (mainHand) {
-      const wt = getItemWeaponType(mainHand);
-      const arch = WEAPON_ARCHETYPES[wt];
-      const stage = getWeaponEvoStage(mainHand.upgradeLevel);
-      const texKey = ensureWeaponTexture(this.scene, mainHand);
-      this.mainWeaponType = wt;
-      this.mainEvoStage = stage;
-      this.mainOriginX = arch.holdOriginX;
+      const wt = getItemWeaponType(mainHand); const arch = WEAPON_ARCHETYPES[wt]; const stage = getWeaponEvoStage(mainHand.upgradeLevel);
+      this.mainWeaponType = wt; this.mainEvoStage = stage; this.mainOriginX = arch.holdOriginX;
       this.mainBaseScale = arch.spriteScale * WEAPON_EVO_META[stage].scaleBoost * 0.85;
-      this.sword.setTexture(texKey).setOrigin(this.mainOriginX, 0.5).setScale(this.mainBaseScale);
     }
     if (offHand) {
-      const wt = getItemWeaponType(offHand);
-      const arch = WEAPON_ARCHETYPES[wt];
-      const stage = getWeaponEvoStage(offHand.upgradeLevel);
-      const texKey = ensureWeaponTexture(this.scene, offHand);
-      this.offEvoStage = stage;
-      this.offOriginX = arch.holdOriginX;
+      const arch = WEAPON_ARCHETYPES[getItemWeaponType(offHand)]; const stage = getWeaponEvoStage(offHand.upgradeLevel);
+      this.offEvoStage = stage; this.offOriginX = arch.holdOriginX;
       this.offBaseScale = arch.spriteScale * WEAPON_EVO_META[stage].scaleBoost * 0.82;
-      this.offSword.setTexture(texKey).setOrigin(this.offOriginX, 0.5).setScale(this.offBaseScale);
     }
   }
 
@@ -202,7 +201,8 @@ export class Player extends Phaser.GameObjects.Container implements PlayerAction
     this.mainEvoStage = snap.mainEvoStage;
     this.offEvoStage = snap.offEvoStage;
     this.defense.setMaxGuard(snap.maxGuard);
-    this.offSword.setVisible(this.dualBlades && !this.isDead);
+    this.sword.setVisible(false);
+    this.offSword.setVisible(false);
     this.emitStats(true);
   }
 
@@ -210,8 +210,8 @@ export class Player extends Phaser.GameObjects.Container implements PlayerAction
     this.hp = this.maxHp; this.defense.refillFull();
     this.activeShrine = null; this.shrineRemainingMs = 0;
     this.visual.setVisible(true).setAlpha(1).clearTint();
-    this.sword.setVisible(true).clearTint().setScale(this.mainBaseScale);
-    this.offSword.setVisible(this.dualBlades).clearTint().setScale(this.offBaseScale);
+    this.sword.setVisible(false).clearTint().setScale(this.mainBaseScale);
+    this.offSword.setVisible(false).clearTint().setScale(this.offBaseScale);
     this.invulnMs = 400; this.fsm.transition('IDLE', true); this.emitStats(true);
   }
 
@@ -309,7 +309,7 @@ export class Player extends Phaser.GameObjects.Container implements PlayerAction
       .addState(k('IDLE'), { onEnter: () => this.body.setVelocity(0, 0) })
       .addState(k('MOVE'), {})
       .addState(k('BLOCK'), { onExit: () => { this.sword.clearTint(); this.offSword.clearTint(); } })
-      .addState(k('ATTACK'), { onEnter: () => this.actions.enterAttack(this), onExit: () => { this.attackCooldownMs = BALANCE.combo.attackCooldownMs / Math.max(0.6, this.getAttackSpeedMult()); }, onUpdate: (_c, dt) => { if (this.actions.updateAttack(this, dt)) this.fsm.transition('ATTACK', true); } })
+      .addState(k('ATTACK'), { onEnter: () => { this.playHeroAnim('attack', true); this.actions.enterAttack(this); }, onExit: () => { this.attackCooldownMs = BALANCE.combo.attackCooldownMs / Math.max(0.6, this.getAttackSpeedMult()); }, onUpdate: (_c, dt) => { if (this.actions.updateAttack(this, dt)) this.fsm.transition('ATTACK', true); } })
       .addState(k('DASH'), {
         onEnter: () => {
           this.invulnMs = Math.max(this.invulnMs, BALANCE.dash.iframeMs);
@@ -411,8 +411,8 @@ export class Player extends Phaser.GameObjects.Container implements PlayerAction
         if (!blockHeld && dir.x !== 0) this.visual.setFlipX(dir.x < 0);
         this.animator.updateLocomotion(deltaMs, true, dir.x < 0 ? -5 : dir.x > 0 ? 5 : 0, moveMult);
       } else { this.body.setVelocity(0, 0); this.animator.updateLocomotion(deltaMs, false, 0, 1); }
-      if (blockHeld) { this.fsm.transition('BLOCK'); this.actions.updateBlockSword(this); }
-      else { this.fsm.transition(dir.lengthSq() > 0 ? 'MOVE' : 'IDLE'); this.actions.updateIdleSword(this); }
+      if (blockHeld) { this.fsm.transition('BLOCK'); this.playHeroAnim('idle'); this.actions.updateBlockSword(this); }
+      else { const moving = dir.lengthSq() > 0; this.fsm.transition(moving ? 'MOVE' : 'IDLE'); this.playHeroAnim(moving ? 'run' : 'idle'); this.actions.updateIdleSword(this); }
     }
     this.fsm.update(deltaMs);
     const worldH = this.scene.physics?.world?.bounds?.height || 768;
