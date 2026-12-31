@@ -148,11 +148,11 @@ export class HavenfallV2PreviewScene extends Phaser.Scene {
     this.galleryGroup.push(bg, header);
 
     const cards: ReadonlyArray<{ label: string; key: string; frame?: string; x: number; y: number; scale: number }> = [
-      { label: 'Adventurer Inn\n(ansimuz CC0)', key: A, frame: 'inn_building', x: 150, y: 215, scale: 1.35 },
-      { label: 'Gable Cottage\n(ansimuz CC0)', key: A, frame: 'gable_house', x: 340, y: 215, scale: 1.05 },
-      { label: 'Market Stall\n(Hyptosis CC-BY)', key: H, frame: 'market_stall', x: 530, y: 215, scale: 1.5 },
-      { label: 'Stone Well\n(Hyptosis CC-BY)', key: H, frame: 'stone_well', x: 700, y: 215, scale: 1.4 },
-      { label: 'Bench\n(Hyptosis CC-BY)', key: H, frame: 'bench', x: 840, y: 215, scale: 1.5 },
+      { label: 'Adventurer Inn\n(Hearth & Hollow)', key: HAVENFALL_ATLAS_KEYS.hhInnDay, x: 150, y: 215, scale: 0.9 },
+      { label: 'Adventurer Guild\n(Hearth & Hollow)', key: HAVENFALL_ATLAS_KEYS.hhGuildDay, x: 340, y: 215, scale: 0.9 },
+      { label: 'Blacksmith Forge\n(Hearth & Hollow)', key: HAVENFALL_ATLAS_KEYS.hhForgeDay, x: 540, y: 215, scale: 0.85 },
+      { label: 'Red Cottage\n(Hearth & Hollow)', key: HAVENFALL_ATLAS_KEYS.hhCottageRedDay, x: 720, y: 215, scale: 0.95 },
+      { label: 'Blue House\n(Hearth & Hollow)', key: HAVENFALL_ATLAS_KEYS.hhCottageBlueDay, x: 870, y: 215, scale: 0.82 },
 
       { label: 'Fortress Wall\n(Hyptosis CC-BY)', key: H, frame: 'wall_battlement', x: 140, y: 425, scale: 1.05 },
       { label: 'Watchtower\n(Hyptosis CC-BY)', key: H, frame: 'watchtower', x: 310, y: 425, scale: 0.62 },

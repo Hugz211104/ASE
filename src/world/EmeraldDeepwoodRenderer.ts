@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { DEEPWOOD_ATLAS_KEYS } from '../assets/EmeraldDeepwoodManifest';
 import { HAVENFALL_ATLAS_KEYS } from '../assets/Wave2HavenfallManifest';
-import { DEPTH, TILE_SIZE } from '../config/constants';
+import { computeYDepth, DEPTH, TILE_SIZE } from '../config/constants';
 import { DEEPWOOD_CREEK_BOUNDS } from '../config/emeraldDeepwoodLayout';
 import type { WorldMapData } from './WorldMapGenerator';
 
@@ -15,7 +15,21 @@ const P = HAVENFALL_ATLAS_KEYS.cainosPlants;
 const FIELD_WORLD_H = 64 * TILE_SIZE;
 
 function yDepth(footY: number, bias = 0): number {
-  return DEPTH.entity + Math.min(3.5, Math.max(-2.5, (footY / FIELD_WORLD_H) * 4 - 1.5)) + bias;
+  return computeYDepth(footY, FIELD_WORLD_H, bias);
+}
+
+function addShadow(
+  scene: Phaser.Scene,
+  tx: number,
+  ty: number,
+  w: number,
+  h: number,
+  out: Phaser.GameObjects.GameObject[],
+): void {
+  const sh = scene.add
+    .ellipse(Math.round((tx + 0.5) * TILE_SIZE), Math.round((ty + 0.92) * TILE_SIZE), w, h, 0x0b0714, 0.28)
+    .setDepth(DEPTH.floor + 1);
+  out.push(sh);
 }
 
 function placeSprite(
@@ -44,13 +58,17 @@ function renderForestEntrance(scene: Phaser.Scene, out: Phaser.GameObjects.GameO
   placeSprite(scene, 34.5, 58.2, CP, 'sign_east', yDepth(59.2 * TILE_SIZE), 1, out);
   placeSprite(scene, 29.5, 58.2, CP, 'sign_west', yDepth(59.2 * TILE_SIZE), 1, out);
   placeSprite(scene, 35.5, 54.5, ST, 'sign_board', yDepth(55.5 * TILE_SIZE), 1, out);
-  placeSprite(scene, 27.0, 55.5, P, 'oak_large_1', yDepth(56.5 * TILE_SIZE, 1.5), 1, out);
-  placeSprite(scene, 37.0, 55.5, P, 'oak_large_2', yDepth(56.5 * TILE_SIZE, 1.5), 1, out);
+  addShadow(scene, 27.0, 55.5, 72, 20, out);
+  addShadow(scene, 37.0, 55.5, 72, 20, out);
+  placeSprite(scene, 27.0, 55.5, P, 'oak_large_1', yDepth(56.5 * TILE_SIZE, 0.3), 1, out);
+  placeSprite(scene, 37.0, 55.5, P, 'oak_large_2', yDepth(56.5 * TILE_SIZE, 0.3), 1, out);
 }
 
 function renderGreenMeadow(scene: Phaser.Scene, out: Phaser.GameObjects.GameObject[]): void {
   // Giant central Meadow Oak (trunk solid at 36,40; canopy passable!)
-  placeSprite(scene, 36, 40.2, P, 'oak_large_1', yDepth(41.2 * TILE_SIZE, 1.5), 1, out);
+  addShadow(scene, 36, 40.2, 74, 22, out);
+  addShadow(scene, 26, 40.2, 54, 16, out);
+  placeSprite(scene, 36, 40.2, P, 'oak_large_1', yDepth(41.2 * TILE_SIZE, 0.3), 1, out);
   placeSprite(scene, 26, 40.2, CP, 'boulder_large', yDepth(41.2 * TILE_SIZE), 1, out);
   placeSprite(scene, 38, 46, ST, 'fallen_log', yDepth(47 * TILE_SIZE), 1, out);
   placeSprite(scene, 29, 47, P, 'bush_2', yDepth(48 * TILE_SIZE), 1, out);
@@ -81,11 +99,16 @@ function renderGreenMeadow(scene: Phaser.Scene, out: Phaser.GameObjects.GameObje
 
 function renderAncientWoods(scene: Phaser.Scene, out: Phaser.GameObjects.GameObject[]): void {
   // Giant Ancient Oak + dense canopy + red mushrooms + ancient rune monoliths
-  placeSprite(scene, 14, 18.2, P, 'oak_large_1', yDepth(19.2 * TILE_SIZE, 1.5), 1, out);
-  placeSprite(scene, 10, 21.2, P, 'oak_large_2', yDepth(22.2 * TILE_SIZE, 1.5), 1, out);
-  placeSprite(scene, 18, 15.2, P, 'oak_med_3', yDepth(16.2 * TILE_SIZE, 1.5), 1, out);
-  placeSprite(scene, 11, 16, A, 'pine_single', yDepth(17 * TILE_SIZE, 1.2), 2, out);
-  placeSprite(scene, 19, 24, A, 'pine_single', yDepth(25 * TILE_SIZE, 1.2), 2, out);
+  addShadow(scene, 14, 18.2, 74, 22, out);
+  addShadow(scene, 10, 21.2, 72, 20, out);
+  addShadow(scene, 18, 15.2, 64, 18, out);
+  addShadow(scene, 11, 16, 28, 10, out);
+  addShadow(scene, 19, 24, 28, 10, out);
+  placeSprite(scene, 14, 18.2, P, 'oak_large_1', yDepth(19.2 * TILE_SIZE, 0.3), 1, out);
+  placeSprite(scene, 10, 21.2, P, 'oak_large_2', yDepth(22.2 * TILE_SIZE, 0.3), 1, out);
+  placeSprite(scene, 18, 15.2, P, 'oak_med_3', yDepth(16.2 * TILE_SIZE, 0.3), 1, out);
+  placeSprite(scene, 11, 16, A, 'pine_single', yDepth(17 * TILE_SIZE, 0.2), 2, out);
+  placeSprite(scene, 19, 24, A, 'pine_single', yDepth(25 * TILE_SIZE, 0.2), 2, out);
 
   const mushrooms: ReadonlyArray<[number, number]> = [
     [13, 20], [16, 19], [12, 23], [17, 23], [15, 16],
@@ -171,12 +194,27 @@ function renderCrystalCreek(scene: Phaser.Scene, out: Phaser.GameObjects.GameObj
 }
 
 function renderAbandonedCamp(scene: Phaser.Scene, out: Phaser.GameObjects.GameObject[]): void {
-  // Authentic weathered adventurer camp (NO town market stall!) — spaced cleanly around the campfire
-  placeSprite(scene, 10.6, 40.6, CP, 'stone_bench', yDepth(41.6 * TILE_SIZE), 1, out);
-  placeSprite(scene, 13.8, 40.4, CP, 'crate_tall', yDepth(41.4 * TILE_SIZE), 1, out);
-  placeSprite(scene, 15.1, 41.2, CP, 'barrel_wood', yDepth(42.2 * TILE_SIZE), 1, out);
-  placeSprite(scene, 10.4, 43.4, CP, 'crate_small', yDepth(44.4 * TILE_SIZE), 1, out);
-  placeSprite(scene, 12.2, 41.0, CP, 'chest_wood', yDepth(42.0 * TILE_SIZE), 1, out);
+  // Authentic weathered adventurer camp — genuine ThomasWasTaken canvas tent + spaced camp props + campfire
+  if (scene.textures.exists(DEEPWOOD_ATLAS_KEYS.campTent)) {
+    const tentX = Math.round(12.0 * TILE_SIZE);
+    const tentY = Math.round(41.4 * TILE_SIZE);
+    const tentShadow = scene.add.ellipse(tentX, tentY - 2, 74, 18, 0x0b0714, 0.28).setDepth(DEPTH.floor + 1);
+    const tent = scene.add
+      .image(tentX, tentY, DEEPWOOD_ATLAS_KEYS.campTent)
+      .setOrigin(0.5, 1)
+      .setDepth(yDepth(tentY));
+    out.push(tentShadow, tent);
+  }
+  addShadow(scene, 10.6, 42.0, 46, 12, out);
+  addShadow(scene, 14.2, 41.2, 28, 10, out);
+  addShadow(scene, 15.2, 42.2, 24, 9, out);
+  addShadow(scene, 10.6, 44.0, 24, 9, out);
+  addShadow(scene, 12.6, 41.9, 26, 9, out);
+  placeSprite(scene, 10.6, 42.0, CP, 'stone_bench', yDepth(43.0 * TILE_SIZE), 1, out);
+  placeSprite(scene, 14.2, 41.2, CP, 'crate_tall', yDepth(42.2 * TILE_SIZE), 1, out);
+  placeSprite(scene, 15.2, 42.2, CP, 'barrel_wood', yDepth(43.2 * TILE_SIZE), 1, out);
+  placeSprite(scene, 10.6, 44.0, CP, 'crate_small', yDepth(45.0 * TILE_SIZE), 1, out);
+  placeSprite(scene, 12.6, 41.9, CP, 'chest_wood', yDepth(42.9 * TILE_SIZE), 1, out);
   placeSprite(scene, 15.8, 44.8, ST, 'fallen_log', yDepth(45.8 * TILE_SIZE), 1, out);
   placeSprite(scene, 11.4, 45.2, ST, 'fallen_log', yDepth(46.2 * TILE_SIZE), 1, out);
   placeSprite(scene, 13.5, 43.5, ST, 'rock_moss', DEPTH.landmark + 1, 1, out);
@@ -195,6 +233,15 @@ function renderAbandonedCamp(scene: Phaser.Scene, out: Phaser.GameObjects.GameOb
 
 function renderAncientRuins(scene: Phaser.Scene, out: Phaser.GameObjects.GameObject[]): void {
   // Real Cainos Ancient Ruins Sanctuary: central rune altar, Goddess statue, 4 stone pillars, mossy arches
+  addShadow(scene, 32, 13.2, 34, 12, out);
+  addShadow(scene, 27, 13.6, 30, 10, out);
+  addShadow(scene, 37, 13.6, 30, 10, out);
+  addShadow(scene, 27, 17.6, 30, 10, out);
+  addShadow(scene, 37, 17.6, 30, 10, out);
+  addShadow(scene, 29, 15.5, 48, 12, out);
+  addShadow(scene, 35.5, 16.5, 46, 14, out);
+  addShadow(scene, 25.2, 12.2, 72, 20, out);
+  addShadow(scene, 38.2, 12.2, 72, 20, out);
   placeSprite(scene, 32, 17.2, CP, 'rune_altar', DEPTH.landmark + 1, 1, out);
   placeSprite(scene, 32, 13.2, CP, 'goddess_statue', yDepth(14.2 * TILE_SIZE), 1, out);
   placeSprite(scene, 32, 11.0, CS, 'arch_mossy', DEPTH.entity + 6, 1, out);

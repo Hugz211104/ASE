@@ -117,3 +117,9 @@ export const DEPTH = {
   vfx: 30,
   popup: 40,
 } as const;
+
+/** Shared continuous Y-depth inside the entity band so roofs, trees, NPCs & Kael sort accurately. */
+export function computeYDepth(footY: number, worldH: number, bias = 0): number {
+  const norm = worldH > 0 ? Math.max(0, Math.min(1, footY / worldH)) : 0.5;
+  return DEPTH.entity - 3 + norm * 6 + bias;
+}

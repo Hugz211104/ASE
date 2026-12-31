@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { BALANCE } from '../config/balance';
+import { HAVENFALL_BUILDINGS, HAVENFALL_STALLS } from '../config/havenfallLayout';
 import { WORLD_CONFIG } from '../config/worldConfig';
 import type { MinimapUpdatePayload } from '../core/EventBus';
 import { t } from '../core/I18n';
@@ -32,14 +33,14 @@ export class WorldMinimap {
     this.dynamicG = scene.add.graphics().setScrollFactor(0).setDepth(21);
     const dim = this.getMetrics();
     this.label = scene.add
-      .text(dim.ox + dim.width / 2, dim.oy + dim.height + 3, '', {
+      .text(dim.ox + dim.width / 2, dim.oy + dim.height + 5, '', {
         fontFamily: '"Pixelify Sans", "Courier New", monospace',
-        fontSize: '8.5px',
+        fontSize: '9px',
         fontStyle: 'bold',
         color: '#fef3c7',
         stroke: '#1c1231',
         strokeThickness: 2,
-        backgroundColor: '#1a132cee',
+        backgroundColor: '#1a132cf0',
         padding: { x: 6, y: 2 },
       })
       .setResolution(2)
@@ -68,7 +69,7 @@ export class WorldMinimap {
   private resetMapFrame(data: MinimapUpdatePayload, ox: number, oy: number, sx: number, sy: number, width: number, height: number, padding: number): void {
     this.staticG.clear();
     this.fogG.clear();
-    this.label.setPosition(ox + width / 2, oy + height + 3);
+    this.label.setPosition(ox + width / 2, oy + height + 5);
     const innerW = width - padding * 2;
     const innerH = height - padding * 2;
     const px = (tx: number) => ox + padding + tx * sx;
@@ -86,13 +87,30 @@ export class WorldMinimap {
 
     if (data.zone === 'TOWN') {
       const cfg = WORLD_CONFIG.town;
-      this.staticG.fillStyle(0x2a4526, 0.88).fillRect(ox + padding, oy + padding, innerW, innerH);
-      this.staticG.fillStyle(0x64748b, 0.92).fillRect(
+      this.staticG.fillStyle(0x2a4526, 0.92).fillRect(ox + padding, oy + padding, innerW, innerH);
+      // Draw town roads / dirt paths
+      this.staticG.fillStyle(0x7d6548, 0.9);
+      for (const p of data.pathCoords) {
+        this.staticG.fillRect(px(p.x), py(p.y), Math.ceil(sx + 0.3), Math.ceil(sy + 0.3));
+      }
+      // Central cobble plaza
+      this.staticG.fillStyle(0x6e7b8f, 0.95).fillRect(
         px(cfg.plaza.x1),
         py(cfg.plaza.y1),
         (cfg.plaza.x2 - cfg.plaza.x1) * sx,
         (cfg.plaza.y2 - cfg.plaza.y1) * sy,
       );
+      // Building roofs & footprints for clear town orientation
+      for (const b of HAVENFALL_BUILDINGS) {
+        this.staticG.fillStyle(b.roofColor, 0.95).fillRect(px(b.tx), py(b.ty), b.w * sx, b.h * sy);
+        this.staticG.lineStyle(0.8, 0xfef3c7, 0.45).strokeRect(px(b.tx), py(b.ty), b.w * sx, b.h * sy);
+      }
+      // Market stalls
+      this.staticG.fillStyle(0xd97706, 0.92);
+      for (const s of HAVENFALL_STALLS) {
+        this.staticG.fillRect(px(s.tx), py(s.ty), s.w * sx, Math.max(2, sy));
+      }
+      // Key landmarks
       this.staticG.fillStyle(0x38bdf8, 1).fillRect(px(cfg.northExit.x1), py(0), 3 * sx, 3);
       this.staticG.fillStyle(0xfacc15, 1).fillCircle(px(cfg.blacksmith.tx + 0.5), py(cfg.blacksmith.ty + 0.5), 3.4);
       this.staticG.fillStyle(0x22c55e, 1).fillCircle(px(cfg.fountain.tx + 0.5), py(cfg.fountain.ty + 0.5), 3.6);

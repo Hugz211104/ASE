@@ -9,6 +9,20 @@ export const HAVENFALL_ATLAS_KEYS = {
   chicken: 'hf_wildlife_chicken',
   fox: 'hf_wildlife_fox',
   deer: 'hf_wildlife_deer',
+  hhInnDay: 'hh_library_yellow_day',
+  hhInnNight: 'hh_library_yellow_night',
+  hhGuildDay: 'hh_armory_green_day',
+  hhGuildNight: 'hh_armory_green_night',
+  hhForgeDay: 'hh_blacksmith_day',
+  hhForgeNight: 'hh_blacksmith_night',
+  hhCottageRedDay: 'hh_house_red_day',
+  hhCottageRedNight: 'hh_house_red_night',
+  hhCottageBlueDay: 'hh_art_studio_blue_day',
+  hhCottageBlueNight: 'hh_art_studio_blue_night',
+  lnBlacksmith: 'ln_blacksmith',
+  lnBarmaid: 'ln_barmaid',
+  lnPriestess: 'ln_priestess',
+  lnCaptain: 'ln_captain',
 } as const;
 
 interface FrameRect {
@@ -92,10 +106,32 @@ export function preloadWave2HavenfallAssets(scene: Phaser.Scene): void {
     [HAVENFALL_ATLAS_KEYS.ansimuz, 'assets/external/havenfall/ansimuz_town_sprites.png'],
     [HAVENFALL_ATLAS_KEYS.kenney, 'assets/external/havenfall/kenney_tiny_town.png'],
     [HAVENFALL_ATLAS_KEYS.cainosPlants, 'assets/external/environment/cainos_plants.png'],
+    [HAVENFALL_ATLAS_KEYS.hhInnDay, 'assets/external/havenfall/hh_library_yellow_day.png'],
+    [HAVENFALL_ATLAS_KEYS.hhInnNight, 'assets/external/havenfall/hh_library_yellow_night.png'],
+    [HAVENFALL_ATLAS_KEYS.hhGuildDay, 'assets/external/havenfall/hh_armory_green_day.png'],
+    [HAVENFALL_ATLAS_KEYS.hhGuildNight, 'assets/external/havenfall/hh_armory_green_night.png'],
+    [HAVENFALL_ATLAS_KEYS.hhForgeDay, 'assets/external/havenfall/hh_blacksmith_day.png'],
+    [HAVENFALL_ATLAS_KEYS.hhForgeNight, 'assets/external/havenfall/hh_blacksmith_night.png'],
+    [HAVENFALL_ATLAS_KEYS.hhCottageRedDay, 'assets/external/havenfall/hh_house_red_day.png'],
+    [HAVENFALL_ATLAS_KEYS.hhCottageRedNight, 'assets/external/havenfall/hh_house_red_night.png'],
+    [HAVENFALL_ATLAS_KEYS.hhCottageBlueDay, 'assets/external/havenfall/hh_art_studio_blue_day.png'],
+    [HAVENFALL_ATLAS_KEYS.hhCottageBlueNight, 'assets/external/havenfall/hh_art_studio_blue_night.png'],
   ];
   for (const [key, path] of images) {
     if (!scene.textures.exists(key)) {
       scene.load.image(key, path);
+    }
+  }
+
+  const npcSheets: ReadonlyArray<[string, string, number, number]> = [
+    [HAVENFALL_ATLAS_KEYS.lnBlacksmith, 'assets/external/havenfall/ln_blacksmith.png', 34, 34],
+    [HAVENFALL_ATLAS_KEYS.lnBarmaid, 'assets/external/havenfall/ln_barmaid.png', 34, 34],
+    [HAVENFALL_ATLAS_KEYS.lnPriestess, 'assets/external/havenfall/ln_priestess.png', 32, 32],
+    [HAVENFALL_ATLAS_KEYS.lnCaptain, 'assets/external/havenfall/ln_captain.png', 32, 32],
+  ];
+  for (const [key, path, fw, fh] of npcSheets) {
+    if (!scene.textures.exists(key)) {
+      scene.load.spritesheet(key, path, { frameWidth: fw, frameHeight: fh });
     }
   }
 
@@ -131,9 +167,46 @@ export function registerWave2HavenfallFrames(scene: Phaser.Scene): void {
   addFrames(scene, HAVENFALL_ATLAS_KEYS.kenney, KENNEY_FRAMES);
   addFrames(scene, HAVENFALL_ATLAS_KEYS.cainosPlants, CAINOS_PLANT_FRAMES);
 
-  for (const k of [HAVENFALL_ATLAS_KEYS.ansimuzNpc, HAVENFALL_ATLAS_KEYS.chicken, HAVENFALL_ATLAS_KEYS.fox, HAVENFALL_ATLAS_KEYS.deer]) {
+  const nearestKeys: readonly string[] = [
+    HAVENFALL_ATLAS_KEYS.ansimuzNpc,
+    HAVENFALL_ATLAS_KEYS.chicken,
+    HAVENFALL_ATLAS_KEYS.fox,
+    HAVENFALL_ATLAS_KEYS.deer,
+    HAVENFALL_ATLAS_KEYS.hhInnDay,
+    HAVENFALL_ATLAS_KEYS.hhInnNight,
+    HAVENFALL_ATLAS_KEYS.hhGuildDay,
+    HAVENFALL_ATLAS_KEYS.hhGuildNight,
+    HAVENFALL_ATLAS_KEYS.hhForgeDay,
+    HAVENFALL_ATLAS_KEYS.hhForgeNight,
+    HAVENFALL_ATLAS_KEYS.hhCottageRedDay,
+    HAVENFALL_ATLAS_KEYS.hhCottageRedNight,
+    HAVENFALL_ATLAS_KEYS.hhCottageBlueDay,
+    HAVENFALL_ATLAS_KEYS.hhCottageBlueNight,
+    HAVENFALL_ATLAS_KEYS.lnBlacksmith,
+    HAVENFALL_ATLAS_KEYS.lnBarmaid,
+    HAVENFALL_ATLAS_KEYS.lnPriestess,
+    HAVENFALL_ATLAS_KEYS.lnCaptain,
+  ];
+  for (const k of nearestKeys) {
     if (scene.textures.exists(k)) {
       scene.textures.get(k).setFilter(Phaser.Textures.FilterMode.NEAREST);
+    }
+  }
+
+  const idleAnims: ReadonlyArray<[string, string, number, number]> = [
+    ['ln_blacksmith_idle', HAVENFALL_ATLAS_KEYS.lnBlacksmith, 4, 6],
+    ['ln_barmaid_idle', HAVENFALL_ATLAS_KEYS.lnBarmaid, 4, 5],
+    ['ln_priestess_idle', HAVENFALL_ATLAS_KEYS.lnPriestess, 4, 5],
+    ['ln_captain_idle', HAVENFALL_ATLAS_KEYS.lnCaptain, 3, 4],
+  ];
+  for (const [animKey, texKey, endFrame, fps] of idleAnims) {
+    if (scene.textures.exists(texKey) && !scene.anims.exists(animKey)) {
+      scene.anims.create({
+        key: animKey,
+        frames: scene.anims.generateFrameNumbers(texKey, { start: 0, end: endFrame }),
+        frameRate: fps,
+        repeat: -1,
+      });
     }
   }
 

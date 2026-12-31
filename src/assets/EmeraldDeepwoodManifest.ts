@@ -6,6 +6,7 @@ export const DEEPWOOD_ATLAS_KEYS = {
   cainosStruct: 'w1_cainos_struct',
   cainosWall: 'w1_cainos_wall',
   stealthixSpring: 'w1_stealthix_spring',
+  campTent: 'twt_camp_tent',
 } as const;
 
 interface FrameRect {
@@ -90,6 +91,7 @@ export function preloadEmeraldDeepwoodAssets(scene: Phaser.Scene): void {
     [DEEPWOOD_ATLAS_KEYS.cainosStruct, 'assets/external/environment/cainos_struct.png'],
     [DEEPWOOD_ATLAS_KEYS.cainosWall, 'assets/external/environment/cainos_wall_tiles.png'],
     [DEEPWOOD_ATLAS_KEYS.stealthixSpring, 'assets/external/environment/stealthix_nature_spring.png'],
+    [DEEPWOOD_ATLAS_KEYS.campTent, 'assets/external/environment/twt_camp_tent.png'],
   ];
   for (const [key, path] of images) {
     if (!scene.textures.exists(key)) {
@@ -104,4 +106,7 @@ export function registerEmeraldDeepwoodFrames(scene: Phaser.Scene): void {
   addNearestFrames(scene, DEEPWOOD_ATLAS_KEYS.cainosWall, CAINOS_WALL_FRAMES);
   addNearestFrames(scene, DEEPWOOD_ATLAS_KEYS.stealthixSpring, STEALTHIX_FRAMES);
   addNearestFrames(scene, HAVENFALL_ATLAS_KEYS.hyptosis, HYPTOSIS_EXTRA_FRAMES);
+  if (scene.textures.exists(DEEPWOOD_ATLAS_KEYS.campTent)) {
+    scene.textures.get(DEEPWOOD_ATLAS_KEYS.campTent).setFilter(Phaser.Textures.FilterMode.NEAREST);
+  }
 }

@@ -218,16 +218,18 @@ export function generateFieldMap(floor: number, biomeId: BiomeId, customSeed?: n
     chestSpots.push({ x: c.x, y: c.y });
   }
 
-  // 7. Sprinkle Biome Pillars along exposed labyrinth walls
+  // 7. Sprinkle Biome Pillars along exposed labyrinth walls without pinching 1-tile corridors
   for (let y = borderTiles; y < rows - borderTiles; y += 1) {
     for (let x = borderTiles; x < cols - borderTiles; x += 1) {
       if (tiles[y][x] !== WorldTileKind.Tree) continue;
-      const touchesFloor =
-        isWalkableKind(tiles[y - 1][x]) ||
-        isWalkableKind(tiles[y + 1][x]) ||
-        isWalkableKind(tiles[y][x - 1]) ||
-        isWalkableKind(tiles[y][x + 1]);
-      if (touchesFloor && rand() < 0.22) {
+      const wN = isWalkableKind(tiles[y - 1][x]);
+      const wS = isWalkableKind(tiles[y + 1][x]);
+      const wW = isWalkableKind(tiles[y][x - 1]);
+      const wE = isWalkableKind(tiles[y][x + 1]);
+      const touchesFloor = wN || wS || wW || wE;
+      // Avoid creating awkward 1-tile choke pillars squeezed between opposing walkways
+      const pinches = (wN && wS) || (wW && wE);
+      if (touchesFloor && !pinches && rand() < 0.22) {
         tiles[y][x] = WorldTileKind.Pillar;
       }
     }

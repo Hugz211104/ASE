@@ -30,6 +30,25 @@ interface RoamingTornado {
 }
 
 const TORCH_MASK_KEY = '__env_dark_torch_mask';
+const SUN_GRADIENT_KEY = '__env_sun_soft_grad';
+
+function ensureSunGradientTexture(scene: Phaser.Scene): void {
+  if (scene.textures.exists(SUN_GRADIENT_KEY)) return;
+  const w = 512;
+  const h = 512;
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const ctx = c.getContext('2d')!;
+  const grad = ctx.createLinearGradient(0, 0, w * 0.85, h * 0.85);
+  grad.addColorStop(0, 'rgba(255, 250, 220, 0.28)');
+  grad.addColorStop(0.38, 'rgba(255, 238, 175, 0.10)');
+  grad.addColorStop(0.75, 'rgba(255, 230, 150, 0.02)');
+  grad.addColorStop(1, 'rgba(255, 230, 150, 0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, w, h);
+  scene.textures.addCanvas(SUN_GRADIENT_KEY, c);
+}
 
 function ensureTorchMaskTexture(scene: Phaser.Scene): void {
   if (scene.textures.exists(TORCH_MASK_KEY)) return;
@@ -64,7 +83,7 @@ export class WeatherSystem {
 
   private readonly tintOverlay: Phaser.GameObjects.Rectangle;
   private readonly darkMask: Phaser.GameObjects.Image;
-  private readonly sunRays: Phaser.GameObjects.Graphics;
+  private readonly sunRays: Phaser.GameObjects.Image;
   private readonly fogBands: Phaser.GameObjects.Rectangle[] = [];
   private readonly drops: DropParticle[] = [];
   private readonly tornadoes: RoamingTornado[] = [];
@@ -79,6 +98,7 @@ export class WeatherSystem {
     const sw = this.scene.scale.width;
     const sh = this.scene.scale.height;
     this.tintOverlay.setPosition(sw / 2, sh / 2).setSize(sw * 2, sh * 2);
+    this.sunRays.setPosition(sw / 2, sh / 2).setDisplaySize(sw, sh);
   };
 
   constructor(
@@ -86,14 +106,17 @@ export class WeatherSystem {
     private readonly vfx: VfxManager,
   ) {
     ensureTorchMaskTexture(scene);
+    ensureSunGradientTexture(scene);
     const sw = scene.scale.width;
     const sh = scene.scale.height;
 
     this.sunRays = scene.add
-      .graphics()
+      .image(sw / 2, sh / 2, SUN_GRADIENT_KEY)
+      .setDisplaySize(sw, sh)
       .setScrollFactor(0)
       .setDepth(DEPTH.vfx + 3)
-      .setBlendMode(Phaser.BlendModes.ADD);
+      .setBlendMode(Phaser.BlendModes.ADD)
+      .setAlpha(0);
 
     this.tintOverlay = scene.add
       .rectangle(sw / 2, sh / 2, sw * 2, sh * 2, 0x000000, 0)
@@ -136,36 +159,14 @@ export class WeatherSystem {
     }
     this.darkMask.setAlpha(darkAlpha);
 
-    // Soft feathered diagonal sunbeams for Dawn / Day / Dusk when sunny
+    // Smooth diagonal sunlight wash (replaces hard polygon stripes)
     const sw = this.scene.scale.width;
     const sh = this.scene.scale.height;
-    this.sunRays.clear();
     if (!biome.isUnderground && timeCfg.sunRays && env.weather === 'clear_sun') {
       const rayCol = env.timeOfDay === 'dawn' ? 0xfda4af : env.timeOfDay === 'dusk' ? 0xfb923c : 0xfef08a;
-      const rayCount = Math.max(3, Math.ceil(sw / 260));
-      for (let i = 0; i < rayCount; i += 1) {
-        const bx = 90 + i * 260;
-        this.sunRays.fillStyle(rayCol, 0.022);
-        this.sunRays.fillPoints(
-          [
-            { x: bx - 22, y: 0 },
-            { x: bx + 112, y: 0 },
-            { x: bx - 54, y: sh },
-            { x: bx - 188, y: sh },
-          ],
-          true,
-        );
-        this.sunRays.fillStyle(rayCol, 0.02);
-        this.sunRays.fillPoints(
-          [
-            { x: bx + 8, y: 0 },
-            { x: bx + 82, y: 0 },
-            { x: bx - 84, y: sh },
-            { x: bx - 158, y: sh },
-          ],
-          true,
-        );
-      }
+      this.sunRays.setTint(rayCol).setPosition(sw / 2, sh / 2).setDisplaySize(sw, sh).setVisible(true).setAlpha(0.55);
+    } else {
+      this.sunRays.setVisible(false).setAlpha(0);
     }
 
     // Spawn weather particles across dynamic expanded viewport
@@ -271,9 +272,9 @@ export class WeatherSystem {
       this.darkMask.setPosition(player.hitboxCenterX, player.hitboxCenterY);
     }
 
-    // 2. Gentle breathing god-rays
+    // 2. Gentle breathing sunlight gradient wash
     if (this.sunRays.visible) {
-      this.sunRays.setAlpha(0.75 + Math.sin(this.clock * 1.1) * 0.25);
+      this.sunRays.setAlpha(0.45 + Math.sin(this.clock * 0.9) * 0.14);
     }
 
     // 3. Move rain / snow / wind debris across dynamic expanded viewport

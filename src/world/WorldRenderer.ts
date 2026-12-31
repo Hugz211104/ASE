@@ -3,7 +3,7 @@ import { DEPTH, TEXTURE_KEYS, TILE_SIZE, WorldTileKind } from '../config/constan
 import { BIOME_CONFIGS } from '../config/environmentConfig';
 import { WORLD_CONFIG } from '../config/worldConfig';
 import { renderEmeraldDeepwood } from './EmeraldDeepwoodRenderer';
-import { renderHavenfallDistricts } from './HavenfallRenderer';
+import { ensureLampGlowTexture, LAMP_GLOW_KEY, renderHavenfallDistricts } from './HavenfallRenderer';
 import type { WorldMapData } from './WorldMapGenerator';
 
 export interface RenderedWorld {
@@ -47,28 +47,41 @@ function spawnBrazier(
   out: Phaser.GameObjects.GameObject[],
   glowColor = 0xf97316,
 ): void {
-  const x = (tx + 0.5) * TILE_SIZE;
-  const y = (ty + 0.5) * TILE_SIZE;
+  ensureLampGlowTexture(scene);
+  const x = Math.round((tx + 0.5) * TILE_SIZE);
+  const y = Math.round((ty + 0.5) * TILE_SIZE);
+  const shadow = scene.add
+    .ellipse(x, y + 7, 18, 7, 0x0b0714, 0.28)
+    .setDepth(DEPTH.floor + 1);
   const glow = scene.add
-    .circle(x, y - 4, 34, glowColor, 0.16)
-    .setDepth(DEPTH.landmark - 1)
+    .image(x, y - 4, LAMP_GLOW_KEY)
+    .setDisplaySize(78, 78)
+    .setTint(glowColor)
+    .setAlpha(0.05)
+    .setDepth(DEPTH.vfx + 6)
     .setBlendMode(Phaser.BlendModes.ADD);
+  glow.setData('hfGlowNightAlpha', 0.42);
+  glow.setData('hfGlowDayAlpha', 0.04);
   const core = scene.add
-    .circle(x, y - 6, 13, 0xfacc15, 0.22)
-    .setDepth(DEPTH.landmark)
+    .image(x, y - 6, LAMP_GLOW_KEY)
+    .setDisplaySize(32, 32)
+    .setTint(0xfacc15)
+    .setAlpha(0.08)
+    .setDepth(DEPTH.vfx + 6)
     .setBlendMode(Phaser.BlendModes.ADD);
+  core.setData('hfGlowNightAlpha', 0.46);
+  core.setData('hfGlowDayAlpha', 0.06);
   const sprite = scene.add.image(x, y, TEXTURE_KEYS.brazierProp).setDepth(DEPTH.landmark + 1);
   scene.tweens.add({
     targets: [glow, core],
-    scaleX: 1.18,
-    scaleY: 1.18,
-    alpha: 0.28,
-    duration: Phaser.Math.Between(360, 560),
+    scaleX: 1.14,
+    scaleY: 1.14,
+    duration: Phaser.Math.Between(380, 580),
     yoyo: true,
     repeat: -1,
     ease: 'Sine.InOut',
   });
-  out.push(glow, core, sprite);
+  out.push(shadow, glow, core, sprite);
 
   // Live looping pixel fire VFX sprite from CodeManu Free VFX Pack!
   if (scene.textures.exists('vfx_pixel_fire') && scene.anims.exists('vfx_pixel_fire')) {
@@ -78,6 +91,8 @@ function spawnBrazier(
       .setDepth(DEPTH.landmark + 2)
       .setBlendMode(Phaser.BlendModes.ADD)
       .setTint(glowColor === 0xf97316 ? 0xffffff : glowColor);
+    flame.setData('hfGlowNightAlpha', 0.95);
+    flame.setData('hfGlowDayAlpha', 0.52);
     flame.play('vfx_pixel_fire');
     out.push(flame);
   }
@@ -192,6 +207,45 @@ export function renderWorld(scene: Phaser.Scene, map: WorldMapData): RenderedWor
     }
   }
   rt.endDraw();
+
+  // Soft pixel edge transitions along Grass <-> Dirt / Stone borders (eliminates harsh flat tile seams)
+  if (map.zone === 'TOWN' || (map.zone === 'FIELD' && biome.id === 'emerald_forest')) {
+    const edgeGfx = scene.add.graphics().setDepth(DEPTH.floor + 0.6);
+    for (let row = 0; row < map.rows; row += 1) {
+      for (let col = 0; col < map.cols; col += 1) {
+        const k = map.tiles[row][col];
+        if (k !== WorldTileKind.Dirt && k !== WorldTileKind.Stone) continue;
+        const px = col * TILE_SIZE;
+        const py = row * TILE_SIZE;
+        const isGrass = (r: number, c: number) =>
+          r >= 0 && r < map.rows && c >= 0 && c < map.cols && map.tiles[r][c] === WorldTileKind.Grass;
+        const edgeCol = k === WorldTileKind.Stone ? 0x3f4a59 : 0x3e5430;
+        const alpha = k === WorldTileKind.Stone ? 0.34 : 0.28;
+        edgeGfx.fillStyle(edgeCol, alpha);
+        if (isGrass(row - 1, col)) edgeGfx.fillRect(px, py, TILE_SIZE, 3);
+        if (isGrass(row + 1, col)) edgeGfx.fillRect(px, py + TILE_SIZE - 3, TILE_SIZE, 3);
+        if (isGrass(row, col - 1)) edgeGfx.fillRect(px, py, 3, TILE_SIZE);
+        if (isGrass(row, col + 1)) edgeGfx.fillRect(px + TILE_SIZE - 3, py, 3, TILE_SIZE);
+      }
+    }
+    overlayProps.push(edgeGfx);
+  }
+
+  // Organic foam shoreline accents along azure_coast water edges so ocean border isn't razor-straight
+  if (map.zone === 'FIELD' && biome.id === 'azure_coast') {
+    const foam = scene.add.graphics().setDepth(DEPTH.floor + 1.5);
+    for (let row = 0; row < map.rows; row += 1) {
+      for (let col = 0; col < map.cols; col += 1) {
+        const isBorder = col < borderTiles || col >= map.cols - borderTiles || row < borderTiles || row >= map.rows - borderTiles;
+        if (!isBorder) continue;
+        const onShore = col === borderTiles - 1 || col === map.cols - borderTiles || row === borderTiles - 1 || row === map.rows - borderTiles;
+        if (!onShore) continue;
+        const jitter = ((row * 17 + col * 31) % 5) - 2;
+        foam.fillStyle(0xe0f2fe, 0.34).fillRect(col * TILE_SIZE + jitter, row * TILE_SIZE + 26, TILE_SIZE - Math.abs(jitter), 4);
+      }
+    }
+    overlayProps.push(foam);
+  }
 
   // Draw solid obstacles (trees, palms, stalagmites, quartz spires, lava obelisks, snow pines)
   const propsRt = scene.add

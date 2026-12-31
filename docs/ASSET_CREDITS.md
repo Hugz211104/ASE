@@ -38,3 +38,19 @@
 | **A-05** | Basic Caves & Dungeons Tileset (32x32) | Custom Permissive Commercial | Optional | `Cave & dungeon tileset by schwarnhild` | https://schwarnhild.itch.io/basic-caves-and-dungeons-tileset-32x32-pixels |
 | **E-02** | Kenney UI Pack | CC0 1.0 Universal | **NO** | `UI assets by Kenney (CC0)` | https://kenney.itch.io/ |
 | **F-05** | RPG Essentials SFX – Free! (Non-combat subset) | Custom Permissive Commercial | Optional | `UI & ambient sound effects by Leohpaz` | https://leohpaz.itch.io/ |
+
+
+## Wave 3 — Itch.io Medieval Cohesion Upgrade (No-AI, Verified $0)
+- **Hearth & Hollow (Top-Down Village & Dungeon Pack)** by **Ousarotoki** (`https://ousarotokistudio.itch.io/hearth-hollow-top-down-village-dungeon-pack`)
+  - License: Commercial & personal use and modification permitted; no standalone resale/redistribution. Credit optional (appreciated: *"Art by ousarotoki"*).
+  - Used for: Havenfall Town buildings (`hh_library_yellow`, `hh_armory_green`, `hh_blacksmith`, `hh_house_red`, `hh_art_studio_blue`, day + lit night variants).
+- **(FREE) Lively NPCs v3.1** by **chierit** (`https://chierit.itch.io/lively-npcs`)
+  - License: **CC BY 4.0** (attribution required). *No generative AI was used.*
+  - Credit: `"(FREE) Lively NPCs" by chierit (https://chierit.itch.io/lively-npcs), CC BY 4.0.`
+  - Used for: Animated Havenfall NPCs (`ln_blacksmith.png`, `ln_barmaid.png`, `ln_priestess.png`, `ln_captain.png`).
+- **2D Pixel Art Forest Tent Tileset** by **ThomasWasTaken** (`https://thomaswastaken.itch.io/tileset`)
+  - License: Royalty Free, usable in any engine without limitation. *No generative AI was used.*
+  - Used for: Emerald Deepwood Abandoned Camp canvas tent (`twt_camp_tent.png`).
+- **Tiny RPG Town Pack** by **Luis Zuno (@ansimuz)** (`https://ansimuz.itch.io/tiny-rpg-town`)
+  - License: **CC0 1.0 Universal**.
+  - Used for: `ansimuz_town_sprites.png` (fences, pines, flowers), `ansimuz_npc.png` / `ansimuz_hero.png` fallback sprites.

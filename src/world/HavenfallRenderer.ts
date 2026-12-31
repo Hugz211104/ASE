@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { HAVENFALL_ATLAS_KEYS } from '../assets/Wave2HavenfallManifest';
-import { DEPTH, TILE_SIZE } from '../config/constants';
+import { computeYDepth, DEPTH, TILE_SIZE } from '../config/constants';
 import type { TimeOfDay } from '../config/environmentConfig';
 import {
   HAVENFALL_BENCHES,
@@ -15,14 +15,23 @@ const A = HAVENFALL_ATLAS_KEYS.ansimuz;
 const P = HAVENFALL_ATLAS_KEYS.cainosPlants;
 const TOWN_WORLD_H = WORLD_CONFIG.town.rows * TILE_SIZE;
 
-/** Computes smooth dynamic Y-depth inside the entity layer band so player/NPCs layer naturally. */
-function yDepth(footY: number, bias = 0): number {
-  return DEPTH.entity + Math.min(3.5, Math.max(-2.5, (footY / TOWN_WORLD_H) * 4 - 1.5)) + bias;
+function addContactShadow(
+  scene: Phaser.Scene,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  out: Phaser.GameObjects.GameObject[],
+): void {
+  const sh = scene.add
+    .ellipse(Math.round(x), Math.round(y), Math.round(w), Math.round(h), 0x0b0714, 0.28)
+    .setDepth(DEPTH.floor + 1);
+  out.push(sh);
 }
 
 /**
  * Places a pixel-art sprite strictly at integer coordinates & integer scale (1 or 2)
- * so every pixel remains 100% razor-sharp with zero fractional downscaling blur.
+ * with continuous Y-depth sorting so Kael walks cleanly behind roofs and in front of doorsteps.
  */
 function placePixelSprite(
   scene: Phaser.Scene,
@@ -44,6 +53,26 @@ function placePixelSprite(
   return img;
 }
 
+export const LAMP_GLOW_KEY = '__hf_soft_radial_glow';
+
+export function ensureLampGlowTexture(scene: Phaser.Scene): void {
+  if (scene.textures.exists(LAMP_GLOW_KEY)) return;
+  const size = 128;
+  const c = document.createElement('canvas');
+  c.width = size;
+  c.height = size;
+  const ctx = c.getContext('2d')!;
+  const half = size / 2;
+  const grad = ctx.createRadialGradient(half, half, 4, half, half, half);
+  grad.addColorStop(0, 'rgba(255, 240, 190, 1)');
+  grad.addColorStop(0.35, 'rgba(255, 200, 100, 0.48)');
+  grad.addColorStop(0.7, 'rgba(255, 165, 60, 0.14)');
+  grad.addColorStop(1, 'rgba(255, 140, 40, 0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, size, size);
+  scene.textures.addCanvas(LAMP_GLOW_KEY, c);
+}
+
 function registerGlow(
   scene: Phaser.Scene,
   x: number,
@@ -53,27 +82,92 @@ function registerGlow(
   nightAlpha: number,
   out: Phaser.GameObjects.GameObject[],
 ): void {
+  ensureLampGlowTexture(scene);
   const glow = scene.add
-    .circle(Math.round(x), Math.round(y), radius, color, 1)
+    .image(Math.round(x), Math.round(y), LAMP_GLOW_KEY)
+    .setDisplaySize(radius * 2.2, radius * 2.2)
+    .setTint(color)
     .setAlpha(0)
     .setBlendMode(Phaser.BlendModes.ADD)
     .setDepth(DEPTH.vfx + 6);
-  glow.setData('hfGlowNightAlpha', nightAlpha);
+  glow.setData('hfGlowNightAlpha', nightAlpha * 1.6);
+  glow.setData('hfGlowDayAlpha', 0);
   out.push(glow);
 }
 
-/** Adjusts Havenfall street lamp & hearth glows smoothly to match current TimeOfDay (off during Day!). */
+function spawnForgeSmoke(
+  scene: Phaser.Scene,
+  x: number,
+  y: number,
+  out: Phaser.GameObjects.GameObject[],
+): void {
+  for (let i = 0; i < 3; i += 1) {
+    const puff = scene.add
+      .rectangle(Math.round(x + (i - 1) * 3), Math.round(y), 6, 6, 0xdbeafe, 0.36)
+      .setDepth(DEPTH.entity + 5);
+    scene.tweens.add({
+      targets: puff,
+      y: y - 42,
+      x: x + 10 + i * 4,
+      scaleX: 2.1,
+      scaleY: 2.1,
+      alpha: 0,
+      duration: 2400,
+      delay: i * 800,
+      repeat: -1,
+      ease: 'Sine.Out',
+    });
+    out.push(puff);
+  }
+}
+
+function placeBuilding(
+  scene: Phaser.Scene,
+  x: number,
+  y: number,
+  dayKey: string,
+  nightKey: string,
+  depth: number,
+  out: Phaser.GameObjects.GameObject[],
+): Phaser.GameObjects.Image | null {
+  if (!scene.textures.exists(dayKey)) return null;
+  const img = scene.add
+    .image(Math.round(x), Math.round(y), dayKey)
+    .setOrigin(0.5, 1)
+    .setScale(1)
+    .setDepth(depth);
+  if (scene.textures.exists(nightKey)) {
+    img.setData('hfDayKey', dayKey);
+    img.setData('hfNightKey', nightKey);
+  }
+  out.push(img);
+  return img;
+}
+
+/** Adjusts street lamps, forge hearth, fire braziers & Hearth&Hollow lit building windows smoothly. */
 export function updateHavenfallLighting(
   objects: readonly Phaser.GameObjects.GameObject[] | undefined,
   timeOfDay: TimeOfDay,
 ): void {
   if (!objects) return;
-  const mult = timeOfDay === 'day' ? 0 : timeOfDay === 'night' ? 1 : 0.48;
+  const t = timeOfDay === 'day' ? 0 : timeOfDay === 'night' ? 1 : 0.48;
+  const useNightBuilding = timeOfDay === 'night' || timeOfDay === 'dusk';
   for (const obj of objects) {
-    const base = (obj as Phaser.GameObjects.Shape).getData?.('hfGlowNightAlpha');
-    if (typeof base === 'number' && 'setAlpha' in obj) {
-      (obj as Phaser.GameObjects.Shape).setAlpha(base * mult);
+    const go = obj as Phaser.GameObjects.Image;
+    const dayKey = go.getData?.('hfDayKey');
+    const nightKey = go.getData?.('hfNightKey');
+    if (typeof dayKey === 'string' && typeof nightKey === 'string' && 'setTexture' in go) {
+      const target = useNightBuilding ? nightKey : dayKey;
+      if (go.texture?.key !== target && go.scene?.textures.exists(target)) {
+        go.setTexture(target);
+      }
+      continue;
     }
+    const nightAlpha = go.getData?.('hfGlowNightAlpha');
+    if (typeof nightAlpha !== 'number' || !('setAlpha' in go)) continue;
+    const dayAlphaRaw = go.getData?.('hfGlowDayAlpha');
+    const dayAlpha = typeof dayAlphaRaw === 'number' ? dayAlphaRaw : 0;
+    go.setAlpha(dayAlpha + (nightAlpha - dayAlpha) * t);
   }
 }
 
@@ -91,90 +185,140 @@ function renderTownGateAndWalls(scene: Phaser.Scene, out: Phaser.GameObjects.Gam
   placePixelSprite(scene, 15.5 * TILE_SIZE, 32, H, 'wall_top_light', DEPTH.wall + 0.6, 1, out);
 
   // Fortified watchtowers aligned pixel-for-pixel at y=0..128 flanking the Town Gate
-  placePixelSprite(scene, 12.1 * TILE_SIZE, 128, H, 'watchtower', DEPTH.wall + 1.5, 1, out);
-  placePixelSprite(scene, 18.9 * TILE_SIZE, 128, H, 'watchtower', DEPTH.wall + 1.5, 1, out);
+  addContactShadow(scene, 12.1 * TILE_SIZE, 126, 114, 18, out);
+  addContactShadow(scene, 18.9 * TILE_SIZE, 126, 114, 18, out);
+  placePixelSprite(scene, 12.1 * TILE_SIZE, 128, H, 'watchtower', computeYDepth(128, TOWN_WORLD_H), 1, out);
+  placePixelSprite(scene, 18.9 * TILE_SIZE, 128, H, 'watchtower', computeYDepth(128, TOWN_WORLD_H), 1, out);
 
   // Arched stone portcullis gate overhead (player walks cleanly underneath)
   placePixelSprite(scene, 15.5 * TILE_SIZE, 114, H, 'gate_arch', DEPTH.entity + 6, 1, out);
 
   // Royal banners mounted cleanly in FRONT of the watchtower piers
-  placePixelSprite(scene, 13.4 * TILE_SIZE, 136, H, 'banner_blue', DEPTH.entity + 1, 1, out);
-  placePixelSprite(scene, 17.6 * TILE_SIZE, 136, H, 'banner_red', DEPTH.entity + 1, 1, out);
+  placePixelSprite(scene, 13.4 * TILE_SIZE, 136, H, 'banner_blue', computeYDepth(136, TOWN_WORLD_H), 1, out);
+  placePixelSprite(scene, 17.6 * TILE_SIZE, 136, H, 'banner_red', computeYDepth(136, TOWN_WORLD_H), 1, out);
 }
 
 function renderDistrictBuildings(scene: Phaser.Scene, out: Phaser.GameObjects.GameObject[]): void {
-  // F. Adventurer Inn (NW) — anchored so entire chimney & roof stay strictly inside y >= 0!
-  placePixelSprite(scene, 5.5 * TILE_SIZE, 6.9 * TILE_SIZE, A, 'inn_building', DEPTH.wall + 2, 2, out);
+  const K = HAVENFALL_ATLAS_KEYS;
 
-  // B. Adventurer Guild (NE) — cohesive ansimuz twin-building complex (ZERO Kenney clash!)
-  placePixelSprite(scene, 22.8 * TILE_SIZE, 6.8 * TILE_SIZE, A, 'inn_wing', DEPTH.wall + 2, 2, out);
-  placePixelSprite(scene, 25.6 * TILE_SIZE, 8.4 * TILE_SIZE, A, 'gable_house', DEPTH.wall + 2.1, 2, out);
-  placePixelSprite(scene, 21.6 * TILE_SIZE, 7.2 * TILE_SIZE, H, 'banner_blue', yDepth(7.2 * TILE_SIZE), 1, out);
-  placePixelSprite(scene, 24.1 * TILE_SIZE, 7.2 * TILE_SIZE, H, 'banner_red', yDepth(7.2 * TILE_SIZE), 1, out);
+  // F. Adventurer Inn (NW) — Hearth & Hollow golden tavern hall (lit windows at night!)
+  const innY = 5.4 * TILE_SIZE;
+  addContactShadow(scene, 5.5 * TILE_SIZE, innY - 4, 148, 22, out);
+  placeBuilding(scene, 5.5 * TILE_SIZE, innY, K.hhInnDay, K.hhInnNight, computeYDepth(innY, TOWN_WORLD_H), out);
 
-  // C. Blacksmith Forge (West Wing) — cohesive ansimuz timber-stone workshop + real forge props
-  placePixelSprite(scene, 4.0 * TILE_SIZE, 11.4 * TILE_SIZE, A, 'inn_wing', DEPTH.wall + 2, 2, out);
-  placePixelSprite(scene, 6.5 * TILE_SIZE, 10.0 * TILE_SIZE, H, 'ore_crates', yDepth(10.0 * TILE_SIZE), 1, out);
-  placePixelSprite(scene, 6.5 * TILE_SIZE, 11.1 * TILE_SIZE, H, 'gold_bin', yDepth(11.1 * TILE_SIZE), 1, out);
-  placePixelSprite(scene, 6.5 * TILE_SIZE, 12.1 * TILE_SIZE, H, 'barrel', yDepth(12.1 * TILE_SIZE), 1, out);
-  registerGlow(scene, 6.2 * TILE_SIZE, 10.1 * TILE_SIZE, 36, 0xf97316, 0.24, out);
+  // B. Adventurer Guild (NE) — Hearth & Hollow Armory Hall (sword banner, sword rack & dummy!)
+  const guildY = 5.5 * TILE_SIZE;
+  addContactShadow(scene, 24.0 * TILE_SIZE, guildY - 4, 156, 22, out);
+  placeBuilding(scene, 24.0 * TILE_SIZE, guildY, K.hhGuildDay, K.hhGuildNight, computeYDepth(guildY, TOWN_WORLD_H), out);
+  placePixelSprite(scene, 21.2 * TILE_SIZE, 5.6 * TILE_SIZE, H, 'banner_blue', computeYDepth(5.6 * TILE_SIZE, TOWN_WORLD_H), 1, out);
+  placePixelSprite(scene, 26.8 * TILE_SIZE, 5.6 * TILE_SIZE, H, 'banner_red', computeYDepth(5.6 * TILE_SIZE, TOWN_WORLD_H), 1, out);
 
-  // E. Residential District — cohesive ansimuz cottages (SW gable house + SE timber cottage connected by path!)
-  placePixelSprite(scene, 4.6 * TILE_SIZE, 21.6 * TILE_SIZE, A, 'gable_house', yDepth(21.6 * TILE_SIZE, -0.5), 2, out);
-  placePixelSprite(scene, 25.0 * TILE_SIZE, 21.2 * TILE_SIZE, A, 'inn_wing', yDepth(21.2 * TILE_SIZE, -0.5), 2, out);
+  // C. Blacksmith Forge (West Wing) — Hearth & Hollow Blacksmith (chimneys, anvil, glowing night windows!)
+  const forgeY = 11.4 * TILE_SIZE;
+  addContactShadow(scene, 4.1 * TILE_SIZE, forgeY - 4, 184, 24, out);
+  placeBuilding(scene, 4.1 * TILE_SIZE, forgeY, K.hhForgeDay, K.hhForgeNight, computeYDepth(forgeY, TOWN_WORLD_H), out);
+  spawnForgeSmoke(scene, 5.7 * TILE_SIZE, forgeY - 122, out);
+  const forgeSign = scene.add
+    .text(Math.round(4.1 * TILE_SIZE), Math.round(forgeY - 118), 'FORGE', {
+      fontFamily: '"Pixelify Sans", monospace',
+      fontSize: '8px',
+      fontStyle: 'bold',
+      color: '#fde68a',
+      backgroundColor: '#2c1810',
+      stroke: '#0b0714',
+      strokeThickness: 2,
+      padding: { x: 4, y: 1 },
+    })
+    .setResolution(2)
+    .setOrigin(0.5)
+    .setDepth(computeYDepth(forgeY, TOWN_WORLD_H, 0.05));
+  out.push(forgeSign);
+
+  addContactShadow(scene, 6.5 * TILE_SIZE, 10.0 * TILE_SIZE - 2, 26, 10, out);
+  addContactShadow(scene, 6.5 * TILE_SIZE, 11.1 * TILE_SIZE - 2, 26, 10, out);
+  addContactShadow(scene, 6.5 * TILE_SIZE, 12.1 * TILE_SIZE - 2, 24, 9, out);
+  placePixelSprite(scene, 6.5 * TILE_SIZE, 10.0 * TILE_SIZE, H, 'ore_crates', computeYDepth(10.0 * TILE_SIZE, TOWN_WORLD_H), 1, out);
+  placePixelSprite(scene, 6.5 * TILE_SIZE, 11.1 * TILE_SIZE, H, 'gold_bin', computeYDepth(11.1 * TILE_SIZE, TOWN_WORLD_H), 1, out);
+  placePixelSprite(scene, 6.5 * TILE_SIZE, 12.1 * TILE_SIZE, H, 'barrel', computeYDepth(12.1 * TILE_SIZE, TOWN_WORLD_H), 1, out);
+  registerGlow(scene, 6.2 * TILE_SIZE, 10.1 * TILE_SIZE, 38, 0xf97316, 0.24, out);
+
+  // E. Residential District — Hearth & Hollow red cottage (SW) & blue artisan house (SE)
+  const swY = 21.3 * TILE_SIZE;
+  const seY = 21.3 * TILE_SIZE;
+  addContactShadow(scene, 4.9 * TILE_SIZE, swY - 4, 124, 20, out);
+  addContactShadow(scene, 25.0 * TILE_SIZE, seY - 4, 168, 22, out);
+  placeBuilding(scene, 4.9 * TILE_SIZE, swY, K.hhCottageRedDay, K.hhCottageRedNight, computeYDepth(swY, TOWN_WORLD_H), out);
+  placeBuilding(scene, 25.0 * TILE_SIZE, seY, K.hhCottageBlueDay, K.hhCottageBlueNight, computeYDepth(seY, TOWN_WORLD_H), out);
 
   // Clean horizontal picket fences, flowers & solid stone well
-  placePixelSprite(scene, 2.2 * TILE_SIZE, 21.4 * TILE_SIZE, A, 'wood_fence', yDepth(21.4 * TILE_SIZE), 2, out);
-  placePixelSprite(scene, 27.6 * TILE_SIZE, 21.4 * TILE_SIZE, A, 'wood_fence', yDepth(21.4 * TILE_SIZE), 2, out);
+  placePixelSprite(scene, 2.2 * TILE_SIZE, 21.4 * TILE_SIZE, A, 'wood_fence', computeYDepth(21.4 * TILE_SIZE, TOWN_WORLD_H), 2, out);
+  placePixelSprite(scene, 27.6 * TILE_SIZE, 21.4 * TILE_SIZE, A, 'wood_fence', computeYDepth(21.4 * TILE_SIZE, TOWN_WORLD_H), 2, out);
   placePixelSprite(scene, 6.8 * TILE_SIZE, 21.4 * TILE_SIZE, A, 'flower_patch', DEPTH.landmark, 2, out);
   placePixelSprite(scene, 22.8 * TILE_SIZE, 21.8 * TILE_SIZE, A, 'daisy_pair', DEPTH.landmark, 2, out);
-  placePixelSprite(scene, 8.5 * TILE_SIZE, 19.0 * TILE_SIZE, H, 'stone_well', yDepth(19.0 * TILE_SIZE), 1, out);
+  addContactShadow(scene, 8.5 * TILE_SIZE, 19.0 * TILE_SIZE - 4, 48, 16, out);
+  placePixelSprite(scene, 8.5 * TILE_SIZE, 19.0 * TILE_SIZE, H, 'stone_well', computeYDepth(19.0 * TILE_SIZE, TOWN_WORLD_H), 1, out);
 }
 
 function renderMarketStallsAndPlaza(scene: Phaser.Scene, out: Phaser.GameObjects.GameObject[]): void {
-  // A. Central Plaza — real Hyptosis stone fountain & flanking statue
+  // A. Central Plaza — real Hyptosis stone fountain & flanking statue with shadows
   const f = WORLD_CONFIG.town.fountain;
   const fy = (f.ty + 1.0) * TILE_SIZE;
-  placePixelSprite(scene, (f.tx + 0.5) * TILE_SIZE, fy, H, 'fountain', yDepth(fy), 1, out);
-  placePixelSprite(scene, 17.5 * TILE_SIZE, 9.0 * TILE_SIZE, H, 'statue', yDepth(9.0 * TILE_SIZE), 1, out);
+  addContactShadow(scene, (f.tx + 0.5) * TILE_SIZE, fy - 4, 58, 18, out);
+  placePixelSprite(scene, (f.tx + 0.5) * TILE_SIZE, fy, H, 'fountain', computeYDepth(fy, TOWN_WORLD_H), 1, out);
+  addContactShadow(scene, 17.5 * TILE_SIZE, 9.0 * TILE_SIZE - 2, 26, 10, out);
+  placePixelSprite(scene, 17.5 * TILE_SIZE, 9.0 * TILE_SIZE, H, 'statue', computeYDepth(9.0 * TILE_SIZE, TOWN_WORLD_H), 1, out);
 
-  // D. Market Street — varied stalls & rich merchant supply clusters (no 4x copy-paste!)
+  // D. Market Street — varied stalls & rich merchant supply clusters with contact shadows
   HAVENFALL_STALLS.forEach((s, idx) => {
     const cx = (s.tx + s.w / 2) * TILE_SIZE;
     const by = (s.ty + 1.0) * TILE_SIZE;
     if (idx === 0 || idx === 3) {
-      placePixelSprite(scene, cx, by, H, 'market_stall', yDepth(by), 1, out);
-      placePixelSprite(scene, cx + (s.tx < 15 ? 40 : -40), by, H, 'barrel', yDepth(by), 1, out);
+      addContactShadow(scene, cx, by - 3, 60, 14, out);
+      placePixelSprite(scene, cx, by, H, 'market_stall', computeYDepth(by, TOWN_WORLD_H), 1, out);
+      const bx = cx + (s.tx < 15 ? 40 : -40);
+      addContactShadow(scene, bx, by - 2, 22, 8, out);
+      placePixelSprite(scene, bx, by, H, 'barrel', computeYDepth(by, TOWN_WORLD_H), 1, out);
     } else if (idx === 1) {
-      placePixelSprite(scene, cx - 16, by, H, 'apple_bin', yDepth(by), 1, out);
-      placePixelSprite(scene, cx + 16, by, H, 'crate_single', yDepth(by), 1, out);
+      addContactShadow(scene, cx - 16, by - 2, 24, 9, out);
+      addContactShadow(scene, cx + 16, by - 2, 24, 9, out);
+      placePixelSprite(scene, cx - 16, by, H, 'apple_bin', computeYDepth(by, TOWN_WORLD_H), 1, out);
+      placePixelSprite(scene, cx + 16, by, H, 'crate_single', computeYDepth(by, TOWN_WORLD_H), 1, out);
     } else {
-      placePixelSprite(scene, cx - 16, by, H, 'crate_2stack', yDepth(by), 1, out);
-      placePixelSprite(scene, cx + 16, by, H, 'gold_bin', yDepth(by), 1, out);
+      addContactShadow(scene, cx - 16, by - 2, 24, 9, out);
+      addContactShadow(scene, cx + 16, by - 2, 24, 9, out);
+      placePixelSprite(scene, cx - 16, by, H, 'crate_2stack', computeYDepth(by, TOWN_WORLD_H), 1, out);
+      placePixelSprite(scene, cx + 16, by, H, 'gold_bin', computeYDepth(by, TOWN_WORLD_H), 1, out);
     }
   });
-  placePixelSprite(scene, 12.2 * TILE_SIZE, 22.4 * TILE_SIZE, H, 'crate_single', yDepth(22.4 * TILE_SIZE), 1, out);
-  placePixelSprite(scene, 18.2 * TILE_SIZE, 22.4 * TILE_SIZE, H, 'crate_single', yDepth(22.4 * TILE_SIZE), 1, out);
+  addContactShadow(scene, 12.2 * TILE_SIZE, 22.4 * TILE_SIZE - 2, 24, 9, out);
+  addContactShadow(scene, 18.2 * TILE_SIZE, 22.4 * TILE_SIZE - 2, 24, 9, out);
+  placePixelSprite(scene, 12.2 * TILE_SIZE, 22.4 * TILE_SIZE, H, 'crate_single', computeYDepth(22.4 * TILE_SIZE, TOWN_WORLD_H), 1, out);
+  placePixelSprite(scene, 18.2 * TILE_SIZE, 22.4 * TILE_SIZE, H, 'crate_single', computeYDepth(22.4 * TILE_SIZE, TOWN_WORLD_H), 1, out);
 
-  // Wooden benches
+  // Wooden benches with shadows
   for (const b of HAVENFALL_BENCHES) {
+    const cx = (b.x + 0.5) * TILE_SIZE;
     const by = (b.y + 1.0) * TILE_SIZE;
-    placePixelSprite(scene, (b.x + 0.5) * TILE_SIZE, by, H, 'bench', yDepth(by), 1, out);
+    addContactShadow(scene, cx, by - 3, 52, 11, out);
+    placePixelSprite(scene, cx, by, H, 'bench', computeYDepth(by, TOWN_WORLD_H), 1, out);
   }
 
-  // Iron street lamps with Day/Night controlled warm glows (invisible during broad daylight!)
+  // Iron street lamps with shadows & Day/Night controlled warm glows
   for (const lp of HAVENFALL_LAMP_POSTS) {
     const cx = Math.round((lp.x + 0.5) * TILE_SIZE);
     const by = Math.round((lp.y + 1.0) * TILE_SIZE);
-    placePixelSprite(scene, cx, by, H, 'street_lamp', yDepth(by), 1, out);
+    addContactShadow(scene, cx, by - 2, 18, 7, out);
+    placePixelSprite(scene, cx, by, H, 'street_lamp', computeYDepth(by, TOWN_WORLD_H), 1, out);
     registerGlow(scene, cx, by - 68, 40, 0xfbbf24, 0.28, out);
   }
 
-  // Cainos bushes
+  // Cainos bushes with soft ground shadows
   const bushFrames = ['bush_1', 'bush_2', 'bush_3'] as const;
   HAVENFALL_FLOWER_BEDS.forEach((fb, idx) => {
+    const cx = (fb.x + 0.5) * TILE_SIZE;
     const by = (fb.y + 1.0) * TILE_SIZE;
-    placePixelSprite(scene, (fb.x + 0.5) * TILE_SIZE, by, P, bushFrames[idx % bushFrames.length], yDepth(by), 1, out);
+    addContactShadow(scene, cx, by - 3, 38, 12, out);
+    placePixelSprite(scene, cx, by, P, bushFrames[idx % bushFrames.length], computeYDepth(by, TOWN_WORLD_H), 1, out);
   });
 }
 
@@ -191,8 +335,10 @@ function renderRealTreesAndWildlife(scene: Phaser.Scene, out: Phaser.GameObjects
     [28.5, 22.9, 'oak_large_2'],
   ];
   for (const [tx, ty, frame] of oaks) {
+    const cx = tx * TILE_SIZE;
     const by = ty * TILE_SIZE;
-    placePixelSprite(scene, tx * TILE_SIZE, by, P, frame, yDepth(by, 1.5), 1, out);
+    addContactShadow(scene, cx, by - 6, 74, 22, out);
+    placePixelSprite(scene, cx, by, P, frame, computeYDepth(by, TOWN_WORLD_H, 0.3), 1, out);
   }
 
   // Tightly cropped ansimuz pine trees (zero stray pixel bleed!)
@@ -201,8 +347,10 @@ function renderRealTreesAndWildlife(scene: Phaser.Scene, out: Phaser.GameObjects
     [21.5, 22.9],
   ];
   for (const [tx, ty] of pines) {
+    const cx = tx * TILE_SIZE;
     const by = ty * TILE_SIZE;
-    placePixelSprite(scene, tx * TILE_SIZE, by, A, 'pine_single', yDepth(by, 1.2), 2, out);
+    addContactShadow(scene, cx, by - 3, 30, 10, out);
+    placePixelSprite(scene, cx, by, A, 'pine_single', computeYDepth(by, TOWN_WORLD_H, 0.2), 2, out);
   }
 
   // Animated wildlife kept safely on open walkways clear of lamps & props
@@ -215,7 +363,7 @@ function renderRealTreesAndWildlife(scene: Phaser.Scene, out: Phaser.GameObjects
       const chick = scene.add
         .sprite(Math.round(sx), Math.round(sy), HAVENFALL_ATLAS_KEYS.chicken)
         .setScale(1)
-        .setDepth(yDepth(sy, -0.5));
+        .setDepth(computeYDepth(sy, TOWN_WORLD_H, -0.05));
       chick.play('hf_chicken_walk');
       scene.tweens.add({
         targets: chick,
@@ -236,7 +384,7 @@ function renderRealTreesAndWildlife(scene: Phaser.Scene, out: Phaser.GameObjects
     const fox = scene.add
       .sprite(Math.round(10.2 * TILE_SIZE), foxY, HAVENFALL_ATLAS_KEYS.fox)
       .setScale(1)
-      .setDepth(yDepth(foxY, -0.5));
+      .setDepth(computeYDepth(foxY, TOWN_WORLD_H, -0.05));
     fox.play('hf_fox_walk');
     scene.tweens.add({
       targets: fox,
@@ -254,7 +402,7 @@ function renderRealTreesAndWildlife(scene: Phaser.Scene, out: Phaser.GameObjects
 
 /**
  * Renders Havenfall Town's 7 handcrafted districts using cohesive real bitmap pixel-art sprites
- * (Hyptosis + ansimuz + Cainos, ZERO Kenney clash) at strict integer scales and dynamic Y-depth.
+ * (Hyptosis + ansimuz + Cainos) with contact shadows, forge smoke/signboard & continuous Y-depth.
  */
 export function renderHavenfallDistricts(
   scene: Phaser.Scene,

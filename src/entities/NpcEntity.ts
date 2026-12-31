@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
-import { DEPTH, TEXTURE_KEYS, TILE_SIZE } from '../config/constants';
+import { HAVENFALL_ATLAS_KEYS } from '../assets/Wave2HavenfallManifest';
+import { computeYDepth, DEPTH, TEXTURE_KEYS, TILE_SIZE } from '../config/constants';
 import { WORLD_CONFIG } from '../config/worldConfig';
 import { t } from '../core/I18n';
 import type { Player } from '../entities/Player';
@@ -55,10 +56,16 @@ export class BlacksmithNpc implements WorldInteractable {
     this.y = (ty + 0.5) * TILE_SIZE;
     this.radius = WORLD_CONFIG.town.interactRadius;
 
-    this.sprite = scene.add.sprite(this.x, this.y, TEXTURE_KEYS.npcSmith).setDepth(DEPTH.entity);
+    const worldH = WORLD_CONFIG.town.rows * TILE_SIZE;
+    const npcShadow = scene.add.ellipse(this.x, this.y + 11, 20, 7, 0x0b0714, 0.28).setDepth(DEPTH.floor + 1);
+    const hasSmithAnim = scene.textures.exists(HAVENFALL_ATLAS_KEYS.lnBlacksmith) && scene.anims.exists('ln_blacksmith_idle');
+    this.sprite = hasSmithAnim
+      ? scene.add.sprite(this.x, this.y, HAVENFALL_ATLAS_KEYS.lnBlacksmith).setDepth(computeYDepth(this.y + 12, worldH))
+      : scene.add.sprite(this.x, this.y, TEXTURE_KEYS.npcSmith).setDepth(computeYDepth(this.y + 12, worldH));
+    if (hasSmithAnim) this.sprite.play('ln_blacksmith_idle');
     const anvil = scene.add
       .sprite((anvilTx + 0.5) * TILE_SIZE, (anvilTy + 0.5) * TILE_SIZE, TEXTURE_KEYS.anvil)
-      .setDepth(DEPTH.landmark);
+      .setDepth(computeYDepth((anvilTy + 0.9) * TILE_SIZE, worldH));
     const nameTag = scene.add
       .text(this.x, this.y - 19, t('npc.blacksmith'), {
         fontFamily: UI_FONT,
@@ -73,7 +80,7 @@ export class BlacksmithNpc implements WorldInteractable {
       .setOrigin(0.5)
       .setDepth(DEPTH.popup);
     this.prompt = makePrompt(scene, this.x, this.y - 6, t('npc.blacksmith_prompt'), '#f4c542');
-    this.objects.push(this.sprite, anvil, nameTag, this.prompt);
+    this.objects.push(npcShadow, this.sprite, anvil, nameTag, this.prompt);
   }
 
   update(deltaMs: number, player: Player): void {
@@ -114,12 +121,23 @@ export class HealingFountain implements WorldInteractable {
     this.y = (ty + 0.5) * TILE_SIZE;
     this.radius = WORLD_CONFIG.town.fountain.healRadiusTiles * TILE_SIZE;
 
-    const ring = scene.add.graphics().setDepth(DEPTH.landmark - 1).setPosition(this.x, this.y);
-    ring.lineStyle(1.5, 0x52b788, 0.45).strokeCircle(0, 0, this.radius);
-    ring.fillStyle(0x52b788, 0.08).fillCircle(0, 0, this.radius);
+    const ring = scene.add.graphics().setDepth(DEPTH.floor + 2).setPosition(this.x, this.y);
+    ring.fillStyle(0x38bdf8, 0.055).fillCircle(0, 0, this.radius);
+    ring.lineStyle(1, 0x67e8f9, 0.24).strokeCircle(0, 0, this.radius * 0.72);
+    ring.lineStyle(1.5, 0x5eead4, 0.22).strokeCircle(0, 0, this.radius);
+    scene.tweens.add({
+      targets: ring,
+      alpha: 0.58,
+      scaleX: 1.04,
+      scaleY: 1.04,
+      duration: 1800,
+      yoyo: true,
+      repeat: -1,
+      ease: 'Sine.InOut',
+    });
 
     const label = scene.add
-      .text(this.x, this.y + 25, t('npc.fountain'), {
+      .text(this.x, this.y + 26, t('npc.fountain'), {
         fontFamily: UI_FONT,
         fontSize: '8px',
         fontStyle: 'bold',
@@ -131,7 +149,7 @@ export class HealingFountain implements WorldInteractable {
       .setResolution(2)
       .setOrigin(0.5)
       .setDepth(DEPTH.popup);
-    // Visual stone fountain is rendered by HavenfallRenderer; keep healing ring + label only.
+    // Visual stone fountain is rendered by HavenfallRenderer; keep soft water-rune ripple ring + label only.
     this.objects.push(ring, label);
   }
 

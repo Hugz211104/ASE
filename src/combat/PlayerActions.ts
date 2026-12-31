@@ -131,13 +131,13 @@ export class PlayerActionController {
       host.visual.setFlipX(Math.cos(aim) < 0);
     }
     const arch = WEAPON_ARCHETYPES[host.getMainWeaponType()];
-    const hx = host.visual.flipX ? -4 : 4;
-    this.placeBlade(host.sword, hx, 2, aim, arch.holdReach, host.getMainBaseScale(), 1, 1);
+    const hx = host.visual.flipX ? -5 : 5;
+    this.placeBlade(host.sword, hx, 3, aim, Math.max(0, arch.holdReach - 2), host.getMainBaseScale(), 1, 1);
     host.sword.clearTint();
 
     if (host.hasDualBlades()) {
       host.offSword.setVisible(true);
-      this.placeBlade(host.offSword, -hx, 3, aim + (host.visual.flipX ? -0.52 : 0.52), 3, host.getOffBaseScale(), 1, 1);
+      this.placeBlade(host.offSword, -hx, 4, aim + (host.visual.flipX ? -0.52 : 0.52), 2, host.getOffBaseScale(), 1, 1);
       host.offSword.clearTint();
     } else {
       host.offSword.setVisible(false);

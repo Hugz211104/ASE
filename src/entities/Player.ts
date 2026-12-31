@@ -5,7 +5,7 @@ import type { CombatSystem } from '../combat/CombatSystem';
 import type { VfxManager } from '../combat/VfxManager';
 import { SHRINE_CONFIG, type ShrineKind } from '../config/arpgConfig';
 import { BALANCE } from '../config/balance';
-import { DEPTH, TEXTURE_KEYS, type PlayerState, type ZoneId } from '../config/constants';
+import { computeYDepth, DEPTH, TEXTURE_KEYS, type PlayerState, type ZoneId } from '../config/constants';
 import type { ElementType } from '../config/elementConfig';
 import { getSkillRankCdMult, SKILLS_BY_ID, type SkillSlotKey } from '../config/skillsConfig';
 import { getWeaponEvoStage, WEAPON_ARCHETYPES, WEAPON_EVO_META, type WeaponEvoStage } from '../config/weaponsConfig';
@@ -400,6 +400,8 @@ export class Player extends Phaser.GameObjects.Container implements PlayerAction
       else { this.fsm.transition(dir.lengthSq() > 0 ? 'MOVE' : 'IDLE'); this.actions.updateIdleSword(this); }
     }
     this.fsm.update(deltaMs);
+    const worldH = this.scene.physics?.world?.bounds?.height || 768;
+    this.setDepth(computeYDepth(this.hitboxCenterY + 12, worldH));
     this.visualFx.update(
       deltaMs,
       this.hitboxCenterX,

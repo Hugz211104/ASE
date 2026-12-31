@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { HAVENFALL_ATLAS_KEYS } from '../assets/Wave2HavenfallManifest';
-import { DEPTH, TEXTURE_KEYS } from '../config/constants';
+import { computeYDepth, DEPTH, TEXTURE_KEYS, TILE_SIZE } from '../config/constants';
 import { WORLD_CONFIG } from '../config/worldConfig';
 import { EventBus } from '../core/EventBus';
 import type { Player } from './Player';
@@ -20,6 +20,7 @@ export class TownScheduleNpc implements WorldInteractable {
   readonly objects: Phaser.GameObjects.GameObject[] = [];
 
   private readonly sprite: Phaser.GameObjects.Sprite;
+  private readonly shadow: Phaser.GameObjects.Ellipse;
   private readonly nameTag: Phaser.GameObjects.Text;
   private readonly prompt: Phaser.GameObjects.Text;
   private bobClock = 0;
@@ -35,25 +36,40 @@ export class TownScheduleNpc implements WorldInteractable {
     this.x = st?.x ?? 480;
     this.y = st?.y ?? 384;
 
-    const npcFrameById: Record<string, number> = {
-      npc_guild_receptionist: 3, // Brunette woman (ansimuz CC0)
-      npc_innkeeper: 6,          // Blonde girl (ansimuz CC0)
-      npc_town_guard: 9,         // Dark-haired guard (ansimuz CC0)
+    const livelyById: Record<string, { tex: string; anim: string }> = {
+      npc_guild_receptionist: { tex: HAVENFALL_ATLAS_KEYS.lnPriestess, anim: 'ln_priestess_idle' },
+      npc_innkeeper: { tex: HAVENFALL_ATLAS_KEYS.lnBarmaid, anim: 'ln_barmaid_idle' },
+      npc_town_guard: { tex: HAVENFALL_ATLAS_KEYS.lnCaptain, anim: 'ln_captain_idle' },
     };
-    const frameIdx = npcFrameById[npcId];
-    const hasCustomSheet = frameIdx !== undefined && scene.textures.exists(HAVENFALL_ATLAS_KEYS.ansimuzNpc);
+    const lively = livelyById[npcId];
+    const hasLively = lively && scene.textures.exists(lively.tex) && scene.anims.exists(lively.anim);
 
-    this.sprite = hasCustomSheet
-      ? scene.add
-          .sprite(this.x, this.y, HAVENFALL_ATLAS_KEYS.ansimuzNpc, frameIdx)
-          .setScale(2)
-          .setOrigin(0.5, 0.85)
-          .setTint(npcId === 'npc_town_guard' ? 0xdbeafe : 0xffffff)
-          .setDepth(DEPTH.entity)
-      : scene.add
-          .sprite(this.x, this.y, TEXTURE_KEYS.npcSmith)
-          .setTint(def?.tint ?? 0xffffff)
-          .setDepth(DEPTH.entity);
+    if (hasLively) {
+      this.sprite = scene.add
+        .sprite(this.x, this.y, lively.tex)
+        .setScale(1)
+        .setOrigin(0.5, 0.85)
+        .setDepth(DEPTH.entity);
+      this.sprite.play(lively.anim);
+    } else {
+      const npcFrameById: Record<string, number> = {
+        npc_guild_receptionist: 3,
+        npc_innkeeper: 6,
+        npc_town_guard: 9,
+      };
+      const frameIdx = npcFrameById[npcId];
+      const hasCustomSheet = frameIdx !== undefined && scene.textures.exists(HAVENFALL_ATLAS_KEYS.ansimuzNpc);
+      this.sprite = hasCustomSheet
+        ? scene.add
+            .sprite(this.x, this.y, HAVENFALL_ATLAS_KEYS.ansimuzNpc, frameIdx)
+            .setScale(2)
+            .setOrigin(0.5, 0.85)
+            .setDepth(DEPTH.entity)
+        : scene.add
+            .sprite(this.x, this.y, TEXTURE_KEYS.npcSmith)
+            .setTint(def?.tint ?? 0xffffff)
+            .setDepth(DEPTH.entity);
+    }
 
     this.nameTag = scene.add
       .text(this.x, this.y - 26, def?.displayName ?? npcId, {
@@ -84,7 +100,8 @@ export class TownScheduleNpc implements WorldInteractable {
       .setDepth(DEPTH.popup)
       .setVisible(false);
 
-    this.objects.push(this.sprite, this.nameTag, this.prompt);
+    this.shadow = scene.add.ellipse(this.x, this.y + 2, 18, 7, 0x0b0714, 0.28).setDepth(DEPTH.floor + 1);
+    this.objects.push(this.shadow, this.sprite, this.nameTag, this.prompt);
   }
 
   update(deltaMs: number, player: Player): void {
@@ -95,8 +112,9 @@ export class TownScheduleNpc implements WorldInteractable {
     }
     this.bobClock += deltaMs * (st?.moving ? 0.01 : 0.004);
     const bob = Math.sin(this.bobClock) * (st?.moving ? 1.8 : 1.0);
+    this.shadow.setPosition(this.x, this.y + 2);
     this.sprite.setPosition(this.x, Math.round(this.y + bob));
-    this.sprite.setDepth(DEPTH.entity + Math.min(2, Math.max(-1, (this.y / 768) * 2 - 0.5)));
+    this.sprite.setDepth(computeYDepth(this.y, WORLD_CONFIG.town.rows * TILE_SIZE));
     this.nameTag.setPosition(this.x, this.y - 26);
     this.prompt.setPosition(this.x, this.y - 38);
 
