@@ -20,6 +20,10 @@ describe('TutorialGuideModel', () => {
     expect(clampTutorialStep(-5)).toBe(0);
     expect(clampTutorialStep(2)).toBe(2);
     expect(clampTutorialStep(99)).toBe(TUTORIAL_STEPS.length - 1);
+    const deflectStep = TUTORIAL_STEPS[1];
+    expect(deflectStep.id).toBe('combat-deflect');
+    expect(deflectStep.bulletsVi.join(' ')).toContain('BLOCK');
+    expect(deflectStep.bulletsVi.join(' ')).toContain('DEFLECT');
   });
 
   it('includes all core keyboard bindings across 3 categories', () => {

@@ -8,6 +8,7 @@ import { I18n, t } from '../core/I18n';
 import { SaveSystem } from '../core/SaveSystem';
 import { InventorySystem } from '../items/InventorySystem';
 import { WorldManager } from '../world/WorldManager';
+import { TutorialGuideOverlay } from '../ui/TutorialGuideOverlay';
 import { bindClick, escHtml, getUiLayer } from '../ui/UiDom';
 
 interface LightMote {
@@ -19,6 +20,7 @@ export class TitleScene extends Phaser.Scene {
   private readonly motes: LightMote[] = [];
   private gridG?: Phaser.GameObjects.Graphics;
   private uiEl?: HTMLDivElement;
+  private guideOverlay?: TutorialGuideOverlay;
   private starting = false;
   private confirmReset = false;
   private selectedClass: HeroClassId = 'longsword';
@@ -67,15 +69,24 @@ export class TitleScene extends Phaser.Scene {
     this.uiEl = document.createElement('div');
     this.uiEl.style.cssText = 'position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:auto;';
     getUiLayer().appendChild(this.uiEl);
+    this.guideOverlay = new TutorialGuideOverlay(this, () => this.guideOverlay?.hide());
     this.renderDom();
     this.unsubFs = onFullscreenChange(() => this.renderDom());
 
     this.input.keyboard?.on('keydown-ENTER', this.onKeyStart, this);
     this.input.keyboard?.on('keydown-SPACE', this.onKeyStart, this);
+    this.input.keyboard?.on('keydown-ESC', this.onKeyEsc, this);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.cleanup, this);
   }
 
-  private readonly onKeyStart = (): void => { this.launchGame(false); };
+  private readonly onKeyStart = (): void => {
+    if (this.guideOverlay?.isOpen) return;
+    this.launchGame(false);
+  };
+
+  private readonly onKeyEsc = (): void => {
+    if (this.guideOverlay?.isOpen) this.guideOverlay.hide();
+  };
 
   private renderDom(): void {
     if (!this.uiEl) return;
@@ -114,7 +125,11 @@ export class TitleScene extends Phaser.Scene {
       </div>
       <button class="as-btn gold" data-act="start" style="width:min(280px, 78vw);font-size:clamp(17px, 3.5vw, 22px)"><img class="as-inline-px" src="assets/icons/raven/swords.png" style="width:20px;height:20px" alt="" />${escHtml(t('title.start'))}</button>
       <button class="as-btn ${this.confirmReset ? 'red' : ''}" data-act="new" style="width:min(220px, 64vw);font-size:14px;margin-top:10px">${escHtml(this.confirmReset ? t('title.confirm_reset') : t('title.new'))}</button>
-      <div class="as-card" style="margin-top:clamp(12px, 3.5vh, 30px);padding:4px 16px;font-size:clamp(12px, 2.2vw, 14px);font-weight:700;color:#fde68a;text-align:center">${escHtml(t('title.records', { floor: rec.bestFloor, kills: rec.bestKills }))}</div>
+      <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;justify-content:center">
+        <button class="as-btn" data-act="guide-deflect" style="font-size:12.5px">🛡 ${I18n.getLang() === 'vi' ? 'HƯỚNG DẪN ĐỠ & DEFLECT' : 'BLOCK & DEFLECT GUIDE'}</button>
+        <button class="as-btn" data-act="guide-kbd" style="font-size:12.5px">⌨ ${I18n.getLang() === 'vi' ? 'BẢNG PHÍM TẮT' : 'KEYBOARD CONTROLS'}</button>
+      </div>
+      <div class="as-card" style="margin-top:clamp(10px, 2.5vh, 22px);padding:4px 16px;font-size:clamp(12px, 2.2vw, 14px);font-weight:700;color:#fde68a;text-align:center">${escHtml(t('title.records', { floor: rec.bestFloor, kills: rec.bestKills }))}</div>
       <div style="position:absolute;bottom:10px;font-size:12.5px;color:#e0c389;text-align:center;padding:0 12px;text-shadow:1px 1px 0 #120a24">${escHtml(hasSave ? t('title.hint_save') : t('title.hint_new'))}</div>`;
 
     this.uiEl.querySelectorAll<HTMLElement>('[data-pick-class]').forEach((el) => {
@@ -124,7 +139,21 @@ export class TitleScene extends Phaser.Scene {
       });
     });
     bindClick(this.uiEl.querySelector('[data-act="fs"]'), () => { void toggleFullscreen(); });
-    bindClick(this.uiEl.querySelector('[data-act="lang"]'), () => { I18n.toggleLang(); this.renderDom(); });
+    bindClick(this.uiEl.querySelector('[data-act="lang"]'), () => {
+      I18n.toggleLang();
+      this.renderDom();
+      this.guideOverlay?.refreshIfOpen();
+    });
+    bindClick(this.uiEl.querySelector('[data-act="guide-deflect"]'), () => {
+      AudioManager.unlock();
+      AudioManager.playUiClick();
+      this.guideOverlay?.show('tutorial', 1);
+    });
+    bindClick(this.uiEl.querySelector('[data-act="guide-kbd"]'), () => {
+      AudioManager.unlock();
+      AudioManager.playUiClick();
+      this.guideOverlay?.show('keyboard');
+    });
     bindClick(this.uiEl.querySelector('[data-act="start"]'), () => this.launchGame(false));
     bindClick(this.uiEl.querySelector('[data-act="new"]'), () => {
       if (hasSave && !this.confirmReset) { this.confirmReset = true; this.renderDom(); return; }
@@ -167,6 +196,8 @@ export class TitleScene extends Phaser.Scene {
       }
     }
 
+    this.guideOverlay?.destroy();
+    this.guideOverlay = undefined;
     this.uiEl?.remove();
     this.uiEl = undefined;
     this.cameras.main.fadeOut(200, 7, 10, 18);
@@ -192,6 +223,9 @@ export class TitleScene extends Phaser.Scene {
     this.unsubFs?.();
     this.input.keyboard?.off('keydown-ENTER', this.onKeyStart, this);
     this.input.keyboard?.off('keydown-SPACE', this.onKeyStart, this);
+    this.input.keyboard?.off('keydown-ESC', this.onKeyEsc, this);
+    this.guideOverlay?.destroy();
+    this.guideOverlay = undefined;
     this.uiEl?.remove();
     this.uiEl = undefined;
   }

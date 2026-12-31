@@ -36,8 +36,9 @@ export class TutorialGuideOverlay {
     return this.open;
   }
 
-  show(tab?: GuideTab): void {
+  show(tab?: GuideTab, stepIndex?: number): void {
     if (tab) this.tab = tab;
+    if (stepIndex !== undefined) this.stepIdx = clampTutorialStep(stepIndex);
     this.open = true;
     this.backdrop.style.display = 'flex';
     this.render();
