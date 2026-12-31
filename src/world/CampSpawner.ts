@@ -158,6 +158,6 @@ export class CampSpawner {
       }
     }
     this.slots.length = 0;
-    this.enemiesGroup.clear(true, true);
+    if (this.enemiesGroup?.children) this.enemiesGroup.clear(true, true);
   }
 }

@@ -137,7 +137,7 @@ export class ZoneManager {
   }
 
   private clearZone(): void {
-    for (const c of this.colliders) c.destroy();
+    for (const c of this.colliders) { if (c.world) c.destroy(); }
     this.colliders = [];
     this.combat.clearBullets();
     this.callbacks?.onZoneClear?.();
@@ -147,10 +147,10 @@ export class ZoneManager {
     for (const i of this.interactables) i.destroy();
     this.interactables = [];
     this.boss?.destroy(); this.boss = undefined;
-    this.bossGroup.clear(true, true);
+    if (this.bossGroup?.children) this.bossGroup.clear(true, true);
     this.southLockBarrier?.destroy(); this.southLockBarrier = undefined;
     this.arenaSigil?.destroy(); this.arenaSigil = undefined;
-    this.rendered?.wallGroup.clear(true, true);
+    if (this.rendered?.wallGroup?.children) this.rendered.wallGroup.clear(true, true);
     this.rendered?.renderTexture.destroy();
     if (this.rendered) { for (const o of this.rendered.overlayProps) { this.scene.tweens.killTweensOf(o); o.destroy(); } this.rendered = undefined; }
   }
@@ -416,6 +416,6 @@ export class ZoneManager {
     this.cancelPendingFade();
     this.scene.scale.off('resize', this.onScaleResize);
     this.clearZone();
-    this.bossGroup.destroy(true);
+    if (this.bossGroup?.children) this.bossGroup.destroy(true);
   }
 }

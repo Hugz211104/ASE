@@ -364,8 +364,8 @@ export class CombatSystem {
   clearBullets(): void {
     for (const meta of this.bulletMeta.values()) meta.timer.remove(false);
     this.bulletMeta.clear();
-    this.enemyBullets.clear(true, true);
-    this.playerBullets.clear(true, true);
+    if (this.enemyBullets?.children) this.enemyBullets.clear(true, true);
+    if (this.playerBullets?.children) this.playerBullets.clear(true, true);
   }
 
   destroy(): void {

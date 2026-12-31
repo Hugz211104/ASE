@@ -29,6 +29,8 @@ export class GameScene extends Phaser.Scene {
   private atmosphere!: AmbientAtmosphere;
   private weather!: WeatherSystem;
   private hitstopPaused = false;
+  private cleanedUp = false;
+  private leavingToTitle = false;
 
   private readonly onTravel = (payload: TravelPayload): void => {
     this.teleport.cancel(false);
@@ -48,6 +50,8 @@ export class GameScene extends Phaser.Scene {
   };
 
   private readonly onSaveAndTitle = (): void => {
+    if (this.leavingToTitle) return;
+    this.leavingToTitle = true;
     SaveSystem.saveSnapshot(InventorySystem.toSnapshot());
     BgmSynth.stop();
     if (this.scene.isPaused()) this.scene.resume();
@@ -62,8 +66,10 @@ export class GameScene extends Phaser.Scene {
   create(): void {
     this.input.mouse?.disableContextMenu();
     this.cameras.main.setBackgroundColor(BALANCE.colors.background);
-    this.physics.world.resume();
+    this.physics?.world?.resume();
     this.hitstopPaused = false;
+    this.cleanedUp = false;
+    this.leavingToTitle = false;
 
     if (!InventorySystem.equipped.mainHand) {
       InventorySystem.initNewGame();
@@ -257,19 +263,22 @@ export class GameScene extends Phaser.Scene {
   }
 
   private cleanup(): void {
+    if (this.cleanedUp) return;
+    this.cleanedUp = true;
     EventBus.off('world:travel', this.onTravel);
     EventBus.off('world:respawn_town', this.onRespawnTown);
     EventBus.off('world:save_and_title', this.onSaveAndTitle);
     EventBus.off('inventory:changed', this.onInventoryChanged);
     BgmSynth.stop();
-    this.physics.world.resume();
-    this.weather.destroy();
-    this.atmosphere.destroy();
-    this.teleport.destroy();
-    this.loot.destroy();
-    this.zones.destroy();
-    this.vfx.destroy();
-    this.combat.destroy();
-    this.player.destroy();
+    this.physics?.world?.resume();
+    this.hitstopPaused = false;
+    this.weather?.destroy();
+    this.atmosphere?.destroy();
+    this.teleport?.destroy();
+    this.loot?.destroy();
+    this.zones?.destroy();
+    this.vfx?.destroy();
+    this.combat?.destroy();
+    this.player?.destroy();
   }
 }

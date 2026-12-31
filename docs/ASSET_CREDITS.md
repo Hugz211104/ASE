@@ -1,0 +1,28 @@
+# AETHER SPIRE — ASSET CREDITS & ATTRIBUTION LEDGER (AS-002.1)
+
+> **Status:** No assets from this catalog have been downloaded or imported yet. Entries below reflect verified attribution requirements for Wave 1 and deferred `VERIFIED` packs.
+
+---
+
+## Wave 1 Packages — Attribution Requirements
+
+| ID | Asset Pack | License | Mandatory? | Credit Text to Include in Game Credits | Product URL |
+| :--- | :--- | :--- | :---: | :--- | :--- |
+| **A-01** | Pixel Art Top Down - Basic | Custom Permissive Commercial | Optional (appreciated) | `Environment tiles & props by Cainos` | https://cainos.itch.io/pixel-art-top-down-basic |
+| **A-02** | RPG Nature Tileset - Seasons | CC0 1.0 Universal | Optional (appreciated) | `Seasonal nature tileset by Stealthix (CC0)` | https://stealthix.itch.io/rpg-nature-tileset |
+| **A-03** | Free Topdown Fantasy - Forest | Custom Permissive Commercial | Optional (appreciated) | `Forest environment art by aamatniekss` | https://aamatniekss.itch.io/topdown-fantasy-forest |
+| **B-01 / C-01** | Pixel Weather & Environment FX (Pack 7 Free) | Custom Permissive Commercial *(pending `LICENSE.txt` check)* | Optional *(verify `LICENSE.txt`)* | `Weather & ambient VFX by michelclauwaert` | https://michelclauwaertgmailcom.itch.io/pixel-weather-environment-fx-pixel-fx-series-pack-7-free |
+| **F-01** | AustralWaves CC0 Starter Pack | CC0 1.0 Universal | **NO** (Public Domain) | `Nature field recordings by yörgen / AustralWaves (CC0)` | https://yorgenmusic.itch.io/australwaves-cc0-field-recordings |
+| **F-02** | Soft Rooms | CC0 1.0 Universal | **NO** (Public Domain) | `Ambient village music ("Soft Rooms") by Sheetwise (CC0)` | https://sheetwise.itch.io/soft-rooms-bgm-loops |
+
+---
+
+## Deferred Approved Packages — Attribution Requirements
+
+| ID | Asset Pack | License | Mandatory? | Credit Text | Product URL |
+| :--- | :--- | :--- | :---: | :--- | :--- |
+| **E-01** | Shikashi's Fantasy Icons Pack (Non-weapon subset) | **CC BY 4.0** | **YES (Mandatory)** | `Icons by Matt Firth (shikashipx), based on designs from game-icons.net (CC BY 4.0)` | https://shikashipx.itch.io/shikashis-fantasy-icons-pack |
+| **A-04** | Pipoya RPG Tileset 32x32 | Custom Permissive Commercial | Optional | `RPG tileset art by Pipoya` | https://pipoya.itch.io/pipoya-rpg-tileset-32x32 |
+| **A-05** | Basic Caves & Dungeons Tileset (32x32) | Custom Permissive Commercial | Optional | `Cave & dungeon tileset by schwarnhild` | https://schwarnhild.itch.io/basic-caves-and-dungeons-tileset-32x32-pixels |
+| **E-02** | Kenney UI Pack | CC0 1.0 Universal | **NO** | `UI assets by Kenney (CC0)` | https://kenney.itch.io/ |
+| **F-05** | RPG Essentials SFX – Free! (Non-combat subset) | Custom Permissive Commercial | Optional | `UI & ambient sound effects by Leohpaz` | https://leohpaz.itch.io/ |
