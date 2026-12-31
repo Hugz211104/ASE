@@ -17,6 +17,7 @@ import type { Player } from '../entities/Player';
 import { TownScheduleNpc } from '../entities/TownScheduleNpc';
 import { getBossThemeForFloor } from './BossArenaThemes';
 import { CampSpawner } from './CampSpawner';
+import { WorldEventEncounterManager } from './WorldEventEncounterManager';
 import { DungeonTrapManager } from './DungeonTrapManager';
 import { HarvestManager, type HarvestKind } from './HarvestManager';
 import {
@@ -67,6 +68,7 @@ export class ZoneManager {
   private camps?: CampSpawner;
   private harvest?: HarvestManager;
   private fieldEvents?: FieldEventsManager;
+  private worldEventEncounter?: WorldEventEncounterManager;
   private traps?: DungeonTrapManager;
   private interactables: WorldInteractable[] = [];
   private boss?: EnemyBase;
@@ -123,6 +125,8 @@ export class ZoneManager {
     const list = [...(this.camps?.getEnemies() ?? [])];
     const gob = this.fieldEvents?.getActiveGoblin();
     if (gob) list.push(gob);
+    const evtBoss = this.worldEventEncounter?.getActiveEnemy();
+    if (evtBoss) list.push(evtBoss);
     return list;
   }
 
@@ -171,6 +175,7 @@ export class ZoneManager {
     this.camps?.destroy(); this.camps = undefined;
     this.harvest?.destroy(); this.harvest = undefined;
     this.fieldEvents?.destroy(); this.fieldEvents = undefined;
+    this.worldEventEncounter?.destroy(); this.worldEventEncounter = undefined;
     this.traps?.destroy(); this.traps = undefined;
     for (const i of this.interactables) i.destroy();
     this.interactables = [];
@@ -299,17 +304,10 @@ export class ZoneManager {
       );
       if (isOverworldZone(this.zone, this.floor, this.activeLayer)) {
         biomeName = getOverworldZoneTitle('FIELD', this.floor);
-        this.fieldEvents = new FieldEventsManager(
-          this.scene,
-          this.floor,
-          (gob) => {
-            this.totalKills += 1;
-            this.callbacks?.onGoblinKilled?.(gob);
-          },
-          this.map.shrineSpots,
-          this.map.solidGrid,
-          this.map.pathCoords,
-        );
+        this.fieldEvents = new FieldEventsManager(this.scene, this.floor, (gob) => { this.totalKills += 1; this.callbacks?.onGoblinKilled?.(gob); }, this.map.shrineSpots, this.map.solidGrid, this.map.pathCoords);
+        if (regionCtx) {
+          this.worldEventEncounter = new WorldEventEncounterManager(this.scene, regionCtx.definition.id, this.floor, this.map, this.vfx, this.player?.getAttackDamage() ?? 0, (dead) => { this.totalKills += 1; this.callbacks?.onBossKilled(dead, this.floor); });
+        }
         const route = getOverworldFieldPortals(this.floor);
         this.interactables.push(
           new WorldPortal(this.scene, f.southGate.tx, f.southGate.ty, route.south.label, route.south.tint, () => { AudioManager.playPortalEnter(); this.loadZone(route.south.zone, route.south.floor, route.south.spawnKey, true, undefined, route.south.layer); }, false, true),
@@ -363,14 +361,12 @@ export class ZoneManager {
         this.scene.physics.add.overlap(this.combat.playerBullets, this.camps.enemiesGroup, (b, e) => this.combat.handleReflectedBulletEnemyHit(b as Phaser.GameObjects.GameObject, e as Phaser.GameObjects.GameObject)),
       );
     }
+    if (this.worldEventEncounter) {
+      this.colliders.push(this.scene.physics.add.collider(this.worldEventEncounter.group, wg), this.scene.physics.add.overlap(this.combat.playerBullets, this.worldEventEncounter.group, (b, e) => this.combat.handleReflectedBulletEnemyHit(b as Phaser.GameObjects.GameObject, e as Phaser.GameObjects.GameObject)));
+    }
     const gob = this.fieldEvents?.getActiveGoblin();
     if (gob) {
-      this.colliders.push(
-        this.scene.physics.add.collider(gob, wg),
-        this.scene.physics.add.overlap(this.combat.playerBullets, gob, (b, e) =>
-          this.combat.handleReflectedBulletEnemyHit(b as Phaser.GameObjects.GameObject, e as Phaser.GameObjects.GameObject),
-        ),
-      );
+      this.colliders.push(this.scene.physics.add.collider(gob, wg), this.scene.physics.add.overlap(this.combat.playerBullets, gob, (b, e) => this.combat.handleReflectedBulletEnemyHit(b as Phaser.GameObjects.GameObject, e as Phaser.GameObjects.GameObject)));
     }
   }
 
@@ -435,6 +431,7 @@ export class ZoneManager {
     this.camps?.update(deltaMs, player, this.combat);
     this.harvest?.update(deltaMs, player);
     this.fieldEvents?.update(deltaMs, player, this.combat, this.vfx);
+    this.worldEventEncounter?.update(deltaMs, player, this.combat);
     this.traps?.update(deltaMs, player);
     if (this.zone === 'BOSS_ARENA' && !this.bossTriggered && player.hitboxCenterY <= WORLD_CONFIG.bossArena.triggerRow * TILE_SIZE) this.spawnBoss();
     if (this.boss?.alive) this.boss.update(deltaMs, player, this.combat, this.vfx);
@@ -523,7 +520,9 @@ export class ZoneManager {
       mapId: this.map.mapId,
       zone: this.zone, cols: this.map.cols, rows: this.map.rows,
       playerTx: this.player.hitboxCenterX / TILE_SIZE, playerTy: this.player.hitboxCenterY / TILE_SIZE,
-      pathCoords: this.map.pathCoords, camps: this.camps?.getMinimapCamps() ?? [], ores: this.harvest?.getMinimapOres() ?? [],
+      pathCoords: this.map.pathCoords,
+      camps: [...(this.camps?.getMinimapCamps() ?? []), ...(this.worldEventEncounter?.getMinimapDot() ? [this.worldEventEncounter.getMinimapDot()!] : [])],
+      ores: this.harvest?.getMinimapOres() ?? [],
       shrines: this.map.shrineSpots,
       townGate: this.zone === 'FIELD' ? { x: WORLD_CONFIG.field.southGate.tx, y: WORLD_CONFIG.field.southGate.ty } : undefined,
       bossGate: this.zone === 'FIELD' ? { x: WORLD_CONFIG.field.northBossGate.tx, y: WORLD_CONFIG.field.northBossGate.ty } : undefined,
