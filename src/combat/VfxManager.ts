@@ -1,45 +1,32 @@
 import Phaser from 'phaser';
 import { BALANCE } from '../config/balance';
 import { DEPTH } from '../config/constants';
-import { WEAPON_ARCHETYPES, type WeaponEvoStage } from '../config/weaponsConfig';
-import type { WeaponType } from '../items/ItemTypes';
-import { UI_FONT } from '../ui/UiHelpers';
-import {
-  spawnCrimsonLanceRings,
-  spawnDustPuff,
-  spawnShockwave,
-} from './VfxEffects';
+import type { WeaponEvoStage } from '../config/weaponsConfig';
+import { spawnCrimsonLanceRings, spawnDustPuff, spawnShockwave } from './VfxEffects';
 import { playVfxSprite, type PlayVfxSpriteOpts } from './VfxSprites';
+import {
+  spawnDamagePopupVfx,
+  spawnGroundTelegraphVfx,
+  spawnHealParticlesVfx,
+  spawnLineTelegraphVfx,
+  spawnSectorTelegraphVfx,
+  spawnTextPopupVfx,
+} from './VfxTelegraphs';
 import {
   spawnBladeAuraMote,
   spawnGroundCrack,
   spawnHeavyDebris,
   spawnHeavyImpactBurst,
-  spawnKatanaIaido,
   spawnParryMandala,
   spawnPhantomAfterSlash,
   spawnScreenFlash,
-  spawnSpearThrust,
   spawnSupernovaDetonation,
   spawnTaperedSlash,
-  spawnTwinCrossSlash,
   spawnWeaponGhost,
-  spawnWhirlwindCleave,
 } from './VfxWeaponEffects';
+import { dispatchWeaponSlashVfx, type WeaponSlashVfxOpts } from './VfxWeaponSlashDispatcher';
 
-export interface WeaponSlashVfxOpts {
-  weaponType: WeaponType;
-  evoStage: WeaponEvoStage;
-  x: number;
-  y: number;
-  angleRad: number;
-  range: number;
-  arcDeg: number;
-  flip: boolean;
-  isFinisher: boolean;
-  isSkill?: boolean;
-  customColor?: number;
-}
+export type { WeaponSlashVfxOpts } from './VfxWeaponSlashDispatcher';
 
 export class VfxManager {
   private hitstopRemainingMs = 0;
@@ -165,151 +152,7 @@ export class VfxManager {
   }
 
   spawnWeaponSlash(opts: WeaponSlashVfxOpts): void {
-    const arch = WEAPON_ARCHETYPES[opts.weaponType];
-    const primary = opts.customColor ?? arch.colors.slash;
-    const core = arch.colors.core;
-    const track = (o: Phaser.GameObjects.GameObject, p: Record<string, number | string>) => this.trackAndTween(o, p);
-
-    if (opts.weaponType === 'spear' || opts.weaponType === 'rapier') {
-      spawnSpearThrust(this.scene, track, opts.x, opts.y, opts.angleRad, opts.range, primary, core, opts.evoStage, opts.isFinisher);
-      if (opts.isFinisher) {
-        const fx = opts.x + Math.cos(opts.angleRad) * (opts.range * 0.85);
-        const fy = opts.y + Math.sin(opts.angleRad) * (opts.range * 0.85);
-        this.playSprite({ key: opts.weaponType === 'rapier' ? 'vfx_crit_star' : 'vfx_pixel_explosion', x: fx, y: fy, scale: 0.9, tint: primary, additive: true });
-        this.spawnShockwave(fx, fy, 2.5, primary, 230, 11);
-      }
-      return;
-    }
-
-    if (opts.weaponType === 'bow' || opts.weaponType === 'staff') {
-      this.spawnShockwave(opts.x, opts.y, opts.isFinisher ? 1.8 : 1.25, primary, 170, 9);
-      if (opts.weaponType === 'staff') {
-        this.playSprite({ key: 'vfx_crit_star', x: opts.x, y: opts.y, scale: opts.isFinisher ? 0.8 : 0.52, tint: primary, additive: true });
-      }
-      return;
-    }
-
-    if (opts.weaponType === 'warhammer') {
-      spawnTaperedSlash(this.scene, track, opts.x, opts.y, opts.angleRad, opts.range, opts.arcDeg, opts.flip, primary, core, opts.isFinisher ? 1.75 : 1.4, opts.evoStage, opts.isFinisher);
-      const impactX = opts.x + Math.cos(opts.angleRad) * (opts.range * 0.62);
-      const impactY = opts.y + Math.sin(opts.angleRad) * (opts.range * 0.62);
-      if (opts.isFinisher) {
-        this.playSprite({ key: 'vfx_golden_quake', x: impactX, y: impactY + 4, scale: 1.18 + opts.evoStage * 0.08, tint: primary, depth: DEPTH.vfx + 1 });
-        this.spawnGroundCrack(impactX, impactY + 6, 44 + opts.evoStage * 4, primary);
-        this.spawnHeavyDebris(impactX, impactY, opts.angleRad, 14, core);
-        this.spawnShockwave(impactX, impactY, 3.6, primary, 300, 15);
-        this.shakeCamera(230, 0.011);
-        this.punchZoom(1.055, 220);
-      } else {
-        this.playSprite({ key: 'vfx_seismic_slam', x: impactX, y: impactY + 4, scale: 0.78, tint: primary, depth: DEPTH.vfx });
-        this.spawnShockwave(impactX, impactY, 2.0, primary, 200, 10);
-        this.shakeCamera(105, 0.0055);
-      }
-      return;
-    }
-
-    if (opts.weaponType === 'scythe') {
-      spawnTaperedSlash(this.scene, track, opts.x, opts.y, opts.angleRad, opts.range * 1.06, Math.min(240, opts.arcDeg * 1.1), opts.flip, primary, core, opts.isFinisher ? 1.55 : 1.25, opts.evoStage, true);
-      if (opts.isFinisher) {
-        this.playSprite({ key: 'vfx_void_claw', x: opts.x + Math.cos(opts.angleRad) * (opts.range * 0.55), y: opts.y + Math.sin(opts.angleRad) * (opts.range * 0.55), scale: 1.05, tint: primary, additive: true });
-        this.spawnShockwave(opts.x, opts.y, 3.0, primary, 260, 13);
-      }
-      return;
-    }
-
-    if (opts.weaponType === 'gauntlets') {
-      const fx = opts.x + Math.cos(opts.angleRad) * (opts.range * 0.72);
-      const fy = opts.y + Math.sin(opts.angleRad) * (opts.range * 0.72);
-      this.spawnShockwave(fx, fy, opts.isFinisher ? 2.8 : 1.55, primary, opts.isFinisher ? 240 : 150, 10);
-      this.playSprite({ key: opts.isFinisher ? 'vfx_seismic_slam' : 'vfx_crit_star', x: fx, y: fy, scale: opts.isFinisher ? 0.95 : 0.62, tint: primary, additive: true });
-      if (opts.isFinisher) {
-        this.spawnGroundCrack(fx, fy + 5, 32, primary);
-        this.shakeCamera(150, 0.0075);
-      }
-      return;
-    }
-
-    // Crisp 16-bit pixel sword slash sprite layered over our additive tapered trail!
-    const slashDist = opts.range * 0.42;
-    this.playSprite({
-      key: 'vfx_sword_slash',
-      x: opts.x + Math.cos(opts.angleRad) * slashDist,
-      y: opts.y + Math.sin(opts.angleRad) * slashDist,
-      rotation: opts.angleRad,
-      flipY: opts.flip,
-      scale: (opts.range / 44) * (opts.isFinisher ? 1.25 : 1.05),
-      tint: primary,
-      additive: true,
-      alpha: 0.92,
-      depth: DEPTH.vfx + 2,
-    });
-
-    if (opts.weaponType === 'katana') {
-      spawnKatanaIaido(this.scene, track, opts.x, opts.y, opts.angleRad, opts.range, opts.arcDeg, opts.flip, primary, core, opts.evoStage, opts.isFinisher);
-      return;
-    }
-
-    if (opts.weaponType === 'battleaxe' && opts.isFinisher) {
-      spawnWhirlwindCleave(this.scene, track, opts.x, opts.y, opts.range * 1.08, primary, core, opts.evoStage);
-      this.playSprite({ key: 'vfx_seismic_slam', x: opts.x, y: opts.y + 4, scale: 1.12, tint: 0xfb923c, depth: DEPTH.vfx + 1 });
-      this.shakeCamera(180, 0.0085);
-      this.punchZoom(1.045, 200);
-      this.flashScreen(primary, 0.16, 150);
-      return;
-    }
-
-    if (opts.weaponType === 'twin_daggers') {
-      spawnTaperedSlash(this.scene, track, opts.x, opts.y, opts.angleRad, opts.range, opts.arcDeg, opts.flip, primary, core, 0.78, opts.evoStage, opts.isFinisher);
-      spawnTwinCrossSlash(this.scene, track, opts.x, opts.y, opts.angleRad, opts.range, primary, core, opts.evoStage, opts.isFinisher);
-      if (opts.isFinisher) {
-        this.playSprite({
-          key: 'vfx_void_claw',
-          x: opts.x + Math.cos(opts.angleRad) * (opts.range * 0.65),
-          y: opts.y + Math.sin(opts.angleRad) * (opts.range * 0.65),
-          scale: 0.72,
-          tint: primary,
-          additive: true,
-        });
-      }
-      return;
-    }
-
-    if (opts.weaponType === 'greatsword') {
-      spawnTaperedSlash(this.scene, track, opts.x, opts.y, opts.angleRad, opts.range, opts.arcDeg, opts.flip, primary, core, opts.isFinisher ? 1.65 : 1.35, opts.evoStage, opts.isFinisher);
-      const impactX = opts.x + Math.cos(opts.angleRad) * (opts.range * 0.74);
-      const impactY = opts.y + Math.sin(opts.angleRad) * (opts.range * 0.74);
-      if (opts.isFinisher) {
-        this.playSprite({ key: 'vfx_golden_quake', x: impactX, y: impactY + 4, scale: 1.05 + opts.evoStage * 0.08, depth: DEPTH.vfx + 1 });
-        this.spawnGroundCrack(impactX, impactY + 6, 36 + opts.evoStage * 4, primary);
-        this.spawnHeavyDebris(impactX, impactY, opts.angleRad, 12 + opts.evoStage * 3, core);
-        this.spawnShockwave(impactX, impactY, 3.2, primary, 290, 14);
-        this.shakeCamera(210, 0.01);
-        this.punchZoom(1.05, 210);
-        this.flashScreen(primary, 0.18, 150);
-      } else {
-        this.playSprite({ key: 'vfx_seismic_slam', x: impactX, y: impactY + 4, scale: 0.72, depth: DEPTH.vfx });
-        this.spawnHeavyDebris(impactX, impactY, opts.angleRad, 5, primary);
-        this.shakeCamera(85, 0.0045);
-      }
-      return;
-    }
-
-    // Longsword & Battleaxe non-finisher
-    const thick = opts.weaponType === 'battleaxe' ? 1.35 : opts.isFinisher ? 1.3 : 1.0;
-    spawnTaperedSlash(this.scene, track, opts.x, opts.y, opts.angleRad, opts.range, opts.arcDeg, opts.flip, primary, core, thick, opts.evoStage, Boolean(opts.isSkill || opts.isFinisher));
-    if (opts.isFinisher && opts.evoStage >= 2) {
-      const fx = opts.x + Math.cos(opts.angleRad) * (opts.range * 0.7);
-      const fy = opts.y + Math.sin(opts.angleRad) * (opts.range * 0.7);
-      this.playSprite({
-        key: opts.evoStage >= 3 ? 'vfx_golden_quake' : 'vfx_seismic_slam',
-        x: fx,
-        y: fy + 4,
-        scale: opts.evoStage >= 3 ? 0.85 : 0.7,
-        tint: opts.evoStage >= 3 ? undefined : primary,
-        depth: DEPTH.vfx + 1,
-      });
-      this.spawnShockwave(fx, fy, 2.4, primary, 220, 11);
-    }
+    dispatchWeaponSlashVfx(this.scene, (o, p) => this.trackAndTween(o, p), this, opts);
   }
 
   spawnSlashArc(
@@ -365,7 +208,6 @@ export class VfxManager {
     const g = this.scene.add.graphics().setDepth(DEPTH.vfx + 1).setPosition(x, y).setBlendMode(Phaser.BlendModes.ADD);
     g.lineStyle(4, color, 0.95).strokeCircle(0, 0, 14);
     g.lineStyle(2, BALANCE.colors.slashCore, 0.95).strokeCircle(0, 0, 24);
-    // Converging charge rays
     for (let i = 0; i < 6; i += 1) {
       const a = (Math.PI * i) / 3;
       g.lineStyle(2, color, 0.85).lineBetween(Math.cos(a) * 28, Math.sin(a) * 28, Math.cos(a) * 10, Math.sin(a) * 10);
@@ -528,94 +370,27 @@ export class VfxManager {
   }
 
   spawnDamagePopup(x: number, y: number, amount: number, color = '#ffffff', fontSize = '11px', isCrit = false): void {
-    const label = this.scene.add
-      .text(x + Phaser.Math.Between(-8, 8), y - 16, isCrit ? `★${Math.round(amount)}!` : `${Math.round(amount)}`, {
-        fontFamily: UI_FONT,
-        fontSize,
-        fontStyle: 'bold',
-        color,
-        stroke: '#060a14',
-        strokeThickness: isCrit ? 4 : 3,
-        padding: { top: 2, bottom: 2 },
-      })
-      .setResolution(2)
-      .setOrigin(0.5)
-      .setScale(isCrit ? 1.55 : 1.15)
-      .setDepth(DEPTH.popup);
-    this.trackAndTween(label, { y: y - (isCrit ? 46 : 34), scaleX: 1, scaleY: 1, alpha: 0, duration: isCrit ? 680 : 520, ease: 'Cubic.Out' });
+    spawnDamagePopupVfx(this.scene, (o, p) => this.trackAndTween(o, p), x, y, amount, color, fontSize, isCrit);
   }
 
   spawnHealParticles(x: number, y: number): void {
-    this.playSprite({ key: 'vfx_heal_lotus', x, y: y + 4, scale: 0.72, depth: DEPTH.entity - 1 });
-    for (let i = 0; i < 10; i += 1) {
-      const px = x + Phaser.Math.Between(-14, 14);
-      const py = y + Phaser.Math.Between(-6, 8);
-      const dot = this.scene.add.rectangle(px, py, 3, 3, i % 2 === 0 ? 0x52b788 : 0xb7e4c7).setDepth(DEPTH.vfx + 1).setBlendMode(Phaser.BlendModes.ADD);
-      this.trackAndTween(dot, { y: py - Phaser.Math.Between(20, 34), alpha: 0, duration: 540, ease: 'Quad.Out' });
-    }
+    spawnHealParticlesVfx(this.scene, (o, p) => this.trackAndTween(o, p), (opts) => this.playSprite(opts), x, y);
   }
 
   spawnTextPopup(x: number, y: number, text: string, color = '#f4c542'): void {
-    const label = this.scene.add
-      .text(x, y, text, {
-        fontFamily: UI_FONT,
-        fontSize: '10.5px',
-        fontStyle: 'bold',
-        color,
-        stroke: '#060a14',
-        strokeThickness: 3,
-        padding: { top: 2, bottom: 2 },
-      })
-      .setResolution(2)
-      .setOrigin(0.5)
-      .setScale(1.2)
-      .setDepth(DEPTH.popup);
-    this.trackAndTween(label, { y: y - 24, scaleX: 1, scaleY: 1, alpha: 0, duration: 600, ease: 'Cubic.Out' });
+    spawnTextPopupVfx(this.scene, (o, p) => this.trackAndTween(o, p), x, y, text, color);
   }
 
   spawnGroundTelegraph(x: number, y: number, radius: number, durationMs: number, color: number = BALANCE.colors.telegraphRed): Phaser.GameObjects.Graphics {
-    const outer = this.scene.add.graphics().setDepth(DEPTH.telegraph).setPosition(x, y);
-    outer.fillStyle(color, 0.14).fillCircle(0, 0, radius);
-    outer.lineStyle(2, color, 0.94).strokeCircle(0, 0, radius);
-    this.trackAndTween(outer, { alpha: 0.96, duration: durationMs, ease: 'Linear' });
-
-    // Expanding translucent inner red timing ring: hits outer edge at exact skill execution!
-    const inner = this.scene.add.graphics().setDepth(DEPTH.telegraph + 0.2).setPosition(x, y).setScale(0.04);
-    inner.fillStyle(color, 0.34).fillCircle(0, 0, radius);
-    inner.lineStyle(1.8, 0xff8fa3, 0.96).strokeCircle(0, 0, radius);
-    this.trackAndTween(inner, { scaleX: 1, scaleY: 1, alpha: 0.92, duration: durationMs, ease: 'Linear' });
-    return outer;
+    return spawnGroundTelegraphVfx(this.scene, (o, p) => this.trackAndTween(o, p), x, y, radius, durationMs, color);
   }
 
   spawnSectorTelegraph(x: number, y: number, angleRad: number, radius: number, arcDeg: number, durationMs: number, color: number = BALANCE.colors.telegraphRed): void {
-    const half = Phaser.Math.DegToRad(arcDeg / 2);
-    const outer = this.scene.add.graphics().setDepth(DEPTH.telegraph).setPosition(x, y);
-    outer.fillStyle(color, 0.14).slice(0, 0, radius, angleRad - half, angleRad + half, false).fillPath();
-    outer.lineStyle(2, color, 0.94).slice(0, 0, radius, angleRad - half, angleRad + half, false).strokePath();
-    this.trackAndTween(outer, { alpha: 0.96, duration: durationMs, ease: 'Linear' });
-
-    // Expanding inner red timing wedge sweeping 0 -> 100% radius over exact durationMs!
-    const inner = this.scene.add.graphics().setDepth(DEPTH.telegraph + 0.2).setPosition(x, y).setScale(0.04);
-    inner.fillStyle(color, 0.35).slice(0, 0, radius, angleRad - half, angleRad + half, false).fillPath();
-    inner.lineStyle(1.8, 0xff8fa3, 0.96).beginPath().arc(0, 0, radius, angleRad - half, angleRad + half, false).strokePath();
-    this.trackAndTween(inner, { scaleX: 1, scaleY: 1, alpha: 0.94, duration: durationMs, ease: 'Linear' });
+    spawnSectorTelegraphVfx(this.scene, (o, p) => this.trackAndTween(o, p), x, y, angleRad, radius, arcDeg, durationMs, color);
   }
 
   spawnLineTelegraph(x1: number, y1: number, x2: number, y2: number, width: number, durationMs: number, color: number = BALANCE.colors.telegraphRed): void {
-    const len = Math.max(8, Math.hypot(x2 - x1, y2 - y1));
-    const ang = Math.atan2(y2 - y1, x2 - x1);
-    const halfW = width / 2;
-
-    const outer = this.scene.add.graphics().setDepth(DEPTH.telegraph).setPosition(x1, y1).setRotation(ang);
-    outer.fillStyle(color, 0.14).fillRect(0, -halfW, len, width);
-    outer.lineStyle(2, color, 0.94).strokeRect(0, -halfW, len, width);
-    this.trackAndTween(outer, { alpha: 0.96, duration: durationMs, ease: 'Linear' });
-
-    // Expanding inner translucent red timing bar filling width 0 -> 100% until touching outer edges!
-    const inner = this.scene.add.graphics().setDepth(DEPTH.telegraph + 0.2).setPosition(x1, y1).setRotation(ang).setScale(1, 0.04);
-    inner.fillStyle(color, 0.36).fillRect(0, -halfW, len, width);
-    inner.lineStyle(1.6, 0xff8fa3, 0.96).lineBetween(0, -halfW, len, -halfW).lineBetween(0, halfW, len, halfW);
-    this.trackAndTween(inner, { scaleY: 1, alpha: 0.94, duration: durationMs, ease: 'Linear' });
+    spawnLineTelegraphVfx(this.scene, (o, p) => this.trackAndTween(o, p), x1, y1, x2, y2, width, durationMs, color);
   }
 
   private trackAndTween(obj: Phaser.GameObjects.GameObject, props: Record<string, number | string>): void {
