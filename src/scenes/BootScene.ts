@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { preloadWave1Assets, registerWave1Animations } from '../assets/Wave1AssetManifest';
 import { preloadVfxSprites, registerVfxAnimations } from '../combat/VfxSprites';
 import { SCENE_KEYS, TEXTURE_KEYS } from '../config/constants';
 import { preloadItemIcons, registerItemTextureManager } from '../items/WeaponSpriteRenderer';
@@ -50,6 +51,7 @@ export class BootScene extends Phaser.Scene {
     }
     preloadVfxSprites(this);
     preloadItemIcons(this);
+    preloadWave1Assets(this, false);
   }
 
   create(): void {
@@ -61,8 +63,13 @@ export class BootScene extends Phaser.Scene {
     generateProceduralAlwaysTextures(this);
     generateBiomeTextures(this);
     registerVfxAnimations(this);
+    registerWave1Animations(this);
     registerItemTextureManager(this.textures);
 
+    if (typeof window !== 'undefined' && window.location.search.includes('preview=wave1')) {
+      this.scene.start('AssetPreviewScene');
+      return;
+    }
     this.scene.start(SCENE_KEYS.title);
   }
 }

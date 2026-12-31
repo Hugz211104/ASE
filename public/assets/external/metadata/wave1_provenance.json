@@ -1,0 +1,111 @@
+{
+  "wave": "Wave 1 (AS-003)",
+  "generatedDate": "2026-12-31",
+  "totalRuntimeBytes": 2555012,
+  "packages": [
+    {
+      "id": "A-01",
+      "title": "Pixel Art Top Down - Basic",
+      "creator": "Cainos",
+      "url": "https://cainos.itch.io/pixel-art-top-down-basic",
+      "license": "Custom Permissive Commercial (no standalone redistribution)",
+      "attribution": "Optional (appreciated)",
+      "archive": "Pixel_Art_Top_Down_-_Basic_v1.2.3.zip",
+      "archiveSha256": "1307DDF193B5D6B1F0FF93C78DCE2D793B4FA471D805EAA2164D072CE449AFDE",
+      "targetRegion": "Havenfall & Emerald Deepwood",
+      "runtimeFiles": [
+        "environment/cainos_grass_tiles.png",
+        "environment/cainos_stone_ground.png",
+        "environment/cainos_wall_tiles.png",
+        "environment/cainos_plants.png",
+        "environment/cainos_props.png",
+        "environment/cainos_struct.png"
+      ]
+    },
+    {
+      "id": "A-02",
+      "title": "RPG Nature Tileset - Seasons",
+      "creator": "Stealthix",
+      "url": "https://stealthix.itch.io/rpg-nature-tileset",
+      "license": "CC0 1.0 Universal",
+      "attribution": "Optional (appreciated)",
+      "archive": "RPG_Nature_Tileset.png / RPG_Nature_Tileset_Autumn.png / IceTileset.png",
+      "archiveSha256": "D20D775908895BF27F0AADEC21A71CD78F9B31E610DFE1BB77574721DAB69543",
+      "targetRegion": "Emerald Deepwood (seasonal variants)",
+      "runtimeFiles": [
+        "environment/stealthix_nature_spring.png",
+        "environment/stealthix_nature_autumn.png",
+        "environment/stealthix_nature_snow.png"
+      ]
+    },
+    {
+      "id": "A-03",
+      "title": "Free Topdown Fantasy - Forest",
+      "creator": "aamatniekss",
+      "url": "https://aamatniekss.itch.io/topdown-fantasy-forest",
+      "license": "Custom Permissive Commercial (no standalone redistribution; no AI creations/training)",
+      "attribution": "Optional (appreciated)",
+      "archive": "TopDownFantasy_Forest_v1.zip",
+      "archiveSha256": "CFD6EE48B84DBA73FA915CAA6E17B99067F5C3A6AD65CBEE00DDDA45934C7970",
+      "targetRegion": "Emerald Deepwood",
+      "runtimeFiles": [
+        "environment/aamatniekss_forest_tiles.png",
+        "environment/aamatniekss_forest_decorations.png"
+      ]
+    },
+    {
+      "id": "B-01/C-01",
+      "title": "Pixel Weather & Environment FX (Pack 7 Free)",
+      "creator": "michelclauwaert",
+      "url": "https://michelclauwaertgmailcom.itch.io/pixel-weather-environment-fx-pixel-fx-series-pack-7-free",
+      "license": "Custom Permissive Commercial (LICENSE.txt inspected & verified; AI-assisted graphics disclosure)",
+      "attribution": "Optional (appreciated)",
+      "archive": "PixelWeatherFX_v1.0.zip",
+      "archiveSha256": "65843145AC3FBE557226A4CA1D8B7E0754674804401C8A28B7FFD83AEF15ED3D",
+      "targetRegion": "Havenfall & Emerald Deepwood",
+      "runtimeFiles": [
+        "ambient/env_fireflies_64x64_16f.png",
+        "ambient/env_pollen_64x64_16f.png",
+        "ambient/env_light_motes_64x64_12f.png",
+        "ambient/env_leaves_128x128_12f.png",
+        "ambient/env_river_surface_64x32_8f.png",
+        "ambient/env_rain_ripples_32x16_12f.png",
+        "weather/wx_rain_128x128_8f.png",
+        "weather/wx_heavy_rain_128x128_8f.png",
+        "weather/wx_fog_bank_256x64_16f.png",
+        "weather/wx_snow_128x128_12f.png",
+        "weather/wx_aurora_256x64_16f.png"
+      ]
+    },
+    {
+      "id": "F-01",
+      "title": "AustralWaves CC0 Starter Pack",
+      "creator": "yorgenmusic",
+      "url": "https://yorgenmusic.itch.io/australwaves-cc0-field-recordings",
+      "license": "CC0 1.0 Universal",
+      "attribution": "Not required",
+      "archive": "AustralWaves_CC0_Starter_Pack_v1.zip",
+      "archiveSha256": "875868E56A3551EFFEB224047EB536B16C3A04B89CB7E0A487598345CE36F56B",
+      "targetRegion": "Havenfall (braziers/hearth); nature FLAC beds deferred pending FFmpeg",
+      "runtimeFiles": [
+        "audio/amb_hearth_fire.mp3"
+      ]
+    },
+    {
+      "id": "F-02",
+      "title": "Soft Rooms BGM Loops",
+      "creator": "Sheetwise Studio",
+      "url": "https://sheetwise.itch.io/soft-rooms-bgm-loops",
+      "license": "CC0 1.0 Universal",
+      "attribution": "Not required (appreciated)",
+      "archive": "Soft-Rooms-BGM-Loops-OGG.zip",
+      "archiveSha256": "B3C526D9DEE1524EE57CECD50A915C17E57533F6EFDAA4E968C1360E3064E522",
+      "targetRegion": "Havenfall, Title Sanctuary & Emerald Deepwood",
+      "runtimeFiles": [
+        "audio/bgm_havenfall_village.ogg",
+        "audio/bgm_title_sanctuary.ogg",
+        "audio/bgm_deepwood_explore.ogg"
+      ]
+    }
+  ]
+}

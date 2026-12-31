@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { AmbientAudioController } from '../audio/AmbientAudioController';
 import { AudioManager } from '../audio/AudioManager';
 import { BgmSynth } from '../audio/BgmSynth';
 import { CombatSystem } from '../combat/CombatSystem';
@@ -28,6 +29,8 @@ export class GameScene extends Phaser.Scene {
   private teleport!: TeleportChannel;
   private atmosphere!: AmbientAtmosphere;
   private weather!: WeatherSystem;
+  private ambientAudio!: AmbientAudioController;
+  private readonly wave1AmbientSprites: Phaser.GameObjects.Sprite[] = [];
   private hitstopPaused = false;
   private cleanedUp = false;
   private leavingToTitle = false;
@@ -53,6 +56,7 @@ export class GameScene extends Phaser.Scene {
     if (this.leavingToTitle) return;
     this.leavingToTitle = true;
     SaveSystem.saveSnapshot(InventorySystem.toSnapshot());
+    this.ambientAudio?.stopAll();
     BgmSynth.stop();
     if (this.scene.isPaused()) this.scene.resume();
     this.scene.stop(SCENE_KEYS.ui);
@@ -85,6 +89,7 @@ export class GameScene extends Phaser.Scene {
     });
     this.atmosphere = new AmbientAtmosphere(this);
     this.weather = new WeatherSystem(this, this.vfx);
+    this.ambientAudio = new AmbientAudioController(this);
     this.zones.maxUnlockedFloor = InventorySystem.maxUnlockedFloor;
     this.zones.dualBladesUnlocked = InventorySystem.dualBladesUnlocked;
     this.zones.totalKills = InventorySystem.totalKills;
@@ -116,7 +121,10 @@ export class GameScene extends Phaser.Scene {
     });
 
     this.zones.attach(this.player, {
-      onZoneClear: () => { this.loot.clear(); },
+      onZoneClear: () => {
+        this.loot.clear();
+        this.clearWave1AmbientSprites();
+      },
       onZoneChanged: (zone, floor, env, worldW, worldH) => {
         InventorySystem.currentFloor = floor;
         const bCfg = BIOME_CONFIGS[env.biomeId];
@@ -124,6 +132,8 @@ export class GameScene extends Phaser.Scene {
         else if (zone === 'BOSS_ARENA') this.atmosphere.setPalette(0xff4d6d, 0xfacc15);
         else this.atmosphere.setPalette(bCfg.ambientA, bCfg.ambientB);
         this.weather.configure(env, zone, worldW, worldH);
+        this.ambientAudio.setZoneAudio(zone);
+        this.spawnWave1AmbientSprites(zone, env.biomeId, worldW, worldH);
         SaveSystem.saveSnapshot(InventorySystem.toSnapshot());
         this.syncPlayerFromInventory(false);
       },
@@ -260,6 +270,29 @@ export class GameScene extends Phaser.Scene {
     this.loot.update(dt, this.player);
     this.atmosphere.update(dt);
     this.weather.update(dt, this.player, this.zones.getEnemies());
+    this.ambientAudio.syncVolumes();
+  }
+
+  private clearWave1AmbientSprites(): void {
+    for (const sp of this.wave1AmbientSprites) {
+      if (sp.active) sp.destroy();
+    }
+    this.wave1AmbientSprites.length = 0;
+  }
+
+  private spawnWave1AmbientSprites(zone: string, biomeId: string, worldW: number, worldH: number): void {
+    this.clearWave1AmbientSprites();
+    if (zone === 'BOSS_ARENA') return;
+    const key = zone === 'TOWN' ? 'w1_env_fireflies' : biomeId === 'emerald_forest' ? 'w1_env_leaves' : 'w1_env_pollen';
+    if (!this.textures.exists(key) || !this.anims.exists(key)) return;
+    const count = zone === 'TOWN' ? 4 : 6;
+    for (let i = 0; i < count; i += 1) {
+      const x = Phaser.Math.Between(120, Math.max(160, worldW - 120));
+      const y = Phaser.Math.Between(120, Math.max(160, worldH - 120));
+      const sp = this.add.sprite(x, y, key).setDepth(DEPTH.vfx - 2).setAlpha(0.55);
+      sp.play(key);
+      this.wave1AmbientSprites.push(sp);
+    }
   }
 
   private cleanup(): void {
@@ -270,6 +303,8 @@ export class GameScene extends Phaser.Scene {
     EventBus.off('world:save_and_title', this.onSaveAndTitle);
     EventBus.off('inventory:changed', this.onInventoryChanged);
     BgmSynth.stop();
+    this.ambientAudio?.destroy();
+    this.clearWave1AmbientSprites();
     this.physics?.world?.resume();
     this.hitstopPaused = false;
     this.weather?.destroy();

@@ -35,6 +35,7 @@ vi.mock('phaser', () => ({
 }));
 
 vi.mock('../audio/AudioManager', () => ({ AudioManager: {} }));
+vi.mock('../audio/AmbientAudioController', () => ({ AmbientAudioController: class { stopAll = vi.fn(); destroy = vi.fn(); } }));
 vi.mock('../audio/BgmSynth', () => ({ BgmSynth: bgmMock }));
 vi.mock('../combat/CombatSystem', () => ({ CombatSystem: class {} }));
 vi.mock('../combat/TeleportChannel', () => ({ TeleportChannel: class {} }));

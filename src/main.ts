@@ -5,6 +5,7 @@ import { GAME_HEIGHT, GAME_WIDTH } from './config/constants';
 import { installMobileViewportGuards } from './core/Fullscreen';
 import { SaveSystem } from './core/SaveSystem';
 import { InventorySystem } from './items/InventorySystem';
+import { AssetPreviewScene } from './scenes/AssetPreviewScene';
 import { BootScene } from './scenes/BootScene';
 import { GameScene } from './scenes/GameScene';
 import { TitleScene } from './scenes/TitleScene';
@@ -66,7 +67,7 @@ const config: Phaser.Types.Core.GameConfig = {
       debug: false,
     },
   },
-  scene: [BootScene, TitleScene, GameScene, UIScene],
+  scene: [BootScene, TitleScene, GameScene, UIScene, AssetPreviewScene],
 };
 
 installMobileViewportGuards();
