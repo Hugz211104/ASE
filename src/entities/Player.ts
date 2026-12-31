@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { AudioManager } from '../audio/AudioManager';
 import { PlayerActionController, type PlayerActionHost } from '../combat/PlayerActions';
+import { RangedChargeController } from '../combat/RangedChargeController';
 import type { CombatSystem } from '../combat/CombatSystem';
 import type { VfxManager } from '../combat/VfxManager';
 import { SHRINE_CONFIG, type ShrineKind } from '../config/arpgConfig';
@@ -42,6 +43,7 @@ export class Player extends Phaser.GameObjects.Container implements PlayerAction
 
   private readonly fsm: StateMachine<PlayerState, Player>;
   private readonly actions: PlayerActionController;
+  private readonly rangedCharge: RangedChargeController;
   private readonly defense = new PlayerDefense();
   private readonly cursors?: Phaser.Types.Input.Keyboard.CursorKeys;
   private readonly keys?: Record<string, Phaser.Input.Keyboard.Key>;
@@ -76,17 +78,17 @@ export class Player extends Phaser.GameObjects.Container implements PlayerAction
   private potions: number = BALANCE.potion.startCount; private potionCooldownMs = 0;
   private stateTimerMs = 0; private invulnMs = 0; private attackCooldownMs = 0; private dashCooldownMs = 0;
   private parryCooldownMs = 0; private skillCooldownMs = 0; private skill2CooldownMs = 0;
-  private ultCooldownMs = 0; private mouse4Down = false; private kbVx = 0; private kbVy = 0;
+  private ultCooldownMs = 0; private lmbDown = false; private mouse4Down = false; private kbVx = 0; private kbVy = 0;
   private lastStatsEmitMs = 0;
   private currentZone: ZoneId = 'TOWN'; private currentFloor = 1; private totalKills = 0;
   private hooks?: PlayerHooks;
 
   private onPointerDown = (p: Phaser.Input.Pointer): void => {
-    if (!this.scene?.sys.isActive()) return;
-    if (p.wasTouch || MobileInput.enabled) return;
+    if (!this.scene?.sys.isActive() || p.wasTouch || MobileInput.enabled) return;
     if (p.button === 2) this.tryStartParry();
-    else if (p.button === 0) this.tryStartAttack();
+    else if (p.button === 0) { this.lmbDown = true; this.tryStartAttack(); }
   };
+  private onPointerUp = (p: Phaser.Input.Pointer): void => { if (p.button === 0) this.lmbDown = false; };
   private onWinMouseDown = (e: MouseEvent): void => { if (e.button === 3) { e.preventDefault(); this.mouse4Down = true; } };
   private onWinMouseUp = (e: MouseEvent): void => { if (e.button === 3) { this.mouse4Down = false; } };
 
@@ -96,6 +98,7 @@ export class Player extends Phaser.GameObjects.Container implements PlayerAction
   ) {
     super(scene, x, y);
     this.actions = new PlayerActionController(combat, vfx);
+    this.rangedCharge = new RangedChargeController(scene, combat, vfx);
     this.visual = scene.add.sprite(0, 0, TEXTURE_KEYS.player);
     this.sword = scene.add.sprite(4, 2, TEXTURE_KEYS.swordBlade).setOrigin(0.14, 0.5);
     this.offSword = scene.add.sprite(-4, 3, TEXTURE_KEYS.darkRepulser).setOrigin(0.14, 0.5).setVisible(false);
@@ -113,6 +116,7 @@ export class Player extends Phaser.GameObjects.Container implements PlayerAction
       this.keys = { w: scene.input.keyboard.addKey(c.W), s: scene.input.keyboard.addKey(c.S), a: scene.input.keyboard.addKey(c.A), d: scene.input.keyboard.addKey(c.D), j: scene.input.keyboard.addKey(c.J), q: scene.input.keyboard.addKey(c.Q), e: scene.input.keyboard.addKey(c.E), r: scene.input.keyboard.addKey(c.R), c: scene.input.keyboard.addKey(c.C), f: scene.input.keyboard.addKey(c.F), t: scene.input.keyboard.addKey(c.T), one: scene.input.keyboard.addKey(c.ONE), space: scene.input.keyboard.addKey(c.SPACE), shift: scene.input.keyboard.addKey(c.SHIFT) };
     }
     scene.input.on('pointerdown', this.onPointerDown);
+    scene.input.on('pointerup', this.onPointerUp);
     window.addEventListener('mousedown', this.onWinMouseDown);
     window.addEventListener('mouseup', this.onWinMouseUp);
     this.fsm = new StateMachine<PlayerState, Player>(this);
@@ -385,11 +389,15 @@ export class Player extends Phaser.GameObjects.Container implements PlayerAction
       else if (act === 'interact') this.hooks?.onInteract();
       else if (act === 'teleport') this.hooks?.onTeleportRequest();
     }
-    if (MobileInput.attackHeld && (this.fsm.state === 'IDLE' || this.fsm.state === 'MOVE' || this.fsm.state === 'ATTACK')) {
+    const attackHeld = this.lmbDown || Boolean(this.keys?.j?.isDown) || MobileInput.attackHeld;
+    if (this.rangedCharge.isCharging && this.rangedCharge.tick(this, deltaMs, attackHeld)) {
+      this.attackCooldownMs = BALANCE.combo.attackCooldownMs / Math.max(0.6, this.getAttackSpeedMult());
+    }
+    if (MobileInput.attackHeld && !this.rangedCharge.isCharging && (this.fsm.state === 'IDLE' || this.fsm.state === 'MOVE' || this.fsm.state === 'ATTACK')) {
       this.tryStartAttack();
     }
 
-    const moveMult = this.getMoveSpeedMult();
+    const moveMult = this.getMoveSpeedMult() * (this.rangedCharge.isCharging ? 0.58 : 1);
     const st = this.fsm.state;
     if (st === 'IDLE' || st === 'MOVE' || st === 'BLOCK') {
       const dir = this.getMoveDirection();
@@ -405,38 +413,31 @@ export class Player extends Phaser.GameObjects.Container implements PlayerAction
     this.fsm.update(deltaMs);
     const worldH = this.scene.physics?.world?.bounds?.height || 768;
     this.setDepth(computeYDepth(this.hitboxCenterY + 12, worldH));
-    this.visualFx.update(
-      deltaMs,
-      this.hitboxCenterX,
-      this.hitboxCenterY,
-      this.body.velocity.x,
-      this.body.velocity.y,
-      this.getAimAngle(),
-      this.fsm.state ?? 'IDLE',
-      this.defense.guardRatio,
-      this.currentZone,
-      this.currentFloor,
-      moveMult,
-      this.activeShrine,
-    );
+    this.visualFx.update(deltaMs, this.hitboxCenterX, this.hitboxCenterY, this.body.velocity.x, this.body.velocity.y, this.getAimAngle(), this.fsm.state ?? 'IDLE', this.defense.guardRatio, this.currentZone, this.currentFloor, moveMult, this.activeShrine);
     if ((this.lastStatsEmitMs += deltaMs) >= 80) this.emitStats(false);
   }
 
   private busy(): boolean { const s = this.fsm.state; return this.isDead || s === 'SWORD_SKILL' || s === 'SKILL2' || s === 'ULTIMATE' || s === 'HURT' || s === 'GUARD_BREAK'; }
-  private tryStartAttack(): void { if (!this.busy()) { if (this.fsm.state === 'ATTACK') { this.actions.tryBufferAttack(); return; } if (this.attackCooldownMs > 0) return; this.actions.prepareNextComboStep(this); this.fsm.transition('ATTACK', true); } }
-  private tryStartDash(): void { if (!this.busy() && this.dashCooldownMs <= 0) this.fsm.transition('DASH', true); }
+  private tryStartAttack(): void {
+    if (this.busy()) return;
+    if (this.fsm.state === 'ATTACK') { this.actions.tryBufferAttack(); return; }
+    if (this.attackCooldownMs > 0 || this.rangedCharge.isCharging) return;
+    if (this.rangedCharge.begin(this)) return;
+    this.actions.prepareNextComboStep(this); this.fsm.transition('ATTACK', true);
+  }
+  private tryStartDash(): void { if (!this.busy() && this.dashCooldownMs <= 0) { this.rangedCharge.cancel(); this.fsm.transition('DASH', true); } }
   private tryStartParry(): void {
     if (!canForceDeflect(this.fsm.state, this.isDead, this.parryCooldownMs)) return;
-    // Highest-priority deflect: immediately cancel active skills/attacks/dashes and reset visuals
+    this.rangedCharge.cancel();
     this.body.setVelocity(0, 0);
     this.visual.clearTint().setAlpha(1);
     this.sword.setScale(this.mainBaseScale).clearTint();
     this.offSword.setScale(this.offBaseScale).clearTint();
     this.fsm.transition('PARRY', true);
   }
-  private tryStartSkill1(): void { if (!this.busy() && this.skillCooldownMs <= 0) this.fsm.transition('SWORD_SKILL', true); }
-  private tryStartSkill2(): void { if (!this.busy() && this.skill2CooldownMs <= 0) this.fsm.transition('SKILL2', true); }
-  private tryStartUlt(): void { if (!this.busy() && this.ultCooldownMs <= 0) this.fsm.transition('ULTIMATE', true); }
+  private tryStartSkill1(): void { if (!this.busy() && this.skillCooldownMs <= 0) { this.rangedCharge.cancel(); this.fsm.transition('SWORD_SKILL', true); } }
+  private tryStartSkill2(): void { if (!this.busy() && this.skill2CooldownMs <= 0) { this.rangedCharge.cancel(); this.fsm.transition('SKILL2', true); } }
+  private tryStartUlt(): void { if (!this.busy() && this.ultCooldownMs <= 0) { this.rangedCharge.cancel(); this.fsm.transition('ULTIMATE', true); } }
 
   private tryDrinkPotion(): void {
     if (this.potionCooldownMs > 0 || this.hp >= this.maxHp || this.potions <= 0) return;
@@ -493,7 +494,7 @@ export class Player extends Phaser.GameObjects.Container implements PlayerAction
     this.vfx.shakeCamera(BALANCE.vfx.hurtShakeMs, BALANCE.vfx.hurtShakeIntensity);
     const dx = this.hitboxCenterX - fromX; const dy = this.hitboxCenterY - fromY; const d = Math.hypot(dx, dy) || 1;
     this.kbVx = (dx / d) * BALANCE.player.knockbackSpeed; this.kbVy = (dy / d) * BALANCE.player.knockbackSpeed;
-    this.emitStats(true); this.fsm.transition(this.hp <= 0 ? 'DEAD' : 'HURT', true); return true;
+    this.rangedCharge.cancel(); this.emitStats(true); this.fsm.transition(this.hp <= 0 ? 'DEAD' : 'HURT', true); return true;
   }
 
   healFlat(amount: number, quiet = false): number {
@@ -535,10 +536,10 @@ export class Player extends Phaser.GameObjects.Container implements PlayerAction
 
   destroy(fromScene?: boolean): void {
     this.scene?.input.off('pointerdown', this.onPointerDown);
+    this.scene?.input.off('pointerup', this.onPointerUp);
     window.removeEventListener('mousedown', this.onWinMouseDown);
     window.removeEventListener('mouseup', this.onWinMouseUp);
-    this.visualFx.destroy();
-    this.weaponArmGfx.destroy();
+    this.rangedCharge.destroy(); this.visualFx.destroy(); this.weaponArmGfx.destroy();
     super.destroy(fromScene);
   }
 }

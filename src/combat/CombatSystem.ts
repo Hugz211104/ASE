@@ -251,10 +251,10 @@ export class CombatSystem {
     const bullet = bulletObj as Phaser.Physics.Arcade.Image;
     if (!bullet.active) return;
     const meta = this.bulletMeta.get(bullet);
-    if (meta?.isMagicBolt && meta.aoeRadius) {
+    if (meta?.aoeRadius) {
       const col = meta.style?.impactColor ?? 0xc084fc;
       this.vfx.playSprite({ key: 'vfx_crit_star', x: bullet.x, y: bullet.y, scale: 0.72, tint: col, additive: true });
-      this.vfx.spawnShockwave(bullet.x, bullet.y, 1.8, col, 200, 10);
+      this.vfx.spawnShockwave(bullet.x, bullet.y, Math.max(1.8, meta.aoeRadius / 26), col, 200, 10);
       this.getHarvestFn?.()?.hitInCircle(bullet.x, bullet.y, meta.aoeRadius * 0.7);
     } else if (meta?.hitIds) {
       this.vfx.spawnDeflectSparks(bullet.x, bullet.y, 4);
@@ -310,9 +310,9 @@ export class CombatSystem {
     const allEnemies = this.getPlayerFn?.()?.getEnemies();
     const style = meta?.style ?? { isHeavy: true, impactColor: 0xfacc15, impactCss: '#facc15' };
 
-    if (meta?.isMagicBolt && meta.aoeRadius && allEnemies) {
+    if (meta?.aoeRadius && allEnemies) {
       const col = style.impactColor ?? 0xc084fc;
-      this.vfx.playSprite({ key: 'vfx_crit_star', x: bullet.x, y: bullet.y, scale: 0.85, tint: col, additive: true });
+      this.vfx.playSprite({ key: 'vfx_crit_star', x: bullet.x, y: bullet.y, scale: Math.min(1.4, Math.max(0.8, meta.aoeRadius / 62)), tint: col, additive: true });
       this.vfx.spawnShockwave(bullet.x, bullet.y, meta.aoeRadius / 20, col, 220, 11);
       const aoeIds = new Set<number>();
       this.performCircleHit(
@@ -320,6 +320,10 @@ export class CombatSystem {
         dmg, meta.knockback ?? 105, false, aoeIds, allEnemies,
         meta.piercesShield ?? true, meta.breaksShield ?? false, style,
       );
+      if ((meta.pierceLeft ?? 0) > 0) {
+        meta.pierceLeft = (meta.pierceLeft ?? 0) - 1;
+        return;
+      }
       this.destroyBullet(bullet);
       return;
     }
