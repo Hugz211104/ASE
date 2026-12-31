@@ -34,4 +34,9 @@
   - Built 100% real pixel-art renderer (`src/world/EmeraldDeepwoodRenderer.ts`, `src/assets/EmeraldDeepwoodManifest.ts`) with strict integer scales (`1×`/`2×`, `NEAREST`), passable oak canopies, Crystal Creek waterfall + animated water + walkable stone bridge, Abandoned Camp live campfire, Ancient Ruins sanctuary, and patrolling Deer/Fox wildlife.
   - Built development-only preview `?preview=emerald-deepwood` (`EmeraldDeepwoodPreviewScene.ts`) with 6 POI quick-jump cameras + Day/Night/Rain/Fog/Collisions toggles.
   - Verified: `typecheck` PASS, **29/29 unit tests PASS** (6 suites, +3 new BFS/route/bridge tests), `build` PASS, **production browser verification PASS** (0 console errors, 0 failed HTTP requests, all 6 POIs + live Havenfall→Field→Save/Reload verified).
-- [ ] **AS-007 (Next)** — Awaiting developer approval of AS-006 before proceeding.
+- [x] **AS-007 — Persistent World Foundation (WorldManager + WorldStateStore + RegionRegistry + Save v3)**
+  - Created Phaser-free persistent world architecture: `RegionTypes.ts`, `RegionRegistry.ts` (stable `havenfall`/`emerald_deepwood` IDs, FNV-1a deterministic seed derivation, legacy aliases), `WorldStateStore.ts` (deep-cloned snapshots, deduplicated entity IDs), and `WorldManager.ts` (Scene-independent lifecycle).
+  - Implemented `WorldSaveSchema.ts`, `WorldSaveValidator.ts`, `WorldSaveMigration.ts` (idempotent `v1/v2 → v3` migration preserving all player progression & `openedChests`), and upgraded `SaveSystem.ts` to atomic `_tmp` + `_backup` writes with backup recovery and no silent wipe on corrupt/future saves.
+  - Integrated Region persistence into `TitleScene.ts`, `ZoneManager.ts` (deterministic `regionSeed`, container persistence, POI discovery), and `GameScene.ts` (containers, resources, unique enemies, unlocked paths).
+  - Verified: `typecheck` PASS, **43/43 unit tests PASS** (11 suites, +5 new AS-007 suites), `build` PASS, **8/8 production browser smoke test checkpoints PASS** (0 console errors, 0 failed HTTP requests).
+- [ ] **AS-008 (Next)** — Awaiting developer approval of AS-007 before proceeding.

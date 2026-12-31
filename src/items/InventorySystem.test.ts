@@ -455,7 +455,10 @@ describe('InventorySystem & Economy Logic', () => {
     });
     try {
       store.set('aether_spire_save_v1', JSON.stringify({ ...snap, version: 1, tripMaterials: undefined }));
-      expect(SaveSystem.loadSnapshot()?.version).toBe(1);
+      const migratedV1 = SaveSystem.loadSnapshotDetailed();
+      expect(migratedV1.status).toBe('migrated');
+      expect(migratedV1.migratedFromVersion).toBe(1);
+      expect(migratedV1.snapshot?.version).toBe(SAVE_VERSION);
       SaveSystem.saveSnapshot(snap);
       expect(SaveSystem.loadSnapshot()?.version).toBe(SAVE_VERSION);
       store.set('aether_spire_save_v1', JSON.stringify({ ...snap, version: 99 }));

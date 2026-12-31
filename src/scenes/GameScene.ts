@@ -19,6 +19,7 @@ import { rollEnemyDrops, rollGearItem } from '../items/ItemGenerator';
 import { LootDropManager } from '../items/LootDropManager';
 import { AmbientVfxManager } from '../world/AmbientVfxManager';
 import { WeatherSystem } from '../world/WeatherSystem';
+import { WorldManager } from '../world/WorldManager';
 import { ZoneManager } from '../world/ZoneManager';
 
 export class GameScene extends Phaser.Scene {
@@ -79,6 +80,7 @@ export class GameScene extends Phaser.Scene {
     if (!InventorySystem.equipped.mainHand) {
       InventorySystem.initNewGame();
     }
+    WorldManager.ensureInitialized();
     InventorySystem.setPersistCallback(() => SaveSystem.saveSnapshot(InventorySystem.toSnapshot()));
 
     this.vfx = new VfxManager(this);
@@ -154,7 +156,11 @@ export class GameScene extends Phaser.Scene {
         }
         const baseXp = isElite ? 85 : kind === 'shield' ? 36 : 22;
         this.grantXp(Math.round(baseXp * (1 + (this.zones.floor - 1) * 0.35)));
-        if (isElite) EventBus.emit('ui:toast', { message: t('toast.elite_down'), color: '#c084fc' });
+        if (isElite) {
+          WorldManager.recordUniqueEnemyDefeat(WorldManager.currentRegionId, `elite:f${this.zones.floor}:${kind}`);
+          WorldManager.recordClearedEncounter(WorldManager.currentRegionId, `elite_camp:f${this.zones.floor}`);
+          EventBus.emit('ui:toast', { message: t('toast.elite_down'), color: '#c084fc' });
+        }
         this.syncPlayerFromInventory(false);
       },
       onGoblinKilled: (gob) => {
@@ -184,6 +190,8 @@ export class GameScene extends Phaser.Scene {
         InventorySystem.bestFloor = Math.max(InventorySystem.bestFloor, floor + 1);
         InventorySystem.dualBladesUnlocked = this.zones.dualBladesUnlocked;
         InventorySystem.clearFloorChests(floor);
+        WorldManager.recordUniqueEnemyDefeat(WorldManager.currentRegionId, `boss:floor_${floor}`);
+        WorldManager.recordUnlockedPath(WorldManager.currentRegionId, `floor_${floor + 1}`);
         const mf = InventorySystem.getComputedStats().magicFindPct;
         const coreQty = 1 + (floor >= 3 && Math.random() < 0.2 ? 1 : 0);
         this.loot.spawnMaterial(boss.hitboxCenterX, boss.hitboxCenterY, 'boss_core', coreQty);
@@ -204,13 +212,18 @@ export class GameScene extends Phaser.Scene {
         this.syncPlayerFromInventory(false);
       },
       onHarvest: (kind, x, y, tx, ty) => {
+        const regionId = WorldManager.currentRegionId;
         if (kind === 'ore') {
+          WorldManager.recordDepletedResource(regionId, `ore:${tx},${ty}`);
           this.loot.spawnMaterial(x, y, 'iron_ore', Phaser.Math.Between(1, 3));
           if (Math.random() < 0.35) this.loot.spawnMaterial(x, y, 'crystal_shard', 1);
         } else if (kind === 'herb') {
+          WorldManager.recordDepletedResource(regionId, `herb:${tx},${ty}`);
           this.loot.spawnMaterial(x, y, 'healing_herb', Phaser.Math.Between(1, 2));
         } else {
           InventorySystem.markChestOpened(this.zones.floor, tx, ty);
+          WorldManager.recordOpenedContainer(regionId, `chest:${tx},${ty}`);
+          SaveSystem.saveSnapshot(InventorySystem.toSnapshot());
           const chRoll = Math.random();
           const rarity = chRoll < 0.12 ? 'epic' : chRoll < 0.7 ? 'rare' : 'common';
           this.loot.spawnGear(x, y, rollGearItem(this.zones.floor, rarity));

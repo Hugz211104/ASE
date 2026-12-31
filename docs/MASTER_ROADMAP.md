@@ -13,12 +13,13 @@
 - [x] **AS-004 — Living Environment & Ambient Experience System** (`c9f9620`): `environmentProfiles.ts`, `AmbientVfxManager.ts`, crossfading `AmbientAudioController.ts`, unified Settings controls (`SaoOverlays.ts`), `AssetPreviewScene` label polish, **23/23 unit tests**, **6/6 production browser smoke tests** (0 console errors).
 - [x] **AS-005 — Havenfall Art Pass & Town Environment Design** (`b7b50ac`): 7-district layout (`havenfallLayout.ts`), `?preview=havenfall`, BFS reachability tests (**26/26 unit tests**).
 - [x] **AS-005.2 & AS-005.3 — Real Bitmap Pixel Art Overhaul (Havenfall V2)** (`6929b25`, `838c382`, `fca31f7`): 100% real pixel-art sprites replacing all primitive shapes, strict integer pixel scaling, `?preview=havenfall-v2`, 0 console errors.
-- [x] **AS-006 — Emerald Deepwood (Open World Forest Environment & Exploration Design)**: 6 handcrafted areas & 3 reconnecting routes on `64×64` Field T1 (`emeraldDeepwoodLayout.ts`, `EmeraldDeepwoodGenerator.ts`, `EmeraldDeepwoodRenderer.ts`), `?preview=emerald-deepwood`, **29/29 unit tests**, production browser verification (0 console errors, 50/50 HTTP 200).
+- [x] **AS-006 — Emerald Deepwood (Open World Forest Environment & Exploration Design)** (`0bab50e`, `0b097e5`): 6 handcrafted areas & 3 reconnecting routes on `64×64` Field T1, `?preview=emerald-deepwood`, **29/29 unit tests**.
+- [x] **AS-007 — Persistent World Foundation**: `RegionRegistry`, `WorldStateStore`, `WorldManager`, atomic `SaveSystem` v3 with `v1/v2 → v3` migration & backup recovery, Region persistence integration, **43/43 unit tests** (11 suites), **8/8 production browser smoke tests** (0 console errors).
 
 ---
 
-## Upcoming Phases (Awaiting Developer Approval of AS-006)
-- [ ] **AS-007 — Next Overhaul Milestone** *(awaiting developer approval)*
+## Upcoming Phases (Awaiting Developer Approval of AS-007)
+- [ ] **AS-008 — WorldClock, NPC Schedule & Offline Simulation** *(awaiting developer approval)*
 - [ ] **Phase 1 — Combat & Gameplay Overhaul**
 - [ ] **Phase 2 — World, Encounters & Boss Depth**
 - [ ] **Phase 3 — Progression, Crafting & Endgame Loop**

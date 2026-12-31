@@ -6,6 +6,7 @@ import { isFullscreen, onFullscreenChange, toggleFullscreen } from '../core/Full
 import { I18n, t } from '../core/I18n';
 import { SaveSystem } from '../core/SaveSystem';
 import { InventorySystem } from '../items/InventorySystem';
+import { WorldManager } from '../world/WorldManager';
 import { bindClick, escHtml, getUiLayer } from '../ui/UiDom';
 
 interface LightMote {
@@ -118,22 +119,29 @@ export class TitleScene extends Phaser.Scene {
     if (forceNew) {
       SaveSystem.clearSave();
       InventorySystem.initNewGame();
+      WorldManager.initializeNewWorld();
     } else {
-      try {
-        const snap = SaveSystem.loadSnapshot();
-        if (snap) {
-          const hadCorrupt = InventorySystem.loadSnapshot(snap);
-          if (hadCorrupt) {
-            SaveSystem.saveSnapshot(InventorySystem.toSnapshot());
+      const loadRes = SaveSystem.loadSnapshotDetailed();
+      if (loadRes.snapshot) {
+        const hadCorrupt = InventorySystem.loadSnapshot(loadRes.snapshot);
+        WorldManager.hydrateFromSave(loadRes.snapshot.worldState);
+        if (hadCorrupt || loadRes.status === 'migrated' || loadRes.status === 'recovered_from_backup') {
+          SaveSystem.saveSnapshot(InventorySystem.toSnapshot());
+          if (hadCorrupt || loadRes.status === 'recovered_from_backup') {
             EventBus.emit('ui:toast', { message: t('toast.corrupt_clean'), color: '#facc15' });
           }
-        } else {
-          InventorySystem.initNewGame();
         }
-      } catch {
-        SaveSystem.clearSave();
+      } else if (loadRes.status === 'not_found') {
         InventorySystem.initNewGame();
-        EventBus.emit('ui:toast', { message: t('toast.corrupt_reset'), color: '#f87171' });
+        WorldManager.initializeNewWorld();
+      } else {
+        // Never silently wipe corrupted or unsupported future save data
+        this.starting = false;
+        EventBus.emit('ui:toast', {
+          message: loadRes.error ?? t('toast.corrupt_reset'),
+          color: '#f87171',
+        });
+        return;
       }
     }
 

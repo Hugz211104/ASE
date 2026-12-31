@@ -16,6 +16,7 @@ import { BlacksmithNpc, HealingFountain, WorldPortal, type WorldInteractable } f
 import type { Player } from '../entities/Player';
 import { CampSpawner } from './CampSpawner';
 import { HarvestManager, type HarvestKind } from './HarvestManager';
+import { WorldManager } from './WorldManager';
 import { generateWorldMap, type WorldMapData } from './WorldMapGenerator';
 import { renderWorld, type RenderedWorld } from './WorldRenderer';
 import { FieldEventsManager } from './WorldShrines';
@@ -167,7 +168,8 @@ export class ZoneManager {
     this.zone = zone; this.floor = Math.max(1, floor);
     this.bossTriggered = false; this.bossCleared = false;
     this.environment = rollRandomEnvironment(this.floor, zone, envOverride);
-    this.map = generateWorldMap(zone, this.floor, this.environment.biomeId);
+    const regionCtx = WorldManager.enterZone(zone, this.floor);
+    this.map = generateWorldMap(zone, this.floor, this.environment.biomeId, regionCtx?.state.regionSeed);
     this.exploredGrid = zone === 'FIELD' ? new Uint8Array(this.map.cols * this.map.rows) : undefined;
     this.exploredCount = 0;
     this.lastRevealTx = -999;
@@ -209,7 +211,12 @@ export class ZoneManager {
       this.harvest = new HarvestManager(
         this.scene, this.map, this.vfx,
         (k, x, y, tx, ty) => this.callbacks?.onHarvest(k, x, y, tx, ty),
-        (tx, ty) => this.callbacks?.isChestOpened(this.floor, tx, ty) ?? false,
+        (tx, ty) => {
+          const regionOpened = regionCtx
+            ? WorldManager.isContainerOpened(regionCtx.definition.id, `chest:${tx},${ty}`)
+            : false;
+          return regionOpened || (this.callbacks?.isChestOpened(this.floor, tx, ty) ?? false);
+        },
       );
       this.fieldEvents = new FieldEventsManager(
         this.scene,
@@ -334,9 +341,26 @@ export class ZoneManager {
     this.fieldEvents?.update(deltaMs, player, this.combat, this.vfx);
     if (this.zone === 'BOSS_ARENA' && !this.bossTriggered && player.hitboxCenterY <= WORLD_CONFIG.bossArena.triggerRow * TILE_SIZE) this.spawnBoss();
     if (this.boss?.alive) this.boss.update(deltaMs, player, this.combat, this.vfx);
-    if (this.zone === 'FIELD') this.revealAroundPlayer(player);
+    if (this.zone === 'FIELD') {
+      this.revealAroundPlayer(player);
+      this.checkPoiDiscoveries(player);
+    }
     this.syncInteractHint(player);
     if ((this.minimapTimerMs += deltaMs) >= WORLD_CONFIG.minimap.updateIntervalMs) { this.minimapTimerMs = 0; this.emitMinimap(); }
+  }
+
+  private checkPoiDiscoveries(player: Player): void {
+    const def = WorldManager.getCurrentRegionDefinition();
+    if (!def || def.zone !== this.zone || def.floor !== this.floor) return;
+    const ptx = player.hitboxCenterX / TILE_SIZE;
+    const pty = player.hitboxCenterY / TILE_SIZE;
+    for (const poi of def.pois) {
+      if (Math.hypot(ptx - poi.tx, pty - poi.ty) <= poi.discoveryRadiusTiles) {
+        if (WorldManager.recordDiscovery(def.id, poi.id)) {
+          EventBus.emit('ui:toast', { message: `✦ DISCOVERED: ${poi.name.toUpperCase()}`, color: '#fde047' });
+        }
+      }
+    }
   }
 
   private syncInteractHint(player: Player): void {

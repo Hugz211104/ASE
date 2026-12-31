@@ -1,5 +1,6 @@
 import type { ElementType } from '../config/elementConfig';
 import type { ActiveSkillId, SkillSlotKey } from '../config/skillsConfig';
+import type { WorldSaveData } from '../world/persistence/WorldSaveSchema';
 
 export type MaterialId =
   | 'iron_ore'
@@ -190,6 +191,7 @@ export interface SaveSnapshot {
   skillScrolls?: Partial<Record<ActiveSkillId, number>>;
   skillRanks?: Partial<Record<ActiveSkillId, number>>;
   openedChests?: string[];
+  worldState?: WorldSaveData;
   stats: {
     bestFloor: number;
     totalKills: number;
