@@ -22,54 +22,69 @@ export interface ScenicOverworldPalette {
   readonly flowerColors: readonly number[];
   readonly bridgeWoodColor: number;
   readonly ambientGlowColor: number;
+  readonly runeColor: number;
+  readonly godRayColor: number;
+  readonly petalColor: number;
   readonly riverCurveAmp: number;
   readonly riverBaseRow: number;
 }
 
 export const SCENIC_OVERWORLD_PALETTES: readonly ScenicOverworldPalette[] = [
   {
-    id: 'meadow_brook',
-    nameVi: 'Thung Lũng Suối Trong',
+    id: 'aether_crystal_valley',
+    nameVi: 'Thung Lũng Pha Lê Aether',
     riverColor: 0x38bdf8,
     riverEdgeColor: 0x0284c7,
-    flowerColors: [0xfef08a, 0xf9a8d4, 0xbae6fd, 0xffffff],
+    flowerColors: [0xbae6fd, 0xfef08a, 0xc4b5fd, 0xffffff],
     bridgeWoodColor: 0x92400e,
-    ambientGlowColor: 0xfde68a,
-    riverCurveAmp: 3.2,
+    ambientGlowColor: 0x7dd3fc,
+    runeColor: 0x38bdf8,
+    godRayColor: 0xe0f2fe,
+    petalColor: 0xbae6fd,
+    riverCurveAmp: 2.6,
     riverBaseRow: 31,
   },
   {
-    id: 'whispering_glade',
-    nameVi: 'Rừng Thông Gió Hát',
+    id: 'spirit_world_tree',
+    nameVi: 'Thánh Địa Cổ Thụ Tinh Linh',
     riverColor: 0x2dd4bf,
     riverEdgeColor: 0x0f766e,
-    flowerColors: [0xd9f99d, 0xfef08a, 0xc4b5fd, 0xffffff],
+    flowerColors: [0xa7f3d0, 0xfef08a, 0xf9a8d4, 0xffffff],
     bridgeWoodColor: 0x78350f,
-    ambientGlowColor: 0xa7f3d0,
-    riverCurveAmp: 4.0,
-    riverBaseRow: 28,
+    ambientGlowColor: 0x6ee7b7,
+    runeColor: 0x34d399,
+    godRayColor: 0xfef9c3,
+    petalColor: 0xd9f99d,
+    riverCurveAmp: 3.0,
+    riverBaseRow: 30,
   },
   {
-    id: 'autumn_orchard',
-    nameVi: 'Đồi Hoa Nắng Vàng',
+    id: 'sakura_sunlit_ruins',
+    nameVi: 'Thành Cổ Hoa Anh Đào',
     riverColor: 0x60a5fa,
     riverEdgeColor: 0x1d4ed8,
-    flowerColors: [0xfdba74, 0xfde047, 0xfca5a5, 0xfef3c7],
+    flowerColors: [0xf9a8d4, 0xfde047, 0xfdba74, 0xfef3c7],
     bridgeWoodColor: 0xa16207,
     ambientGlowColor: 0xfdba74,
-    riverCurveAmp: 2.8,
-    riverBaseRow: 34,
+    runeColor: 0xfbbf24,
+    godRayColor: 0xfef08a,
+    petalColor: 0xf9a8d4,
+    riverCurveAmp: 2.4,
+    riverBaseRow: 32,
   },
   {
-    id: 'citadel_plains',
-    nameVi: 'Thảo Nguyên Hoàng Hôn',
-    riverColor: 0x38bdf8,
-    riverEdgeColor: 0x0369a1,
-    flowerColors: [0xfde68a, 0xddd6fe, 0x93c5fd, 0xfecdd3],
-    bridgeWoodColor: 0x854d0e,
-    ambientGlowColor: 0xfef08a,
-    riverCurveAmp: 3.5,
-    riverBaseRow: 30,
+    id: 'arcane_leyline_highlands',
+    nameVi: 'Cao Nguyên Pháp Trận Cổ Đại',
+    riverColor: 0x818cf8,
+    riverEdgeColor: 0x3730a3,
+    flowerColors: [0xddd6fe, 0xfde68a, 0x93c5fd, 0xf5d0fe],
+    bridgeWoodColor: 0x6b21a8,
+    ambientGlowColor: 0xc084fc,
+    runeColor: 0xc084fc,
+    godRayColor: 0xe9d5ff,
+    petalColor: 0xe9d5ff,
+    riverCurveAmp: 2.8,
+    riverBaseRow: 31,
   },
 ];
 
@@ -79,7 +94,7 @@ export function getScenicPaletteForFloor(floor: number): ScenicOverworldPalette 
 }
 
 export function riverCenterRowAt(col: number, palette: ScenicOverworldPalette, seedOffset: number): number {
-  return Math.round(palette.riverBaseRow + Math.sin((col + seedOffset) * 0.14) * palette.riverCurveAmp);
+  return Math.round(palette.riverBaseRow + Math.sin((col + seedOffset) * 0.12) * palette.riverCurveAmp);
 }
 
 export function isScenicRiverTile(col: number, row: number, floor: number): boolean {
@@ -90,9 +105,9 @@ export function isScenicRiverTile(col: number, row: number, floor: number): bool
 }
 
 /**
- * Generates wide-open, chill, Stardew-inspired Overworld countryside maps
- * (gentle winding dirt road, open wildflower meadows, organic outer tree framing —
- * zero dungeon maze walls!).
+ * Generates lush, high-fantasy anime Overworld maps (inspired by SAO Aincrad,
+ * Shangri-La Frontier, Overlord & Log Horizon): sculpted glades, ancient stone
+ * sanctuaries, arcane leyline plazas, winding trails, and zero empty green voids.
  */
 export function generateScenicOverworldMap(
   floor: number,
@@ -106,93 +121,125 @@ export function generateScenicOverworldMap(
   const rand = createRng(seed);
   const tiles = makeGrid(cols, rows, WorldTileKind.Grass);
 
-  // Soft, organic tree border (2-4 tiles deep) framing the countryside without feeling like a box
+  // 1. Lush organic forest framing around the perimeter (3-5 tiles deep)
   for (let r = 0; r < rows; r += 1) {
     for (let c = 0; c < cols; c += 1) {
       const edgeDist = Math.min(r, c, rows - 1 - r, cols - 1 - c);
-      if (edgeDist <= 1 || (edgeDist === 2 && rand() < 0.72) || (edgeDist === 3 && rand() < 0.34)) {
+      if (
+        edgeDist <= 2 ||
+        (edgeDist === 3 && rand() < 0.78) ||
+        (edgeDist === 4 && rand() < 0.45)
+      ) {
         tiles[r][c] = WorldTileKind.Tree;
       }
     }
   }
 
-  // Gentle meandering country road connecting South Gate <-> Scenic Overlook <-> North Gate
-  const sg = cfg.southGate;
-  const ng = cfg.northBossGate;
-  const mid1X = Math.round(cols * 0.5 + (rand() - 0.5) * 10);
-  const mid2X = Math.round(cols * 0.5 + (rand() - 0.5) * 10);
-  carveLine(tiles, sg.tx, sg.ty, mid1X, 44, 1, WorldTileKind.Dirt);
-  carveLine(tiles, mid1X, 44, mid2X, 24, 1, WorldTileKind.Dirt);
-  carveLine(tiles, mid2X, 24, ng.tx, ng.ty, 1, WorldTileKind.Dirt);
-
-  // Cozy scenic side-trails to West & East overlooks
-  const westSpot = { x: 14, y: 38 };
-  const eastSpot = { x: cols - 15, y: 20 };
-  carveLine(tiles, mid1X, 44, westSpot.x, westSpot.y, 1, WorldTileKind.Dirt);
-  carveLine(tiles, mid2X, 24, eastSpot.x, eastSpot.y, 1, WorldTileKind.Dirt);
-
-  // Open clearings at gates and scenic overlooks
-  carveRect(tiles, sg.tx - 3, sg.ty - 3, sg.tx + 3, sg.ty + 1, WorldTileKind.Dirt);
-  carveRect(tiles, ng.tx - 3, ng.ty - 1, ng.tx + 3, ng.ty + 3, WorldTileKind.Dirt);
-  carveRect(tiles, westSpot.x - 2, westSpot.y - 2, westSpot.x + 2, westSpot.y + 2, WorldTileKind.Grass);
-  carveRect(tiles, eastSpot.x - 2, eastSpot.y - 2, eastSpot.x + 2, eastSpot.y + 2, WorldTileKind.Grass);
-
-  // Scatter small peaceful tree groves (never blocking roads or crowding the wide-open meadow)
-  const groveCenters: TileCoord[] = [
-    { x: 12, y: 14 }, { x: 50, y: 12 }, { x: 11, y: 50 }, { x: 52, y: 48 },
-    { x: 20, y: 22 }, { x: 44, y: 38 },
+  // 2. Sculpted forest groves dividing the 64x64 map into distinct enchanted vistas
+  const groveCenters: readonly TileCoord[] = [
+    { x: 10, y: 12 }, { x: 24, y: 10 }, { x: 40, y: 10 }, { x: 54, y: 12 },
+    { x: 9, y: 24 }, { x: 23, y: 24 }, { x: 41, y: 24 }, { x: 55, y: 24 },
+    { x: 9, y: 40 }, { x: 23, y: 39 }, { x: 41, y: 39 }, { x: 55, y: 40 },
+    { x: 10, y: 53 }, { x: 23, y: 54 }, { x: 41, y: 54 }, { x: 54, y: 53 },
   ];
   for (const g of groveCenters) {
-    for (let dy = -2; dy <= 2; dy += 1) {
-      for (let dx = -2; dx <= 2; dx += 1) {
+    for (let dy = -3; dy <= 3; dy += 1) {
+      for (let dx = -3; dx <= 3; dx += 1) {
         const tx = g.x + dx;
         const ty = g.y + dy;
-        if (tx <= 4 || tx >= cols - 5 || ty <= 4 || ty >= rows - 5) continue;
-        if (tiles[ty][tx] === WorldTileKind.Grass && dx * dx + dy * dy <= 4 && rand() < 0.55) {
+        if (tx <= 3 || tx >= cols - 4 || ty <= 3 || ty >= rows - 4) continue;
+        if (isScenicRiverTile(tx, ty, floor)) continue;
+        const d2 = dx * dx + dy * dy;
+        if (d2 <= 5 || (d2 <= 9 && rand() < 0.55)) {
           tiles[ty][tx] = WorldTileKind.Tree;
         }
       }
     }
   }
 
-  // Spread 5 calm countryside camps cleanly off the main scenic road
+  // 3. Monumental Fantasy Plazas & Ancient Courtyards (carved in Stone so every quadrant feels handcrafted!)
+  const northSanctuary = { x: 32, y: 18 }; // Grand Leyline / World-Tree Sanctuary
+  const southPlaza = { x: 32, y: 45 }; // Southern Gathering & Ruin Approach
+  const nwRuins = { x: 15, y: 17 }; // NW Ancient Marble Ruins Courtyard
+  const neCrystal = { x: 49, y: 17 }; // NE Aether Crystal & Monolith Terrace
+  const swCamp = { x: 15, y: 46 }; // SW Enchanted Blossom & Shrine Glade
+  const seGrove = { x: 49, y: 46 }; // SE Sacred Spirit Grove
+
+  carveRect(tiles, northSanctuary.x - 4, northSanctuary.y - 3, northSanctuary.x + 4, northSanctuary.y + 3, WorldTileKind.Stone);
+  carveRect(tiles, southPlaza.x - 3, southPlaza.y - 2, southPlaza.x + 3, southPlaza.y + 2, WorldTileKind.Stone);
+  carveRect(tiles, nwRuins.x - 3, nwRuins.y - 3, nwRuins.x + 3, nwRuins.y + 3, WorldTileKind.Stone);
+  carveRect(tiles, neCrystal.x - 3, neCrystal.y - 3, neCrystal.x + 3, neCrystal.y + 3, WorldTileKind.Stone);
+  carveRect(tiles, swCamp.x - 3, swCamp.y - 3, swCamp.x + 3, swCamp.y + 3, WorldTileKind.Grass);
+  carveRect(tiles, seGrove.x - 3, seGrove.y - 3, seGrove.x + 3, seGrove.y + 3, WorldTileKind.Grass);
+
+  // 4. Grand Royal Causeway + Branching Enchanted Trails connecting every landmark!
+  const sg = cfg.southGate;
+  const ng = cfg.northBossGate;
+  carveLine(tiles, sg.tx, sg.ty, southPlaza.x, southPlaza.y, 1, WorldTileKind.Dirt);
+  carveLine(tiles, southPlaza.x, southPlaza.y, northSanctuary.x, northSanctuary.y, 1, WorldTileKind.Dirt);
+  carveLine(tiles, northSanctuary.x, northSanctuary.y, ng.tx, ng.ty, 1, WorldTileKind.Dirt);
+
+  // East/West enchanted scenic trails linking the 4 quadrant plazas
+  carveLine(tiles, northSanctuary.x, northSanctuary.y, nwRuins.x, nwRuins.y, 1, WorldTileKind.Dirt);
+  carveLine(tiles, northSanctuary.x, northSanctuary.y, neCrystal.x, neCrystal.y, 1, WorldTileKind.Dirt);
+  carveLine(tiles, southPlaza.x, southPlaza.y, swCamp.x, swCamp.y, 1, WorldTileKind.Dirt);
+  carveLine(tiles, southPlaza.x, southPlaza.y, seGrove.x, seGrove.y, 1, WorldTileKind.Dirt);
+
+  // Re-stamp central stone courtyards cleanly over trail intersections
+  carveRect(tiles, northSanctuary.x - 3, northSanctuary.y - 2, northSanctuary.x + 3, northSanctuary.y + 2, WorldTileKind.Stone);
+  carveRect(tiles, sg.tx - 3, sg.ty - 3, sg.tx + 3, sg.ty + 1, WorldTileKind.Stone);
+  carveRect(tiles, ng.tx - 3, ng.ty - 1, ng.tx + 3, ng.ty + 3, WorldTileKind.Stone);
+
+  // Decorative ancient stone pillars at the 4 outer corners of the Grand Sanctuary
+  const pillarCoords: readonly TileCoord[] = [
+    { x: northSanctuary.x - 4, y: northSanctuary.y - 3 },
+    { x: northSanctuary.x + 4, y: northSanctuary.y - 3 },
+    { x: northSanctuary.x - 4, y: northSanctuary.y + 3 },
+    { x: northSanctuary.x + 4, y: northSanctuary.y + 3 },
+  ];
+  for (const p of pillarCoords) {
+    tiles[p.y][p.x] = WorldTileKind.Pillar;
+  }
+
+  // 5. Five thematic fantasy encounter camps nestled in the 4 quadrants + elite sanctuary
   const camps: CampConfig[] = [
-    { id: 'camp_sw', label: 'Bãi Cỏ Tây Nam', tx: 16, ty: 48, isEliteCamp: false, members: [{ kind: 'melee' }, { kind: 'ranged' }] },
-    { id: 'camp_se', label: 'Ven Suối Đông Nam', tx: 48, ty: 46, isEliteCamp: false, members: [{ kind: 'melee' }, { kind: 'shield' }] },
-    { id: 'camp_em', label: 'Đồi Hoa Đông', tx: eastSpot.x, ty: eastSpot.y, isEliteCamp: false, members: [{ kind: 'ranged' }, { kind: 'melee' }] },
-    { id: 'camp_nw', label: 'Rừng Thông Tây Bắc', tx: 16, ty: 16, isEliteCamp: false, members: [{ kind: 'shield' }, { kind: 'ranged' }] },
-    { id: 'camp_elite', label: 'Đài Cổ Thụ Bắc', tx: 46, ty: 14, isEliteCamp: true, members: [{ kind: 'shield', isElite: true }, { kind: 'ranged' }] },
+    { id: 'camp_sw', label: 'Vườn Hoa Ma Pháp', tx: swCamp.x, ty: swCamp.y, isEliteCamp: false, members: [{ kind: 'melee' }, { kind: 'ranged' }] },
+    { id: 'camp_se', label: 'Thánh Địa Suối Ngọc', tx: seGrove.x, ty: seGrove.y, isEliteCamp: false, members: [{ kind: 'melee' }, { kind: 'shield' }] },
+    { id: 'camp_ne', label: 'Đài Pha Lê Aether', tx: neCrystal.x, ty: neCrystal.y, isEliteCamp: false, members: [{ kind: 'ranged' }, { kind: 'melee' }] },
+    { id: 'camp_nw', label: 'Phế Tích Cổ Ngữ', tx: nwRuins.x, ty: nwRuins.y, isEliteCamp: false, members: [{ kind: 'shield' }, { kind: 'ranged' }] },
+    { id: 'camp_elite', label: 'Pháp Trận Trung Tâm', tx: northSanctuary.x, ty: northSanctuary.y - 6, isEliteCamp: true, members: [{ kind: 'shield', isElite: true }, { kind: 'ranged' }] },
   ];
   for (const camp of camps) {
     carveRect(tiles, camp.tx - 2, camp.ty - 2, camp.tx + 2, camp.ty + 2, WorldTileKind.Grass);
   }
 
-  // Place shrines on scenic DRY meadow clearings strictly away from the river and off the main bridge!
+  // 6. Dry-land POIs placed strictly off the river and away from bridge bottlenecks
   const shrineSpots: TileCoord[] = [
-    { x: westSpot.x, y: 44 },
-    { x: eastSpot.x, y: 18 },
+    { x: swCamp.x + 4, y: swCamp.y },
+    { x: neCrystal.x - 4, y: neCrystal.y },
   ];
   const oreSpots: TileCoord[] = [
-    { x: 10, y: 18 }, { x: 54, y: 18 }, { x: 20, y: 52 }, { x: 46, y: 52 },
+    { x: 12, y: 15 }, { x: 52, y: 15 }, { x: 19, y: 51 }, { x: 45, y: 51 },
   ];
   const herbSpots: TileCoord[] = [
-    { x: 22, y: 44 }, { x: 40, y: 44 }, { x: 24, y: 16 }, { x: 40, y: 18 }, { x: 18, y: 20 },
+    { x: 25, y: 44 }, { x: 39, y: 44 }, { x: 24, y: 18 }, { x: 40, y: 18 }, { x: 46, y: 48 },
   ];
   const chestSpots: TileCoord[] = [
-    { x: 10, y: 10 }, { x: 53, y: 53 },
+    { x: 13, y: 14 }, { x: 51, y: 49 },
   ];
 
-  // Clear trees from all scenic POIs and enforce river collision (water is solid EXCEPT wooden bridge road tiles!)
   for (const p of [...shrineSpots, ...oreSpots, ...herbSpots, ...chestSpots]) {
-    carveRect(tiles, p.x - 1, p.y - 1, p.x + 1, p.y + 1, WorldTileKind.Grass);
+    if (tiles[p.y][p.x] === WorldTileKind.Tree || tiles[p.y][p.x] === WorldTileKind.Pillar) {
+      tiles[p.y][p.x] = WorldTileKind.Grass;
+    }
   }
 
+  // 7. Build solid collision grid and enforce impassable river water (only the bridge is walkable!)
   const solidGrid = buildSolidGrid(tiles);
   for (let col = 3; col < cols - 3; col += 1) {
     for (let row = 3; row < rows - 3; row += 1) {
       if (!isScenicRiverTile(col, row, floor)) continue;
-      // Bridge tiles are dirt road tiles crossing the river — walkable! All other water tiles are solid!
-      const isBridge = tiles[row][col] === WorldTileKind.Dirt;
+      const isBridge = tiles[row][col] === WorldTileKind.Dirt || tiles[row][col] === WorldTileKind.Stone;
       if (!isBridge) {
         solidGrid[row][col] = true;
       }

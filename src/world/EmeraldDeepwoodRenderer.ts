@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { DEEPWOOD_ATLAS_KEYS } from '../assets/EmeraldDeepwoodManifest';
 import { HAVENFALL_ATLAS_KEYS } from '../assets/Wave2HavenfallManifest';
+import { WAVE4_ASSET_KEYS } from '../assets/Wave4SettlementManifest';
 import { computeYDepth, DEPTH, TILE_SIZE } from '../config/constants';
 import { DEEPWOOD_CREEK_BOUNDS } from '../config/emeraldDeepwoodLayout';
 import type { WorldMapData } from './WorldMapGenerator';
@@ -258,6 +259,122 @@ function renderAncientRuins(scene: Phaser.Scene, out: Phaser.GameObjects.GameObj
   placeSprite(scene, 38.2, 12.2, P, 'oak_large_1', yDepth(13.2 * TILE_SIZE, 1.5), 1, out);
 }
 
+function renderDeepwoodFantasyMagic(scene: Phaser.Scene, out: Phaser.GameObjects.GameObject[]): void {
+  const K = WAVE4_ASSET_KEYS;
+  const ck = DEEPWOOD_CREEK_BOUNDS;
+
+  // 1. Glowing Rotating Arcane Circle beneath the Ancient Ruins Sanctuary (32, 16)
+  const circle = scene.add
+    .graphics()
+    .setPosition(32.5 * TILE_SIZE, 16.5 * TILE_SIZE)
+    .setDepth(DEPTH.floor + 2.1)
+    .setBlendMode(Phaser.BlendModes.ADD);
+  circle.lineStyle(2, 0x38bdf8, 0.52).strokeCircle(0, 0, 72);
+  circle.lineStyle(1.5, 0xfef08a, 0.42).strokeCircle(0, 0, 56);
+  for (let i = 0; i < 6; i += 1) {
+    const a = (i * Math.PI) / 3;
+    circle.fillStyle(0xbae6fd, 0.78).fillCircle(Math.cos(a) * 64, Math.sin(a) * 64, 2.5);
+  }
+  scene.tweens.add({ targets: circle, angle: 360, duration: 30000, repeat: -1, ease: 'Linear' });
+  out.push(circle);
+
+  // 2. Towering Aether Crystal Spires flanking Crystal Creek & Ancient Ruins
+  if (scene.textures.exists(K.aetherCrystal)) {
+    const crystals: ReadonlyArray<readonly [number, number, number]> = [
+      [ck.x1 - 1.4, ck.y1 + 0.5, 1.0],
+      [ck.x2 + 1.8, ck.y1 + 1.0, 0.92],
+      [ck.x2 + 1.5, ck.bridgeY2 + 1.2, 0.88],
+      [25.5, 16.2, 0.95],
+      [38.8, 16.2, 0.95],
+    ];
+    for (const [cx, cy, sc] of crystals) {
+      const px = (cx + 0.5) * TILE_SIZE;
+      const py = (cy + 0.5) * TILE_SIZE;
+      const glow = scene.add
+        .circle(px, py - 8, 26 * sc, 0x38bdf8, 0.2)
+        .setDepth(DEPTH.floor + 2.2)
+        .setBlendMode(Phaser.BlendModes.ADD);
+      const sp = scene.add
+        .image(px, py + 6, K.aetherCrystal)
+        .setOrigin(0.5, 0.8)
+        .setScale(sc)
+        .setDepth(yDepth(py + 6, 0.4));
+      out.push(glow, sp);
+    }
+  }
+
+  // 3. Colossal Sacred World-Tree in the heart of Ancient Woods (14.5, 19)
+  if (scene.textures.exists(K.sacredWorldTree)) {
+    const tx = 14.5 * TILE_SIZE;
+    const ty = 19.2 * TILE_SIZE;
+    const aura = scene.add
+      .circle(tx, ty - 16, 62, 0x6ee7b7, 0.16)
+      .setDepth(DEPTH.floor + 2.2)
+      .setBlendMode(Phaser.BlendModes.ADD);
+    const tree = scene.add
+      .image(tx, ty + 8, K.sacredWorldTree)
+      .setOrigin(0.5, 0.78)
+      .setScale(1.3)
+      .setDepth(yDepth(ty + 8, 0.5));
+    out.push(aura, tree);
+  }
+
+  // 4. Hovering Arcane Monoliths flanking the Ruins Sanctuary & Forest Entrance
+  if (scene.textures.exists(K.arcaneObelisk)) {
+    const obs: ReadonlyArray<readonly [number, number]> = [[28, 19.5], [36, 19.5], [29, 53], [35, 53]];
+    for (const [ox, oy] of obs) {
+      const px = (ox + 0.5) * TILE_SIZE;
+      const py = (oy + 0.5) * TILE_SIZE;
+      const ob = scene.add
+        .image(px, py, K.arcaneObelisk)
+        .setOrigin(0.5, 0.78)
+        .setScale(0.9)
+        .setDepth(yDepth(py, 0.3));
+      scene.tweens.add({ targets: ob, y: py - 5, duration: 1800, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+      out.push(ob);
+    }
+  }
+
+  // 5. Diagonal Anime Sunbeams (God-Rays) & Drifting Mana Wisps
+  const rays: ReadonlyArray<readonly [number, number]> = [[32, 16], [15, 20], [32, 42], [48, 36]];
+  for (let i = 0; i < rays.length; i += 1) {
+    const [rx, ry] = rays[i];
+    const ray = scene.add
+      .rectangle((rx + 0.5) * TILE_SIZE, (ry + 0.5) * TILE_SIZE - 30, 44, 210, 0xfef9c3, 0.06)
+      .setAngle(24)
+      .setDepth(DEPTH.vfx + 0.6)
+      .setBlendMode(Phaser.BlendModes.ADD);
+    scene.tweens.add({
+      targets: ray,
+      alpha: { from: 0.03, to: 0.085 },
+      duration: 2800 + i * 350,
+      yoyo: true,
+      repeat: -1,
+      ease: 'Sine.easeInOut',
+    });
+    out.push(ray);
+  }
+  for (let i = 0; i < 14; i += 1) {
+    const wx = (10 + ((i * 17) % 44)) * TILE_SIZE;
+    const wy = (12 + ((i * 13) % 44)) * TILE_SIZE;
+    const wisp = scene.add
+      .circle(wx, wy, 2.4, i % 2 === 0 ? 0x7dd3fc : 0xfef08a, 0.85)
+      .setDepth(DEPTH.vfx + 1)
+      .setBlendMode(Phaser.BlendModes.ADD);
+    scene.tweens.add({
+      targets: wisp,
+      x: wx + (i % 2 === 0 ? 44 : -44),
+      y: wy - 28,
+      alpha: { from: 0.3, to: 0.95 },
+      duration: 3200 + (i % 4) * 600,
+      yoyo: true,
+      repeat: -1,
+      ease: 'Sine.easeInOut',
+    });
+    out.push(wisp);
+  }
+}
+
 /**
  * Renders Emerald Deepwood's 6 handcrafted open-world forest areas using cohesive real bitmap pixel art
  * at strict integer scales (1x for 32px native, 2x for 16px native) with dynamic Y-depth sorting.
@@ -274,4 +391,5 @@ export function renderEmeraldDeepwood(
   renderCrystalCreek(scene, out);
   renderAbandonedCamp(scene, out);
   renderAncientRuins(scene, out);
+  renderDeepwoodFantasyMagic(scene, out);
 }

@@ -18,6 +18,9 @@ export const WAVE4_ASSET_KEYS = {
   gateArchway: 'w4_gate_archway',
   shrineAltar: 'w4_shrine_altar',
   lanternPost: 'w4_lantern_post',
+  aetherCrystal: 'w4_aether_crystal',
+  sacredWorldTree: 'w4_sacred_world_tree',
+  arcaneObelisk: 'w4_arcane_obelisk',
 } as const;
 
 const WAVE4_IMAGES: ReadonlyArray<readonly [string, string]> = [
@@ -38,6 +41,9 @@ const WAVE4_IMAGES: ReadonlyArray<readonly [string, string]> = [
   [WAVE4_ASSET_KEYS.gateArchway, 'assets/generated/gate_archway.png'],
   [WAVE4_ASSET_KEYS.shrineAltar, 'assets/generated/shrine_altar.png'],
   [WAVE4_ASSET_KEYS.lanternPost, 'assets/generated/lantern_post.png'],
+  [WAVE4_ASSET_KEYS.aetherCrystal, 'assets/generated/aether_crystal_spire.png'],
+  [WAVE4_ASSET_KEYS.sacredWorldTree, 'assets/generated/sacred_world_tree.png'],
+  [WAVE4_ASSET_KEYS.arcaneObelisk, 'assets/generated/arcane_rune_obelisk.png'],
 ];
 
 export function preloadWave4SettlementAssets(scene: Phaser.Scene): void {
