@@ -11,9 +11,11 @@
 - [x] **Phase 0 (P0)** — Safe checkpoint (`7bef813`), 6 Must-Fix bug fixes, 6 oversized modules refactored (`a04fef8`).
 - [x] **AS-001 & AS-001-FIX-01** — Post-P0 Verification & GameScene Cleanup Lifecycle Fix (8/8 browser smoke tests, 18/18 unit tests).
 - [x] **AS-002 & AS-002.1** — Free Asset Discovery, Licensing Audit & Wave 1 Manifest (`488f969`).
-- [x] **AS-003 — Wave 1 Asset Acquisition, Processing & Integration**
-  - Acquired 6/6 official Wave 1 packages into gitignored `RawAssets/itchio/`, verified SHA-256 & `B-01` `LICENSE.txt`.
-  - Selectively imported 26 runtime assets (**2.44 MB** total, ≤ 6.5 MB budget) into `public/assets/external/` with full provenance (`wave1_provenance.json`).
-  - Integrated `Wave1AssetManifest.ts` (runtime codec detection), `AmbientAudioController.ts` (graceful `BgmSynth` fallback), subtle Town/Field ambient VFX, and isolated `?preview=wave1` (`AssetPreviewScene.ts`).
-  - Verified: `typecheck` PASS, `test` 20/20 PASS, `build` PASS (`dist/` 4.77 MB), production preview smoke tests PASS (0 console errors, 0 failed local requests).
-- [ ] **AS-004 (Next)** — Awaiting developer review of `docs/ASSET_IMPORT_REPORT.md` & `?preview=wave1` visual preview.
+- [x] **AS-003** — Wave 1 Asset Acquisition, Processing & Integration (`9042f90`, 26 runtime assets, 2.44 MB payload).
+- [x] **AS-004 — Living Environment & Ambient Experience System**
+  - Created data-driven `environmentProfiles.ts` (`havenfall`, `emerald_deepwood`, `dungeon_arena`) & reusable `AmbientVfxManager.ts` (pooled ambient particles, Wave 1 weather overlays with fade-in, `disabled/low/medium/high` density, idempotent cleanup).
+  - Upgraded `AmbientAudioController.ts` (450ms crossfade, separate BGM & Ambient volume channels, duplicate guard, `BgmSynth` fallback).
+  - Extended existing `AudioManager` settings store (`aether_spire_settings_v1`) + Pause Settings UI (`SaoOverlays.ts`) for Ambient Volume & Ambient VFX Density.
+  - Fixed `AssetPreviewScene.ts` label spacing overlap.
+  - Verified: `typecheck` PASS, **23/23 unit tests PASS** (4 suites), `build` PASS, **6/6 production browser smoke tests PASS** (0 console errors, 0 failed local requests).
+- [ ] **AS-005 (Next)** — Awaiting developer review before proceeding.

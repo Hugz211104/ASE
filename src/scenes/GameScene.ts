@@ -17,6 +17,7 @@ import { Player } from '../entities/Player';
 import { InventorySystem } from '../items/InventorySystem';
 import { rollEnemyDrops, rollGearItem } from '../items/ItemGenerator';
 import { LootDropManager } from '../items/LootDropManager';
+import { AmbientVfxManager } from '../world/AmbientVfxManager';
 import { WeatherSystem } from '../world/WeatherSystem';
 import { ZoneManager } from '../world/ZoneManager';
 
@@ -29,8 +30,8 @@ export class GameScene extends Phaser.Scene {
   private teleport!: TeleportChannel;
   private atmosphere!: AmbientAtmosphere;
   private weather!: WeatherSystem;
+  private ambientVfx!: AmbientVfxManager;
   private ambientAudio!: AmbientAudioController;
-  private readonly wave1AmbientSprites: Phaser.GameObjects.Sprite[] = [];
   private hitstopPaused = false;
   private cleanedUp = false;
   private leavingToTitle = false;
@@ -89,6 +90,7 @@ export class GameScene extends Phaser.Scene {
     });
     this.atmosphere = new AmbientAtmosphere(this);
     this.weather = new WeatherSystem(this, this.vfx);
+    this.ambientVfx = new AmbientVfxManager(this);
     this.ambientAudio = new AmbientAudioController(this);
     this.zones.maxUnlockedFloor = InventorySystem.maxUnlockedFloor;
     this.zones.dualBladesUnlocked = InventorySystem.dualBladesUnlocked;
@@ -123,7 +125,8 @@ export class GameScene extends Phaser.Scene {
     this.zones.attach(this.player, {
       onZoneClear: () => {
         this.loot.clear();
-        this.clearWave1AmbientSprites();
+        this.ambientVfx.clearAmbientActors();
+        this.ambientVfx.clearWeatherOverlay();
       },
       onZoneChanged: (zone, floor, env, worldW, worldH) => {
         InventorySystem.currentFloor = floor;
@@ -132,8 +135,8 @@ export class GameScene extends Phaser.Scene {
         else if (zone === 'BOSS_ARENA') this.atmosphere.setPalette(0xff4d6d, 0xfacc15);
         else this.atmosphere.setPalette(bCfg.ambientA, bCfg.ambientB);
         this.weather.configure(env, zone, worldW, worldH);
-        this.ambientAudio.setZoneAudio(zone);
-        this.spawnWave1AmbientSprites(zone, env.biomeId, worldW, worldH);
+        const profile = this.ambientVfx.configure(zone, env, worldW, worldH);
+        this.ambientAudio.applyProfile(profile, zone);
         SaveSystem.saveSnapshot(InventorySystem.toSnapshot());
         this.syncPlayerFromInventory(false);
       },
@@ -270,29 +273,8 @@ export class GameScene extends Phaser.Scene {
     this.loot.update(dt, this.player);
     this.atmosphere.update(dt);
     this.weather.update(dt, this.player, this.zones.getEnemies());
-    this.ambientAudio.syncVolumes();
-  }
-
-  private clearWave1AmbientSprites(): void {
-    for (const sp of this.wave1AmbientSprites) {
-      if (sp.active) sp.destroy();
-    }
-    this.wave1AmbientSprites.length = 0;
-  }
-
-  private spawnWave1AmbientSprites(zone: string, biomeId: string, worldW: number, worldH: number): void {
-    this.clearWave1AmbientSprites();
-    if (zone === 'BOSS_ARENA') return;
-    const key = zone === 'TOWN' ? 'w1_env_fireflies' : biomeId === 'emerald_forest' ? 'w1_env_leaves' : 'w1_env_pollen';
-    if (!this.textures.exists(key) || !this.anims.exists(key)) return;
-    const count = zone === 'TOWN' ? 4 : 6;
-    for (let i = 0; i < count; i += 1) {
-      const x = Phaser.Math.Between(120, Math.max(160, worldW - 120));
-      const y = Phaser.Math.Between(120, Math.max(160, worldH - 120));
-      const sp = this.add.sprite(x, y, key).setDepth(DEPTH.vfx - 2).setAlpha(0.55);
-      sp.play(key);
-      this.wave1AmbientSprites.push(sp);
-    }
+    this.ambientVfx.update(dt);
+    this.ambientAudio.update(dt);
   }
 
   private cleanup(): void {
@@ -304,7 +286,7 @@ export class GameScene extends Phaser.Scene {
     EventBus.off('inventory:changed', this.onInventoryChanged);
     BgmSynth.stop();
     this.ambientAudio?.destroy();
-    this.clearWave1AmbientSprites();
+    this.ambientVfx?.destroy();
     this.physics?.world?.resume();
     this.hitstopPaused = false;
     this.weather?.destroy();

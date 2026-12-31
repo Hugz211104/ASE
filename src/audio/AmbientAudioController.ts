@@ -1,34 +1,52 @@
 import type Phaser from 'phaser';
 import { WAVE1_AUDIO_TRACKS } from '../assets/Wave1AssetManifest';
 import type { ZoneId } from '../config/constants';
+import type { EnvironmentProfile } from '../config/environmentProfiles';
 import { AudioManager } from './AudioManager';
 import { BgmSynth } from './BgmSynth';
 
+const FADE_DURATION_MS = 450;
+
 /**
- * Plays Wave 1 external BGM & ambient loops with runtime codec fallback to BgmSynth.
- * Respects AudioManager.isMuted, AudioManager.bgmVolume, autoplay unlock, and avoids duplicates.
+ * Plays Wave 1 external BGM & ambient loops with smooth crossfades and BgmSynth fallback.
+ * Respects AudioManager.isMuted, bgmVolume, ambientVolume, autoplay unlock, and prevents duplicates.
  */
 export class AmbientAudioController {
   private bgmSound?: Phaser.Sound.BaseSound;
   private bgmKey = '';
   private bgmBaseVol = 0.3;
+  private bgmFadeRatio = 1;
+
   private ambSound?: Phaser.Sound.BaseSound;
   private ambKey = '';
   private ambBaseVol = 0.16;
+  private ambFadeRatio = 1;
+
   private paused = false;
+  private destroyed = false;
+  private unsubSettings?: () => void;
 
-  constructor(private readonly scene: Phaser.Scene) {}
+  constructor(private readonly scene: Phaser.Scene) {
+    this.unsubSettings = AudioManager.onSettingsChange(() => {
+      if (!this.destroyed) this.syncVolumes();
+    });
+  }
 
-  private getVolumeFor(base: number): number {
+  get currentBgmKey(): string { return this.bgmKey; }
+  get currentAmbienceKey(): string { return this.ambKey; }
+
+  private getTargetVol(base: number, channel: 'bgm' | 'ambient', fadeRatio: number): number {
     if (AudioManager.isMuted || this.paused) return 0;
-    return Math.max(0, Math.min(1, base * AudioManager.bgmVolume));
+    const userVol = channel === 'bgm' ? AudioManager.bgmVolume : AudioManager.ambientVolume;
+    return Math.max(0, Math.min(1, base * userVol * fadeRatio));
   }
 
   private findBaseVol(key: string, fallback: number): number {
     return WAVE1_AUDIO_TRACKS.find((t) => t.key === key)?.defaultVolume ?? fallback;
   }
 
-  setZoneAudio(zone: ZoneId): void {
+  applyProfile(profile: EnvironmentProfile, zone: ZoneId): void {
+    if (this.destroyed) return;
     if (zone === 'BOSS_ARENA') {
       this.stopAll();
       BgmSynth.setMode('BOSS');
@@ -36,13 +54,14 @@ export class AmbientAudioController {
       return;
     }
 
-    const desiredBgm = zone === 'TOWN' ? 'w1_bgm_havenfall' : 'w1_bgm_deepwood';
-    const desiredAmb = zone === 'TOWN' ? 'w1_amb_hearth' : '';
+    const desiredBgm = profile.musicTrack ?? '';
+    const desiredAmb = profile.ambienceTrack ?? '';
 
-    const hasExternalBgm = this.playBgmIfCached(desiredBgm);
+    const hasExternalBgm = desiredBgm ? this.playBgmIfCached(desiredBgm) : false;
     if (hasExternalBgm) {
       BgmSynth.stop();
     } else {
+      this.stopBgm();
       BgmSynth.setMode('DUNGEON');
       BgmSynth.setPaused(false);
     }
@@ -54,6 +73,20 @@ export class AmbientAudioController {
     }
   }
 
+  setZoneAudio(zone: ZoneId): void {
+    const fallbackProfile: EnvironmentProfile = {
+      id: zone === 'TOWN' ? 'havenfall' : zone === 'BOSS_ARENA' ? 'dungeon_arena' : 'emerald_deepwood',
+      label: zone,
+      ambientVfx: [],
+      nightAmbientVfx: [],
+      weatherEffects: {},
+      musicTrack: zone === 'TOWN' ? 'w1_bgm_havenfall' : zone === 'FIELD' ? 'w1_bgm_deepwood' : undefined,
+      ambienceTrack: zone === 'TOWN' ? 'w1_amb_hearth' : undefined,
+      particleDensity: 1,
+    };
+    this.applyProfile(fallbackProfile, zone);
+  }
+
   private playBgmIfCached(key: string): boolean {
     if (!this.scene.cache?.audio?.exists(key)) return false;
     if (this.bgmKey === key && this.bgmSound?.isPlaying) {
@@ -63,7 +96,11 @@ export class AmbientAudioController {
     this.stopBgm();
     try {
       this.bgmBaseVol = this.findBaseVol(key, 0.3);
-      const snd = this.scene.sound.add(key, { loop: true, volume: this.getVolumeFor(this.bgmBaseVol) });
+      this.bgmFadeRatio = 0.05;
+      const snd = this.scene.sound.add(key, {
+        loop: true,
+        volume: this.getTargetVol(this.bgmBaseVol, 'bgm', this.bgmFadeRatio),
+      });
       snd.play();
       this.bgmSound = snd;
       this.bgmKey = key;
@@ -82,7 +119,11 @@ export class AmbientAudioController {
     this.stopAmbience();
     try {
       this.ambBaseVol = this.findBaseVol(key, 0.16);
-      const snd = this.scene.sound.add(key, { loop: true, volume: this.getVolumeFor(this.ambBaseVol) });
+      this.ambFadeRatio = 0.05;
+      const snd = this.scene.sound.add(key, {
+        loop: true,
+        volume: this.getTargetVol(this.ambBaseVol, 'ambient', this.ambFadeRatio),
+      });
       snd.play();
       this.ambSound = snd;
       this.ambKey = key;
@@ -92,14 +133,30 @@ export class AmbientAudioController {
     }
   }
 
+  update(deltaMs: number): void {
+    if (this.destroyed) return;
+    let changed = false;
+    if (this.bgmSound && this.bgmFadeRatio < 1) {
+      this.bgmFadeRatio = Math.min(1, this.bgmFadeRatio + deltaMs / FADE_DURATION_MS);
+      changed = true;
+    }
+    if (this.ambSound && this.ambFadeRatio < 1) {
+      this.ambFadeRatio = Math.min(1, this.ambFadeRatio + deltaMs / FADE_DURATION_MS);
+      changed = true;
+    }
+    if (changed) this.syncVolumes();
+  }
+
   syncVolumes(): void {
-    const bgmVol = this.getVolumeFor(this.bgmBaseVol);
-    const ambVol = this.getVolumeFor(this.ambBaseVol);
     if (this.bgmSound && 'setVolume' in this.bgmSound) {
-      (this.bgmSound as Phaser.Sound.WebAudioSound).setVolume(bgmVol);
+      (this.bgmSound as Phaser.Sound.WebAudioSound).setVolume(
+        this.getTargetVol(this.bgmBaseVol, 'bgm', this.bgmFadeRatio),
+      );
     }
     if (this.ambSound && 'setVolume' in this.ambSound) {
-      (this.ambSound as Phaser.Sound.WebAudioSound).setVolume(ambVol);
+      (this.ambSound as Phaser.Sound.WebAudioSound).setVolume(
+        this.getTargetVol(this.ambBaseVol, 'ambient', this.ambFadeRatio),
+      );
     }
   }
 
@@ -132,6 +189,10 @@ export class AmbientAudioController {
   }
 
   destroy(): void {
+    if (this.destroyed) return;
+    this.destroyed = true;
+    this.unsubSettings?.();
+    this.unsubSettings = undefined;
     this.stopAll();
   }
 }

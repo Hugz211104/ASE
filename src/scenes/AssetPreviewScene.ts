@@ -34,13 +34,13 @@ export class AssetPreviewScene extends Phaser.Scene {
     this.add.text(12, 8, 'AETHER SPIRE — WAVE 1 ASSET PREVIEW (AS-003)', styleTitle).setResolution(2);
     this.add.text(12, 23, '1x Native 32x32 (Cainos) | 2x Integer 16x16 (Stealthix / aamatniekss) | Animated Weather & Ambient FX (B-01/C-01)', styleSub).setResolution(2);
 
-    // Row 1: Environment tilesets (Cainos 32x32 native vs Stealthix/aamatniekss 16x16 @ 2x)
+    // Row 1: Environment tilesets (evenly spaced 5 columns across 640px, zero label overlap)
     const envShowcase: Array<{ key: string; label: string; x: number; y: number; scale: number; cropW: number; cropH: number }> = [
-      { key: 'w1_cainos_grass', label: 'A-01 Cainos Grass (32px 1x)', x: 14, y: 48, scale: 0.5, cropW: 256, cropH: 160 },
-      { key: 'w1_cainos_stone', label: 'A-01 Cainos Stone (32px 1x)', x: 152, y: 48, scale: 0.5, cropW: 256, cropH: 160 },
-      { key: 'w1_stealthix_spring', label: 'A-02 Stealthix Spring (16px 2x)', x: 290, y: 48, scale: 0.5, cropW: 256, cropH: 160 },
-      { key: 'w1_aamat_tiles', label: 'A-03 aamatniekss Forest (16px 2x)', x: 430, y: 48, scale: 0.85, cropW: 128, cropH: 96 },
-      { key: 'w1_aamat_deco', label: 'A-03 Forest Props (16px 2x)', x: 545, y: 48, scale: 0.35, cropW: 256, cropH: 256 },
+      { key: 'w1_cainos_grass', label: 'A-01 Grass (32px 1x)', x: 12, y: 48, scale: 0.45, cropW: 256, cropH: 170 },
+      { key: 'w1_cainos_stone', label: 'A-01 Stone (32px 1x)', x: 138, y: 48, scale: 0.45, cropW: 256, cropH: 170 },
+      { key: 'w1_stealthix_spring', label: 'A-02 Spring (16px 2x)', x: 264, y: 48, scale: 0.45, cropW: 256, cropH: 170 },
+      { key: 'w1_aamat_tiles', label: 'A-03 Forest (16px 2x)', x: 390, y: 48, scale: 0.8, cropW: 128, cropH: 96 },
+      { key: 'w1_aamat_deco', label: 'A-03 Props (16px 2x)', x: 516, y: 48, scale: 0.38, cropW: 256, cropH: 200 },
     ];
 
     for (const item of envShowcase) {

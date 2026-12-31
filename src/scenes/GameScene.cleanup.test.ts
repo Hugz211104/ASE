@@ -52,6 +52,7 @@ vi.mock('../items/InventorySystem', () => ({
 }));
 vi.mock('../items/ItemGenerator', () => ({ rollEnemyDrops: vi.fn(), rollGearItem: vi.fn() }));
 vi.mock('../items/LootDropManager', () => ({ LootDropManager: class {} }));
+vi.mock('../world/AmbientVfxManager', () => ({ AmbientVfxManager: class { destroy = vi.fn(); clearAmbientActors = vi.fn(); clearWeatherOverlay = vi.fn(); } }));
 vi.mock('../world/WeatherSystem', () => ({ WeatherSystem: class {} }));
 vi.mock('../world/ZoneManager', () => ({ ZoneManager: class {} }));
 

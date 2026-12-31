@@ -1,3 +1,4 @@
+import type { ParticleDensityLevel } from '../config/environmentProfiles';
 import type { WeaponType } from '../items/ItemTypes';
 
 /**
@@ -15,6 +16,10 @@ class SaoAudioManager {
   private gamePaused = false;
   private sfxVol = 0.8;
   private bgmVol = 0.8;
+  private ambientVol = 0.7;
+  private _ambientVfxEnabled = true;
+  private _particleDensity: ParticleDensityLevel = 'medium';
+  private readonly settingsListeners = new Set<() => void>();
 
   constructor() {
     this.loadSettings();
@@ -23,24 +28,59 @@ class SaoAudioManager {
   get isMuted(): boolean { return this.muted; }
   get sfxVolume(): number { return this.sfxVol; }
   get bgmVolume(): number { return this.bgmVol; }
+  get ambientVolume(): number { return this.ambientVol; }
+  get ambientVfxEnabled(): boolean { return this._ambientVfxEnabled; }
+  get particleDensity(): ParticleDensityLevel { return this._particleDensity; }
+
+  onSettingsChange(fn: () => void): () => void {
+    this.settingsListeners.add(fn);
+    return () => { this.settingsListeners.delete(fn); };
+  }
+
+  private notifySettings(): void {
+    for (const fn of this.settingsListeners) fn();
+  }
 
   private loadSettings(): void {
     try {
       const raw = typeof window !== 'undefined' ? window.localStorage.getItem(SETTINGS_KEY) : null;
       if (!raw) return;
-      const p = JSON.parse(raw) as { sfxVol?: number; bgmVol?: number; muted?: boolean };
+      const p = JSON.parse(raw) as {
+        sfxVol?: number;
+        bgmVol?: number;
+        ambientVol?: number;
+        muted?: boolean;
+        ambientVfxEnabled?: boolean;
+        particleDensity?: ParticleDensityLevel;
+      };
       if (typeof p.sfxVol === 'number') this.sfxVol = Math.max(0, Math.min(1, p.sfxVol));
       if (typeof p.bgmVol === 'number') this.bgmVol = Math.max(0, Math.min(1, p.bgmVol));
+      if (typeof p.ambientVol === 'number') this.ambientVol = Math.max(0, Math.min(1, p.ambientVol));
       if (typeof p.muted === 'boolean') this.muted = p.muted;
+      if (typeof p.ambientVfxEnabled === 'boolean') this._ambientVfxEnabled = p.ambientVfxEnabled;
+      if (p.particleDensity && ['disabled', 'low', 'medium', 'high'].includes(p.particleDensity)) {
+        this._particleDensity = p.particleDensity;
+      }
     } catch { /* ignore */ }
   }
 
   private saveSettings(): void {
     try {
       if (typeof window !== 'undefined') {
-        window.localStorage.setItem(SETTINGS_KEY, JSON.stringify({ sfxVol: this.sfxVol, bgmVol: this.bgmVol, muted: this.muted }));
+        window.localStorage.setItem(
+          SETTINGS_KEY,
+          JSON.stringify({
+            sfxVol: this.sfxVol,
+            bgmVol: this.bgmVol,
+            ambientVol: this.ambientVol,
+            muted: this.muted,
+            ambientVfxEnabled: this._ambientVfxEnabled,
+            particleDensity: this._particleDensity,
+          }),
+        );
       }
     } catch { /* ignore */ }
+    this.notifySettings();
   }
 
   setSfxVolume(v: number): void {
@@ -53,6 +93,30 @@ class SaoAudioManager {
   setBgmVolume(v: number): void {
     this.bgmVol = Math.max(0, Math.min(1, Math.round(v * 10) / 10));
     this.saveSettings();
+  }
+
+  setAmbientVolume(v: number): void {
+    this.ambientVol = Math.max(0, Math.min(1, Math.round(v * 10) / 10));
+    this.saveSettings();
+  }
+
+  setAmbientVfxEnabled(enabled: boolean): void {
+    this._ambientVfxEnabled = enabled;
+    this.saveSettings();
+  }
+
+  setParticleDensity(level: ParticleDensityLevel): void {
+    this._particleDensity = level;
+    this._ambientVfxEnabled = level !== 'disabled';
+    this.saveSettings();
+  }
+
+  cycleParticleDensity(): ParticleDensityLevel {
+    const order: readonly ParticleDensityLevel[] = ['disabled', 'low', 'medium', 'high'];
+    const idx = order.indexOf(this._ambientVfxEnabled ? this._particleDensity : 'disabled');
+    const next = order[(idx + 1) % order.length];
+    this.setParticleDensity(next);
+    return next;
   }
 
   getAudioNodes(): { ctx: AudioContext; master: GainNode } | null {
