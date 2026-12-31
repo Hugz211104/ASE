@@ -352,7 +352,7 @@ export class SaoHud {
     }
     const cls = getHeroClass(InventorySystem.heroClass);
     if (this.avatarImg.getAttribute('src') !== cls.portraitUrl) this.avatarImg.setAttribute('src', cls.portraitUrl);
-    this.nameSpan.textContent = `${s.playerName} • ${cls.nameVi}`;
+    this.nameSpan.textContent = cls.nameVi.toUpperCase();
     this.lvBadge.textContent = String(InventorySystem.level);
 
     const hpRatio = Math.max(0, Math.min(1, s.hp / Math.max(1, s.maxHp)));
