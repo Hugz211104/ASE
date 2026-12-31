@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { BALANCE } from './balance';
 import { ALL_WEAPON_TYPES } from './weaponsConfig';
 import {
   ALL_HERO_CLASS_IDS,
@@ -8,11 +9,16 @@ import {
 } from './heroClasses';
 
 describe('heroClasses (12 Locked Weapon Classes & Skill Trees)', () => {
-  it('defines exactly 12 unique hero classes matching all 12 weapon types', () => {
+  it('defines exactly 12 unique hero classes matching all 12 weapon types and uniform player hitbox', () => {
     expect(ALL_HERO_CLASS_IDS.length).toBe(12);
+    expect(BALANCE.player.hitboxWidth).toBe(20);
+    expect(BALANCE.player.hitboxHeight).toBe(16);
+    expect(BALANCE.player.hitboxOffsetX).toBe(-10);
+    expect(BALANCE.player.hitboxOffsetY).toBe(0);
     for (const wt of ALL_WEAPON_TYPES) {
       expect(HERO_CLASSES[wt]).toBeDefined();
       expect(HERO_CLASSES[wt].id).toBe(wt);
+      expect(HERO_CLASSES[wt].portraitUrl).toBe(`assets/wave4/classes/hero_${wt}.png`);
     }
   });
 
