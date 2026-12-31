@@ -3,8 +3,9 @@ import { AudioManager } from '../audio/AudioManager';
 import { BgmSynth } from '../audio/BgmSynth';
 import { SCENE_KEYS, type ZoneId } from '../config/constants';
 import { BIOME_CONFIGS, TIME_CONFIGS, WEATHER_CONFIGS, type EnvironmentState } from '../config/environmentConfig';
-import { EventBus, type BossStatsPayload, type ComboHitPayload, type MinimapUpdatePayload, type PlayerStatsPayload } from '../core/EventBus';
+import { EventBus, type BossStatsPayload, type ComboHitPayload, type MinimapUpdatePayload, type PlayerStatsPayload, type WeaponStrikePayload } from '../core/EventBus';
 import { I18n, t } from '../core/I18n';
+import { InventorySystem } from '../items/InventorySystem';
 import { BlacksmithOverlay } from '../ui/BlacksmithOverlay';
 import { FloorSelectOverlay } from '../ui/FloorSelectOverlay';
 import { InventoryOverlay } from '../ui/InventoryOverlay';
@@ -13,6 +14,7 @@ import { SaoHud } from '../ui/SaoHud';
 import { SaoOverlays } from '../ui/SaoOverlays';
 import { getUiLayer } from '../ui/UiDom';
 import { WorldEventOverlay } from '../ui/WorldEventOverlay';
+import { WorldMapOverlay } from '../ui/WorldMapOverlay';
 import { WorldMinimap } from '../ui/WorldMinimap';
 import { WorldManager } from '../world/WorldManager';
 
@@ -21,7 +23,9 @@ export class UIScene extends Phaser.Scene {
   private toastEl!: HTMLDivElement;
   private controlsEl!: HTMLDivElement;
   private clockEl!: HTMLDivElement;
+  private worldMapBtnEl!: HTMLButtonElement;
   private worldEventOverlay!: WorldEventOverlay;
+  private worldMapOverlay!: WorldMapOverlay;
   private unsubClockTick?: () => void;
   private saoHud!: SaoHud;
   private overlays!: SaoOverlays;
@@ -30,10 +34,23 @@ export class UIScene extends Phaser.Scene {
   private floorSelectOverlay!: FloorSelectOverlay;
   private mobileControls!: MobileControls;
   private toastTimer?: number;
+  private lastWheelSwapMs = 0;
   private lastZonePayload?: { zone: ZoneId; floor: number; biomeName: string; env: EnvironmentState };
 
   private readonly onTabPrevent = (e: KeyboardEvent): void => {
     if (e.key === 'Tab') { e.preventDefault(); this.toggleModal('inventory'); }
+  };
+
+  private readonly onWheelSwapWeapons = (e: WheelEvent): void => {
+    if (Math.abs(e.deltaY) < 4) return;
+    if (this.anyModalOpen() || this.overlays.isPaused || this.overlays.isGameOver) return;
+    const now = performance.now();
+    if (now - this.lastWheelSwapMs < 180) return;
+    if (InventorySystem.swapWeaponHands()) {
+      this.lastWheelSwapMs = now;
+      AudioManager.playUiClick();
+      this.saoHud.triggerWeaponStrike({ hand: 'both', isFinisher: false });
+    }
   };
 
   constructor() { super(SCENE_KEYS.ui); }
@@ -45,6 +62,7 @@ export class UIScene extends Phaser.Scene {
     this.inventoryOverlay = new InventoryOverlay(this, () => this.toggleModal('inventory', false));
     this.blacksmithOverlay = new BlacksmithOverlay(this, () => this.toggleModal('blacksmith', false));
     this.floorSelectOverlay = new FloorSelectOverlay(this, () => this.toggleModal('floor', false));
+    this.worldMapOverlay = new WorldMapOverlay(this, () => this.toggleModal('worldmap', false));
     this.overlays = new SaoOverlays(
       this,
       () => this.togglePause(false),
@@ -60,6 +78,7 @@ export class UIScene extends Phaser.Scene {
 
     this.controlsEl = document.createElement('div');
     this.controlsEl.className = 'as-controls-bar';
+    this.controlsEl.style.display = 'none';
     this.controlsEl.textContent = t('hud.controls');
 
     this.toastEl = document.createElement('div');
@@ -74,13 +93,21 @@ export class UIScene extends Phaser.Scene {
       if (this.clockEl) this.clockEl.textContent = WorldManager.clock.getHudLabel();
     });
 
-    layer.append(this.controlsEl, this.toastEl, this.clockEl);
+    this.worldMapBtnEl = document.createElement('button');
+    this.worldMapBtnEl.className = 'as-wmap-btn';
+    this.worldMapBtnEl.style.cssText = 'position:fixed;top:34px;left:50%;transform:translateX(-50%);z-index:45;pointer-events:auto;padding:2px 8px;font-size:10px;border-radius:3px;';
+    this.worldMapBtnEl.textContent = '🗺 BẢN ĐỒ [N]';
+    this.worldMapBtnEl.addEventListener('click', this.handleOpenWorldMap);
+
+    layer.append(this.controlsEl, this.toastEl, this.clockEl, this.worldMapBtnEl);
     this.worldEventOverlay = new WorldEventOverlay();
 
     window.addEventListener('keydown', this.onTabPrevent);
+    window.addEventListener('wheel', this.onWheelSwapWeapons, { passive: true });
     this.input.keyboard?.on('keydown-ESC', this.handleEscKey, this);
     this.input.keyboard?.on('keydown-I', this.handleInvKey, this);
     this.input.keyboard?.on('keydown-K', this.handleSkillsKey, this);
+    this.input.keyboard?.on('keydown-N', this.handleWorldMapKey, this);
     this.input.keyboard?.on('keydown-M', this.handleMuteKey, this);
     this.input.keyboard?.on('keydown', this.unlockAudio, this);
     this.input.on('pointerdown', this.unlockAudio, this);
@@ -90,11 +117,13 @@ export class UIScene extends Phaser.Scene {
     EventBus.on('player:stats', this.handlePlayerStats, this);
     EventBus.on('boss:stats', this.handleBossStats, this);
     EventBus.on('combat:combo', this.handleComboHit, this);
+    EventBus.on('combat:weapon_strike', this.handleWeaponStrike, this);
     EventBus.on('floor:cleared', this.handleFloorCleared, this);
     EventBus.on('player:died', this.handlePlayerDied, this);
     EventBus.on('ui:open_inventory', this.handleOpenInv, this);
     EventBus.on('ui:open_blacksmith', this.handleOpenSmith, this);
     EventBus.on('ui:open_floor_select', this.handleOpenFloor, this);
+    EventBus.on('ui:open_world_map', this.handleOpenWorldMap, this);
     EventBus.on('inventory:changed', this.handleInventoryChanged, this);
     EventBus.on('lang:changed', this.handleLangChanged, this);
     EventBus.on('ui:toast', this.handleToastEvent, this);
@@ -139,6 +168,11 @@ export class UIScene extends Phaser.Scene {
   private handleOpenInv(): void { this.toggleModal('inventory', true); }
   private handleOpenSmith(): void { this.toggleModal('blacksmith', true); }
   private handleOpenFloor(): void { this.toggleModal('floor', true); }
+  private handleOpenWorldMap = (): void => { this.toggleModal('worldmap', true); };
+  private handleWorldMapKey(): void {
+    if (this.overlays.isGameOver) return;
+    this.toggleModal('worldmap');
+  }
   private handleInventoryChanged(): void {
     this.saoHud.refreshWeaponBadge();
     this.mobileControls.refreshSkills();
@@ -146,6 +180,7 @@ export class UIScene extends Phaser.Scene {
     this.blacksmithOverlay.refreshIfOpen();
   }
   private handleComboHit(p: ComboHitPayload): void { this.saoHud.showCombo(p); }
+  private handleWeaponStrike(p: WeaponStrikePayload): void { this.saoHud.triggerWeaponStrike(p); }
 
   private handleLangChanged(): void {
     this.controlsEl.textContent = t('hud.controls');
@@ -160,13 +195,14 @@ export class UIScene extends Phaser.Scene {
   }
 
   private anyModalOpen(): boolean {
-    return this.inventoryOverlay.isOpen || this.blacksmithOverlay.isOpen || this.floorSelectOverlay.isOpen;
+    return this.inventoryOverlay.isOpen || this.blacksmithOverlay.isOpen || this.floorSelectOverlay.isOpen || this.worldMapOverlay.isOpen;
   }
 
   private closeAllModals(): void {
     this.inventoryOverlay.hide();
     this.blacksmithOverlay.hide();
     this.floorSelectOverlay.hide();
+    this.worldMapOverlay.hide();
   }
 
   private handleEscKey(): void {
@@ -175,16 +211,24 @@ export class UIScene extends Phaser.Scene {
     this.togglePause(!this.overlays.isPaused);
   }
 
-  private toggleModal(which: 'inventory' | 'blacksmith' | 'floor', force?: boolean): void {
+  private toggleModal(which: 'inventory' | 'blacksmith' | 'floor' | 'worldmap', force?: boolean): void {
     if (this.overlays.isGameOver) return;
-    const isOpenNow = which === 'inventory' ? this.inventoryOverlay.isOpen : which === 'blacksmith' ? this.blacksmithOverlay.isOpen : this.floorSelectOverlay.isOpen;
+    const isOpenNow =
+      which === 'inventory'
+        ? this.inventoryOverlay.isOpen
+        : which === 'blacksmith'
+          ? this.blacksmithOverlay.isOpen
+          : which === 'floor'
+            ? this.floorSelectOverlay.isOpen
+            : this.worldMapOverlay.isOpen;
     const show = force ?? !isOpenNow;
     if (show) {
       this.overlays.hidePause();
       this.closeAllModals();
       if (which === 'inventory') this.inventoryOverlay.show();
       else if (which === 'blacksmith') this.blacksmithOverlay.show();
-      else this.floorSelectOverlay.show();
+      else if (which === 'floor') this.floorSelectOverlay.show();
+      else this.worldMapOverlay.show();
       this.setGamePaused(true);
     } else {
       this.closeAllModals();
@@ -262,9 +306,11 @@ export class UIScene extends Phaser.Scene {
 
   private cleanup(): void {
     window.removeEventListener('keydown', this.onTabPrevent);
+    window.removeEventListener('wheel', this.onWheelSwapWeapons);
     this.input.keyboard?.off('keydown-ESC', this.handleEscKey, this);
     this.input.keyboard?.off('keydown-I', this.handleInvKey, this);
     this.input.keyboard?.off('keydown-K', this.handleSkillsKey, this);
+    this.input.keyboard?.off('keydown-N', this.handleWorldMapKey, this);
     this.input.keyboard?.off('keydown-M', this.handleMuteKey, this);
     this.input.keyboard?.off('keydown', this.unlockAudio, this);
     this.input.off('pointerdown', this.unlockAudio, this);
@@ -274,11 +320,13 @@ export class UIScene extends Phaser.Scene {
     EventBus.off('player:stats', this.handlePlayerStats, this);
     EventBus.off('boss:stats', this.handleBossStats, this);
     EventBus.off('combat:combo', this.handleComboHit, this);
+    EventBus.off('combat:weapon_strike', this.handleWeaponStrike, this);
     EventBus.off('floor:cleared', this.handleFloorCleared, this);
     EventBus.off('player:died', this.handlePlayerDied, this);
     EventBus.off('ui:open_inventory', this.handleOpenInv, this);
     EventBus.off('ui:open_blacksmith', this.handleOpenSmith, this);
     EventBus.off('ui:open_floor_select', this.handleOpenFloor, this);
+    EventBus.off('ui:open_world_map', this.handleOpenWorldMap, this);
     EventBus.off('inventory:changed', this.handleInventoryChanged, this);
     EventBus.off('lang:changed', this.handleLangChanged, this);
     EventBus.off('ui:toast', this.handleToastEvent, this);
@@ -290,7 +338,10 @@ export class UIScene extends Phaser.Scene {
     this.controlsEl.remove();
     this.toastEl.remove();
     this.clockEl?.remove();
+    this.worldMapBtnEl?.removeEventListener('click', this.handleOpenWorldMap);
+    this.worldMapBtnEl?.remove();
     this.worldEventOverlay?.destroy();
+    this.worldMapOverlay?.destroy();
     this.mobileControls.destroy();
     this.inventoryOverlay.destroy(); this.blacksmithOverlay.destroy(); this.floorSelectOverlay.destroy();
     this.minimap.destroy(); this.saoHud.destroy(); this.overlays.destroy();

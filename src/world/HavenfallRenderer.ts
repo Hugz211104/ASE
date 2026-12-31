@@ -9,6 +9,7 @@ import {
   HAVENFALL_STALLS,
 } from '../config/havenfallLayout';
 import { WORLD_CONFIG } from '../config/worldConfig';
+import { renderHavenfallLifePass } from './HavenfallLifePass';
 
 const H = HAVENFALL_ATLAS_KEYS.hyptosis;
 const A = HAVENFALL_ATLAS_KEYS.ansimuz;
@@ -268,26 +269,51 @@ function renderMarketStallsAndPlaza(scene: Phaser.Scene, out: Phaser.GameObjects
   addContactShadow(scene, 17.5 * TILE_SIZE, 9.0 * TILE_SIZE - 2, 26, 10, out);
   placePixelSprite(scene, 17.5 * TILE_SIZE, 9.0 * TILE_SIZE, H, 'statue', computeYDepth(9.0 * TILE_SIZE, TOWN_WORLD_H), 1, out);
 
-  // D. Market Street — varied stalls & rich merchant supply clusters with contact shadows
+  // Medieval Waystone Shrine framing the East Teleport Gate so the rune portal feels grounded
+  const tg = WORLD_CONFIG.town.teleportGate;
+  const tgx = Math.round((tg.tx + 0.5) * TILE_SIZE);
+  const tgy = Math.round((tg.ty + 0.95) * TILE_SIZE);
+  const plinth = scene.add.graphics().setDepth(DEPTH.landmark - 0.5);
+  plinth.fillStyle(0x1e293b, 0.35).fillEllipse(tgx, tgy - 6, 60, 20);
+  plinth.fillStyle(0x475569, 1).fillEllipse(tgx, tgy - 10, 52, 18);
+  plinth.fillStyle(0x64748b, 1).fillEllipse(tgx, tgy - 12, 46, 14);
+  plinth.lineStyle(2, 0x334155, 1).strokeEllipse(tgx, tgy - 12, 46, 14);
+  // Carved rune border ring etched into stone slab
+  plinth.lineStyle(1, 0x38bdf8, 0.45).strokeEllipse(tgx, tgy - 12, 34, 10);
+  // Flanking low stone waystone obelisks
+  const drawObelisk = (ox: number): void => {
+    plinth.fillStyle(0x0f172a, 0.32).fillEllipse(ox, tgy - 8, 16, 6);
+    plinth.fillStyle(0x475569, 1).fillRect(ox - 5, tgy - 42, 10, 32);
+    plinth.fillStyle(0x64748b, 1).fillRect(ox - 4, tgy - 44, 8, 28);
+    plinth.fillStyle(0x94a3b8, 1).fillRect(ox - 3, tgy - 44, 4, 24);
+    plinth.fillStyle(0x38bdf8, 0.72).fillRect(ox - 1, tgy - 34, 2, 10);
+  };
+  drawObelisk(tgx - 28);
+  drawObelisk(tgx + 28);
+  out.push(plinth);
+  registerGlow(scene, tgx, tgy - 18, 42, 0x38bdf8, 0.24, out);
+
+  // D. Market Street — varied stalls & tidy merchant supplies (clean customer frontage, no sliced crate_2stack)
   HAVENFALL_STALLS.forEach((s, idx) => {
     const cx = (s.tx + s.w / 2) * TILE_SIZE;
     const by = (s.ty + 1.0) * TILE_SIZE;
     if (idx === 0 || idx === 3) {
       addContactShadow(scene, cx, by - 3, 60, 14, out);
       placePixelSprite(scene, cx, by, H, 'market_stall', computeYDepth(by, TOWN_WORLD_H), 1, out);
-      const bx = cx + (s.tx < 15 ? 40 : -40);
+      // Place supply barrel neatly on the outer flank so the central customer lane stays open
+      const bx = cx + (s.tx < 15 ? -40 : 40);
       addContactShadow(scene, bx, by - 2, 22, 8, out);
       placePixelSprite(scene, bx, by, H, 'barrel', computeYDepth(by, TOWN_WORLD_H), 1, out);
     } else if (idx === 1) {
-      addContactShadow(scene, cx - 16, by - 2, 24, 9, out);
-      addContactShadow(scene, cx + 16, by - 2, 24, 9, out);
-      placePixelSprite(scene, cx - 16, by, H, 'apple_bin', computeYDepth(by, TOWN_WORLD_H), 1, out);
-      placePixelSprite(scene, cx + 16, by, H, 'crate_single', computeYDepth(by, TOWN_WORLD_H), 1, out);
+      addContactShadow(scene, cx - 18, by - 2, 24, 9, out);
+      addContactShadow(scene, cx + 18, by - 2, 24, 9, out);
+      placePixelSprite(scene, cx - 18, by, H, 'apple_bin', computeYDepth(by, TOWN_WORLD_H), 1, out);
+      placePixelSprite(scene, cx + 18, by, H, 'crate_single', computeYDepth(by, TOWN_WORLD_H), 1, out);
     } else {
-      addContactShadow(scene, cx - 16, by - 2, 24, 9, out);
-      addContactShadow(scene, cx + 16, by - 2, 24, 9, out);
-      placePixelSprite(scene, cx - 16, by, H, 'crate_2stack', computeYDepth(by, TOWN_WORLD_H), 1, out);
-      placePixelSprite(scene, cx + 16, by, H, 'gold_bin', computeYDepth(by, TOWN_WORLD_H), 1, out);
+      addContactShadow(scene, cx - 18, by - 2, 24, 9, out);
+      addContactShadow(scene, cx + 18, by - 2, 24, 9, out);
+      placePixelSprite(scene, cx - 18, by, H, 'crate_single', computeYDepth(by, TOWN_WORLD_H), 1, out);
+      placePixelSprite(scene, cx + 18, by, H, 'gold_bin', computeYDepth(by, TOWN_WORLD_H), 1, out);
     }
   });
   addContactShadow(scene, 12.2 * TILE_SIZE, 22.4 * TILE_SIZE - 2, 24, 9, out);
@@ -412,5 +438,6 @@ export function renderHavenfallDistricts(
   renderDistrictBuildings(scene, out);
   renderMarketStallsAndPlaza(scene, out);
   renderRealTreesAndWildlife(scene, out);
+  renderHavenfallLifePass(scene, out);
   updateHavenfallLighting(out, 'day');
 }

@@ -89,7 +89,7 @@ export class FloorSelectOverlay {
     this.root.innerHTML = `
       <div class="as-modal" style="width:700px;max-width:94vw">
         <div class="as-modal-hdr">
-          <div class="as-modal-title">${escHtml(t('floor.title'))}</div>
+          <div class="as-modal-title">${escHtml(isVi ? 'THÁP HẦM NGỤC (100 TẦNG)' : '100-FLOOR DUNGEON SPIRE')}</div>
           <button class="as-close-x" data-act="close" title="${escHtml(t('inv.close'))}"></button>
         </div>
         <div class="as-card" style="margin-bottom:10px">
@@ -122,6 +122,7 @@ export class FloorSelectOverlay {
           zone: 'FIELD',
           floor,
           spawnKey: 'south',
+          layer: 'dungeon',
           envOverride: this.buildEnvOverride(),
         });
       });

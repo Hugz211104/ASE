@@ -104,32 +104,6 @@ export function spawnCrimsonLanceRings(
   }
 }
 
-export function spawnSlashTipSparks(
-  scene: Phaser.Scene,
-  track: TrackTweenFn,
-  x: number,
-  y: number,
-  angleRad: number,
-  range: number,
-  color: number,
-  count: number,
-): void {
-  for (let i = 0; i < count; i += 1) {
-    const ang = angleRad + Phaser.Math.FloatBetween(-0.85, 0.85);
-    const r = range * Phaser.Math.FloatBetween(0.7, 0.96);
-    const sx = x + Math.cos(ang) * r;
-    const sy = y + Math.sin(ang) * r;
-    const dot = scene.add.rectangle(sx, sy, 3, 2, i % 2 === 0 ? 0xffffff : color).setDepth(DEPTH.vfx).setRotation(ang);
-    track(dot, {
-      x: sx + Math.cos(ang) * Phaser.Math.FloatBetween(10, 24),
-      y: sy + Math.sin(ang) * Phaser.Math.FloatBetween(10, 24),
-      alpha: 0,
-      duration: Phaser.Math.Between(140, 220),
-      ease: 'Quad.Out',
-    });
-  }
-}
-
 interface AmbientDot {
   rect: Phaser.GameObjects.Rectangle;
   vx: number;

@@ -34,16 +34,18 @@ describe('AS-010 WorldEventScheduler', () => {
 
     const outA = schedA.scheduleForWindow(600, stateA, makeCtx(777));
     const outB = schedB.scheduleForWindow(600, stateB, makeCtx(777));
-    expect(outA).toHaveLength(1);
+    const deepwoodFirst = outA.filter((e) => e.regionId === REGION_IDS.emeraldDeepwood);
+    expect(deepwoodFirst).toHaveLength(1);
     expect(outA).toEqual(outB);
 
-    // Fill active cap (maxActivePerRegion = 2) -> 3rd attempt must schedule 0 events
+    // Fill active cap (maxActivePerRegion = 2) on emerald_deepwood -> 3rd attempt must schedule 0 in that region
     stateA.instances.push(...outA);
     const second = schedA.scheduleForWindow(720, stateA, makeCtx(777));
-    expect(second).toHaveLength(1);
+    const deepwoodSecond = second.filter((e) => e.regionId === REGION_IDS.emeraldDeepwood);
+    expect(deepwoodSecond).toHaveLength(1);
     stateA.instances.push(...second);
     const third = schedA.scheduleForWindow(840, stateA, makeCtx(777));
-    expect(third).toHaveLength(0);
+    expect(third.filter((e) => e.regionId === REGION_IDS.emeraldDeepwood)).toHaveLength(0);
 
     // Cooldown enforcement: if all definitions are on cooldown, nothing schedules
     const coolState = {

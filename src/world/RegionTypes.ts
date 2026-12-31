@@ -4,9 +4,18 @@ import type { BiomeId } from '../config/environmentConfig';
 export const REGION_IDS = {
   havenfall: 'havenfall',
   emeraldDeepwood: 'emerald_deepwood',
+  whisperingGlade: 'whispering_glade',
+  brambleRidge: 'bramble_ridge',
+  timberbrook: 'timberbrook',
+  amberMeadows: 'amber_meadows',
+  stonebrookCrossing: 'stonebrook_crossing',
+  ironFoothills: 'iron_foothills',
+  kingsCauseway: 'kings_causeway',
+  ironhaven: 'ironhaven',
+  // Legacy aliases kept for backwards-compatible save/event lookups
+  wolfHollow: 'whispering_glade',
+  orcSteppes: 'iron_foothills',
 } as const;
-
-export type KnownRegionId = (typeof REGION_IDS)[keyof typeof REGION_IDS];
 
 export interface RegionEntryPoint {
   readonly id: string;

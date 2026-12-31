@@ -5,6 +5,7 @@ import { WORLD_CONFIG, type CampConfig } from '../config/worldConfig';
 import { generateEmeraldDeepwoodMap } from './EmeraldDeepwoodGenerator';
 import { generateFieldMap } from './FieldMazeGenerator';
 import { buildSolidGrid, carveLine, carveRect, collectPathCoords, makeGrid } from './MapGridUtils';
+import { getSettlementStyle } from './WorldLayerRules';
 
 export { pickWalkableGoblinTile } from './MapGridUtils';
 
@@ -116,13 +117,109 @@ function generateBossArena(biomeId: BiomeId): WorldMapData {
   };
 }
 
+function generateTimberbrook(): WorldMapData {
+  const cols = 30;
+  const rows = 24;
+  const tiles = makeGrid(cols, rows, WorldTileKind.Grass);
+  carveRect(tiles, 0, 0, cols - 1, 0, WorldTileKind.Wall);
+  carveRect(tiles, 0, rows - 1, cols - 1, rows - 1, WorldTileKind.Wall);
+  carveRect(tiles, 0, 0, 0, rows - 1, WorldTileKind.Wall);
+  carveRect(tiles, cols - 1, 0, cols - 1, rows - 1, WorldTileKind.Wall);
+
+  // Open North & South rustic dirt roads passing straight through the timber village!
+  carveRect(tiles, 14, 0, 16, rows - 1, WorldTileKind.Dirt);
+  // Central dirt campfire clearing (NOT stone plaza!)
+  carveRect(tiles, 11, 9, 19, 15, WorldTileKind.Dirt);
+  carveRect(tiles, 5, 11, 25, 13, WorldTileKind.Dirt);
+  carveRect(tiles, 6, 7, 14, 8, WorldTileKind.Dirt);
+  carveRect(tiles, 16, 7, 24, 8, WorldTileKind.Dirt);
+
+  const solidGrid = buildSolidGrid(tiles);
+  // Solid building footprints matching Timberbrook's wooden cottages & towers
+  for (const [bx, by, bw, bh] of [
+    [4, 3, 3, 3], [22, 3, 4, 3], [3, 10, 3, 3], [4, 17, 3, 3], [23, 17, 3, 3],
+    [11, 2, 2, 2], [17, 2, 2, 2],
+  ]) {
+    for (let dy = 0; dy < bh; dy += 1) {
+      for (let dx = 0; dx < bw; dx += 1) solidGrid[by + dy][bx + dx] = true;
+    }
+  }
+  return {
+    mapId: `timberbrook_${Date.now()}`,
+    zone: 'TOWN',
+    cols,
+    rows,
+    tiles,
+    solidGrid,
+    biomeIndex: 0,
+    biomeId: 'emerald_forest',
+    pathCoords: collectPathCoords(tiles),
+    camps: [],
+    shrineSpots: [],
+    oreSpots: [],
+    herbSpots: [],
+    chestSpots: [],
+  };
+}
+
+function generateIronhavenCitadel(): WorldMapData {
+  // Grand Royal City: 38x30 (significantly larger than both villages!)
+  const cols = 38;
+  const rows = 30;
+  const tiles = makeGrid(cols, rows, WorldTileKind.Grass);
+  carveRect(tiles, 0, 0, cols - 1, 0, WorldTileKind.Wall);
+  carveRect(tiles, 0, rows - 1, cols - 1, rows - 1, WorldTileKind.Wall);
+  carveRect(tiles, 0, 0, 0, rows - 1, WorldTileKind.Wall);
+  carveRect(tiles, cols - 1, 0, cols - 1, rows - 1, WorldTileKind.Wall);
+
+  // Grand double-wide royal cobblestone boulevard & central citadel plaza
+  carveRect(tiles, 17, 8, 21, rows - 1, WorldTileKind.Stone);
+  carveRect(tiles, 11, 10, 27, 20, WorldTileKind.Stone);
+  carveRect(tiles, 5, 14, 33, 16, WorldTileKind.Stone);
+  carveRect(tiles, 6, 22, 32, 24, WorldTileKind.Dirt);
+
+  const solidGrid = buildSolidGrid(tiles);
+  for (const [bx, by, bw, bh] of [
+    [15, 2, 8, 6], [6, 4, 5, 6], [27, 4, 5, 6],
+    [12, 5, 2, 3], [24, 5, 2, 3], [14, 25, 2, 3], [22, 25, 2, 3],
+    [5, 15, 3, 3], [5, 21, 3, 3], [30, 15, 3, 3], [30, 21, 3, 3],
+  ]) {
+    for (let dy = 0; dy < bh; dy += 1) {
+      for (let dx = 0; dx < bw; dx += 1) {
+        if (by + dy < rows && bx + dx < cols) solidGrid[by + dy][bx + dx] = true;
+      }
+    }
+  }
+  return {
+    mapId: `ironhaven_citadel_${Date.now()}`,
+    zone: 'TOWN',
+    cols,
+    rows,
+    tiles,
+    solidGrid,
+    biomeIndex: 0,
+    biomeId: 'emerald_forest',
+    pathCoords: collectPathCoords(tiles),
+    camps: [],
+    shrineSpots: [],
+    oreSpots: [],
+    herbSpots: [],
+    chestSpots: [],
+  };
+}
+
 export function generateWorldMap(
   zone: ZoneId,
   floor: number,
   biomeId: BiomeId = 'emerald_forest',
   customSeed?: number,
 ): WorldMapData {
-  if (zone === 'TOWN') return generateTown();
+  if (zone === 'TOWN') {
+    const style = getSettlementStyle(floor);
+    if (style === 'grand_city') return generateIronhavenCitadel();
+    if (style === 'wood_village') return generateTimberbrook();
+    return generateTown();
+  }
   if (zone === 'FIELD') {
     if (floor === 1 && biomeId === 'emerald_forest') {
       return generateEmeraldDeepwoodMap(floor, customSeed ?? 6001);

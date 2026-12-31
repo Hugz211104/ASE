@@ -29,6 +29,21 @@ export function isWeaponSlot(slot: EquipSlot): boolean {
   return slot === 'mainHand' || slot === 'offHand';
 }
 
+/**
+ * Pure helper scaling loot rarity weights with dungeon/world floor:
+ * higher floors steadily lower Common share and boost Rare, Epic, and Legendary odds.
+ */
+export function computeFloorRarityWeights(base: Record<Rarity, number>, floor: number): Record<Rarity, number> {
+  const f = Math.max(1, Math.floor(floor));
+  const extra = f - 1;
+  return {
+    common: Math.max(14, base.common * Math.pow(0.91, extra)),
+    rare: base.rare * (1 + extra * 0.14),
+    epic: base.epic * (1 + extra * 0.24),
+    legendary: (base.legendary ?? 0) * (1 + extra * 0.35),
+  };
+}
+
 function rollRarity(weights: Record<Rarity, number>, magicFindPct = 0): Rarity {
   const mf = 1 + Math.min(0.45, Math.max(0, magicFindPct));
   const wCommon = weights.common;
@@ -179,7 +194,9 @@ export function rollGearItem(
   magicFindPct = 0,
 ): GearItem {
   const safeFloor = Math.max(1, floor);
-  const rarity = forcedRarity ?? rollRarity({ common: 60, rare: 28, epic: 9, legendary: 3 }, magicFindPct);
+  const rarity =
+    forcedRarity ??
+    rollRarity(computeFloorRarityWeights({ common: 60, rare: 28, epic: 9, legendary: 3 }, safeFloor), magicFindPct);
   const slot: EquipSlot = forcedSlot ?? rollRandomSlot();
 
   const stats = rollSubStatsForSlot(slot, rarity, safeFloor);
@@ -266,8 +283,9 @@ export function rollEnemyDrops(
     materials.push({ id: 'healing_herb', qty: 1 });
   }
 
-  const gearChance = Math.min(0.65, table.gearChance * (1 + Math.min(0.35, magicFindPct) * 0.4));
-  const gear = Math.random() < gearChance ? rollGearItem(floor, rollRarity(table.weights, magicFindPct), undefined, undefined, magicFindPct) : undefined;
+  const gearChance = Math.min(0.75, table.gearChance * (1 + Math.min(0.35, magicFindPct) * 0.4 + Math.max(0, floor - 1) * 0.03));
+  const floorWeights = computeFloorRarityWeights(table.weights, floor);
+  const gear = Math.random() < gearChance ? rollGearItem(floor, rollRarity(floorWeights, magicFindPct), undefined, undefined, magicFindPct) : undefined;
   const runeChance = kind === 'elite' ? 0.25 : kind === 'shield' ? 0.05 : 0.02;
   const rune = Math.random() < runeChance * (1 + Math.min(0.35, magicFindPct) * 0.4) ? pick(ALL_RUNE_IDS) : undefined;
 

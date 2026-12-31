@@ -37,7 +37,12 @@ export function validateEventDefinitions(
     if (!d.id || seen.has(d.id)) errors.push(`Duplicate or empty event definition id "${d.id}".`);
     seen.add(d.id);
     if (!VALID_TYPES.has(d.type)) errors.push(`Invalid event type "${d.type}" on "${d.id}".`);
-    if (!registry.get(d.regionId)) errors.push(`Event "${d.id}" references unknown region "${d.regionId}".`);
+    const region = registry.get(d.regionId);
+    if (!region) {
+      errors.push(`Event "${d.id}" references unknown region "${d.regionId}".`);
+    } else if (region.zone === 'BOSS_ARENA') {
+      errors.push(`Event "${d.id}" must target an overworld region, not dungeon "${d.regionId}".`);
+    }
     if (!Number.isInteger(d.schedule.durationMinutes) || d.schedule.durationMinutes <= 0) {
       errors.push(`Event "${d.id}" durationMinutes must be > 0.`);
     }

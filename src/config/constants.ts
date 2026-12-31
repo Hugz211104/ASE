@@ -1,15 +1,10 @@
 export const GAME_WIDTH = 640;
 export const GAME_HEIGHT = 360;
 export const TILE_SIZE = 32;
-
-export const TOWN_COLS = 30;
-export const TOWN_ROWS = 24;
-export const FIELD_COLS = 64;
-export const FIELD_ROWS = 64;
-export const BOSS_COLS = 24;
-export const BOSS_ROWS = 18;
+export const MAX_DUNGEON_FLOOR = 100;
 
 export type ZoneId = 'TOWN' | 'FIELD' | 'BOSS_ARENA';
+export type WorldLayer = 'overworld' | 'dungeon';
 
 export const enum WorldTileKind {
   Grass = 0,

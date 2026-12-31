@@ -97,7 +97,6 @@ export class AssetPreviewScene extends Phaser.Scene {
       this.scene.start(SCENE_KEYS.title);
     });
 
-    // Keep unused import lint happy while exposing count in header
     this.add.text(440, 8, `Loaded Env:${WAVE1_ENV_TEXTURES.length} FX:${WAVE1_AMBIENT_SHEETS.length}`, styleSub).setResolution(2);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.activeAudio?.stop();

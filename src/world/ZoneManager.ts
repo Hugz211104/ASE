@@ -3,7 +3,7 @@ import { AudioManager } from '../audio/AudioManager';
 import { BgmSynth } from '../audio/BgmSynth';
 import type { CombatSystem } from '../combat/CombatSystem';
 import type { VfxManager } from '../combat/VfxManager';
-import { DEPTH, TEXTURE_KEYS, TILE_SIZE, type EnemyKind, type ZoneId } from '../config/constants';
+import { DEPTH, TEXTURE_KEYS, TILE_SIZE, type EnemyKind, type WorldLayer, type ZoneId } from '../config/constants';
 import { ENEMY_BALANCE, getEnemyAtkScale, getEnemyHpScale } from '../config/enemyBalance';
 import { BIOME_CONFIGS, rollRandomEnvironment, type EnvironmentState } from '../config/environmentConfig';
 import { WORLD_CONFIG } from '../config/worldConfig';
@@ -16,7 +16,18 @@ import { BlacksmithNpc, HealingFountain, WorldPortal, type WorldInteractable } f
 import type { Player } from '../entities/Player';
 import { TownScheduleNpc } from '../entities/TownScheduleNpc';
 import { CampSpawner } from './CampSpawner';
+import { DungeonTrapManager } from './DungeonTrapManager';
 import { HarvestManager, type HarvestKind } from './HarvestManager';
+import {
+  clampDungeonFloor,
+  getOverworldFieldPortals,
+  getOverworldZoneTitle,
+  getSettlementStyle,
+  getTownRoadPortals,
+  isDungeonZone,
+  isOverworldZone,
+  resolveWorldLayer,
+} from './WorldLayerRules';
 import { dayPhaseToEnvironmentTime } from './WorldClock';
 import { WorldManager } from './WorldManager';
 import { generateWorldMap, type WorldMapData } from './WorldMapGenerator';
@@ -40,6 +51,7 @@ export interface ZoneCallbacks {
 export class ZoneManager {
   zone: ZoneId = 'TOWN';
   floor = 1;
+  activeLayer: WorldLayer = 'overworld';
   maxUnlockedFloor = 1;
   dualBladesUnlocked = false;
   totalKills = 0;
@@ -54,6 +66,7 @@ export class ZoneManager {
   private camps?: CampSpawner;
   private harvest?: HarvestManager;
   private fieldEvents?: FieldEventsManager;
+  private traps?: DungeonTrapManager;
   private interactables: WorldInteractable[] = [];
   private boss?: EnemyBase;
   private bossGroup: Phaser.Physics.Arcade.Group;
@@ -126,11 +139,12 @@ export class ZoneManager {
     spawnKey: 'center' | 'north' | 'south' = 'center',
     withFade = true,
     envOverride?: Partial<EnvironmentState>,
+    explicitLayer?: WorldLayer,
   ): void {
     if (!withFade) {
       this.cancelPendingFade();
       this.scene.cameras?.main?.resetFX();
-      this.buildZoneNow(zone, floor, spawnKey, envOverride);
+      this.buildZoneNow(zone, floor, spawnKey, envOverride, explicitLayer);
       return;
     }
     if (this.transitioning) return;
@@ -139,7 +153,7 @@ export class ZoneManager {
     const onDone = (): void => {
       this.pendingFadeCb = undefined;
       if (!this.scene.sys.isActive()) { this.transitioning = false; return; }
-      this.buildZoneNow(zone, floor, spawnKey, envOverride);
+      this.buildZoneNow(zone, floor, spawnKey, envOverride, explicitLayer);
       this.transitioning = false;
       cam.fadeIn(170, 7, 10, 18);
     };
@@ -156,6 +170,7 @@ export class ZoneManager {
     this.camps?.destroy(); this.camps = undefined;
     this.harvest?.destroy(); this.harvest = undefined;
     this.fieldEvents?.destroy(); this.fieldEvents = undefined;
+    this.traps?.destroy(); this.traps = undefined;
     for (const i of this.interactables) i.destroy();
     this.interactables = [];
     this.boss?.destroy(); this.boss = undefined;
@@ -172,9 +187,11 @@ export class ZoneManager {
     floor: number,
     spawnKey: 'center' | 'north' | 'south',
     envOverride?: Partial<EnvironmentState>,
+    explicitLayer?: WorldLayer,
   ): void {
     this.clearZone();
     this.zone = zone; this.floor = Math.max(1, floor);
+    this.activeLayer = resolveWorldLayer(zone, this.floor, explicitLayer);
     this.bossTriggered = false; this.bossCleared = false;
     const clockTimeOfDay = dayPhaseToEnvironmentTime(WorldManager.clock.getCurrentPhase());
     const regionCtx = WorldManager.enterZone(zone, this.floor);
@@ -213,18 +230,30 @@ export class ZoneManager {
     let spawnX = worldW / 2; let spawnY = worldH / 2; let biomeName = 'SAFE TOWN';
     if (zone === 'TOWN') {
       const town = WORLD_CONFIG.town;
-      const sp = spawnKey === 'north' ? town.spawnFromNorth : town.spawnCenter;
-      spawnX = (sp.tx + 0.5) * TILE_SIZE; spawnY = (sp.ty + 0.5) * TILE_SIZE;
+      const style = getSettlementStyle(this.floor);
+      const isCity = style === 'grand_city';
+      const cx = isCity ? 19 : town.spawnCenter.tx;
+      const sy = spawnKey === 'north' ? 3 : spawnKey === 'south' ? this.map.rows - 3 : (isCity ? 17 : town.spawnCenter.ty);
+      spawnX = (cx + 0.5) * TILE_SIZE; spawnY = (sy + 0.5) * TILE_SIZE;
       WorldManager.npcSchedules.reconcileAllForClock(WorldManager.clock.getMinuteOfDay(), true);
+      const btx = isCity ? 12 : town.blacksmith.tx;
+      const bty = isCity ? 15 : town.blacksmith.ty;
       this.interactables.push(
-        new HealingFountain(this.scene, town.fountain.tx, town.fountain.ty),
-        new BlacksmithNpc(this.scene, town.blacksmith.tx, town.blacksmith.ty, town.blacksmith.anvilTx, town.blacksmith.anvilTy, () => EventBus.emit('ui:open_blacksmith', {})),
-        new TownScheduleNpc(this.scene, 'npc_guild_receptionist'),
-        new TownScheduleNpc(this.scene, 'npc_innkeeper'),
-        new TownScheduleNpc(this.scene, 'npc_town_guard'),
-        new WorldPortal(this.scene, town.teleportGate.tx, town.teleportGate.ty, t('portal.floor_select'), 0x38bdf8, () => EventBus.emit('ui:open_floor_select', {})),
-        new WorldPortal(this.scene, 15, town.northExit.ty, t('portal.to_field', { floor: this.floor }), 0x86efac, () => this.loadZone('FIELD', this.floor, 'south'), true, true),
+        new HealingFountain(this.scene, isCity ? 19 : town.fountain.tx, isCity ? 15 : town.fountain.ty),
+        new BlacksmithNpc(this.scene, btx, bty, btx + 1, bty, () => EventBus.emit('ui:open_blacksmith', {})),
+        new WorldPortal(this.scene, isCity ? 26 : town.teleportGate.tx, isCity ? 15 : town.teleportGate.ty, 'Tháp Hầm Ngục (100 Tầng)', 0x38bdf8, () => EventBus.emit('ui:open_floor_select', {})),
       );
+      if (style === 'walled_town') {
+        this.interactables.push(
+          new TownScheduleNpc(this.scene, 'npc_guild_receptionist'),
+          new TownScheduleNpc(this.scene, 'npc_innkeeper'),
+          new TownScheduleNpc(this.scene, 'npc_town_guard'),
+        );
+      }
+      const roads = getTownRoadPortals(this.floor);
+      if (roads.north) { const r = roads.north; this.interactables.push(new WorldPortal(this.scene, cx, 1, r.label, r.tint, () => this.loadZone(r.zone, r.floor, r.spawnKey, true, undefined, r.layer), true, true)); }
+      if (roads.south) { const r = roads.south; this.interactables.push(new WorldPortal(this.scene, cx, this.map.rows - 2, r.label, r.tint, () => this.loadZone(r.zone, r.floor, r.spawnKey, true, undefined, r.layer), true, true)); }
+      biomeName = getOverworldZoneTitle('TOWN', this.floor);
       BgmSynth.setMode('DUNGEON');
       this.callbacks?.onEnterTown();
     } else if (zone === 'FIELD') {
@@ -267,21 +296,31 @@ export class ZoneManager {
           return regionOpened || (this.callbacks?.isChestOpened(this.floor, tx, ty) ?? false);
         },
       );
-      this.fieldEvents = new FieldEventsManager(
-        this.scene,
-        this.floor,
-        (gob) => {
-          this.totalKills += 1;
-          this.callbacks?.onGoblinKilled?.(gob);
-        },
-        this.map.shrineSpots,
-        this.map.solidGrid,
-        this.map.pathCoords,
-      );
-      this.interactables.push(
-        new WorldPortal(this.scene, f.southGate.tx, f.southGate.ty, t('portal.to_town'), 0x22d3ee, () => { AudioManager.playPortalEnter(); this.loadZone('TOWN', this.floor, 'north'); }, false, true),
-        new WorldPortal(this.scene, f.northBossGate.tx, f.northBossGate.ty, t('portal.boss_gate', { floor: this.floor }), 0xe63946, () => { AudioManager.playPortalEnter(); this.loadZone('BOSS_ARENA', this.floor, 'south'); }, false, true),
-      );
+      if (isOverworldZone(this.zone, this.floor, this.activeLayer)) {
+        biomeName = getOverworldZoneTitle('FIELD', this.floor);
+        this.fieldEvents = new FieldEventsManager(
+          this.scene,
+          this.floor,
+          (gob) => {
+            this.totalKills += 1;
+            this.callbacks?.onGoblinKilled?.(gob);
+          },
+          this.map.shrineSpots,
+          this.map.solidGrid,
+          this.map.pathCoords,
+        );
+        const route = getOverworldFieldPortals(this.floor);
+        this.interactables.push(
+          new WorldPortal(this.scene, f.southGate.tx, f.southGate.ty, route.south.label, route.south.tint, () => { AudioManager.playPortalEnter(); this.loadZone(route.south.zone, route.south.floor, route.south.spawnKey, true, undefined, route.south.layer); }, false, true),
+          new WorldPortal(this.scene, f.northBossGate.tx, f.northBossGate.ty, route.north.label, route.north.tint, () => { AudioManager.playPortalEnter(); this.loadZone(route.north.zone, route.north.floor, route.north.spawnKey, true, undefined, route.north.layer); }, false, true),
+        );
+      } else {
+        biomeName = `HẦM NGỤC T${this.floor} • ${BIOME_CONFIGS[this.environment.biomeId].nameEn}`;
+        this.interactables.push(
+          new WorldPortal(this.scene, f.southGate.tx, f.southGate.ty, t('portal.to_town'), 0x22d3ee, () => { AudioManager.playPortalEnter(); this.loadZone('TOWN', 1, 'center', true, undefined, 'overworld'); }, false, true),
+          new WorldPortal(this.scene, f.northBossGate.tx, f.northBossGate.ty, t('portal.boss_gate', { floor: this.floor }), 0xe63946, () => { AudioManager.playPortalEnter(); this.loadZone('BOSS_ARENA', this.floor, 'south', true, undefined, 'dungeon'); }, false, true),
+        );
+      }
       BgmSynth.setMode('DUNGEON');
     } else {
       const b = WORLD_CONFIG.bossArena;
@@ -291,6 +330,9 @@ export class ZoneManager {
       this.interactables.push(new WorldPortal(this.scene, 12, b.rows - 2, t('portal.leave_arena'), 0x94a3b8, () => this.loadZone('FIELD', this.floor, 'north'), false, true));
     }
 
+    if (isDungeonZone(this.zone, this.floor, this.activeLayer)) {
+      this.traps = new DungeonTrapManager(this.scene, this.map, this.floor);
+    }
     if (this.player) {
       this.player.setPosition(spawnX, spawnY); this.player.body.reset(spawnX, spawnY);
       this.scene.cameras.main.centerOn(spawnX, spawnY);
@@ -348,7 +390,7 @@ export class ZoneManager {
       this.bossCleared = true; this.totalKills += 1;
       this.vfx.spawnShatter(dead.hitboxCenterX, dead.hitboxCenterY, 36); AudioManager.playShatter(true);
       this.southLockBarrier?.destroy(); this.southLockBarrier = undefined;
-      this.maxUnlockedFloor = Math.max(this.maxUnlockedFloor, this.floor + 1);
+      this.maxUnlockedFloor = Math.max(this.maxUnlockedFloor, clampDungeonFloor(this.floor + 1));
       if (this.floor === 1 && !this.dualBladesUnlocked) {
         this.dualBladesUnlocked = true;
         EventBus.emit('dual_blades:unlocked', {});
@@ -360,7 +402,7 @@ export class ZoneManager {
       dead.destroy(); this.boss = undefined; BgmSynth.setMode('DUNGEON');
       this.interactables.push(
         new WorldPortal(this.scene, b.townPortal.tx, b.townPortal.ty, t('portal.to_town'), 0xf8fafc, () => { AudioManager.playPortalEnter(); this.loadZone('TOWN', this.floor + 1, 'center'); }, false, true),
-        new WorldPortal(this.scene, b.nextFloorPortal.tx, b.nextFloorPortal.ty, t('portal.advance', { floor: this.floor + 1 }), 0x38bdf8, () => { AudioManager.playPortalEnter(); this.loadZone('FIELD', this.floor + 1, 'south'); }, false, true),
+        new WorldPortal(this.scene, b.nextFloorPortal.tx, b.nextFloorPortal.ty, t('portal.advance', { floor: clampDungeonFloor(this.floor + 1) }), 0x38bdf8, () => { AudioManager.playPortalEnter(); this.loadZone('FIELD', clampDungeonFloor(this.floor + 1), 'south', true, undefined, 'dungeon'); }, false, true),
       );
     };
 
@@ -380,7 +422,7 @@ export class ZoneManager {
   }
 
   handleTravel(payload: TravelPayload): void {
-    this.loadZone(payload.zone, payload.floor ?? this.floor, payload.spawnKey ?? 'south', true, payload.envOverride);
+    this.loadZone(payload.zone, payload.floor ?? this.floor, payload.spawnKey ?? 'south', true, payload.envOverride, payload.layer);
   }
 
   update(deltaMs: number, player: Player): void {
@@ -391,6 +433,7 @@ export class ZoneManager {
     this.camps?.update(deltaMs, player, this.combat);
     this.harvest?.update(deltaMs, player);
     this.fieldEvents?.update(deltaMs, player, this.combat, this.vfx);
+    this.traps?.update(deltaMs, player);
     if (this.zone === 'BOSS_ARENA' && !this.bossTriggered && player.hitboxCenterY <= WORLD_CONFIG.bossArena.triggerRow * TILE_SIZE) this.spawnBoss();
     if (this.boss?.alive) this.boss.update(deltaMs, player, this.combat, this.vfx);
     if (this.zone === 'FIELD') {

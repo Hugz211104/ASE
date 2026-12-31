@@ -221,14 +221,19 @@ export class WorldPortal implements WorldInteractable {
     this.radius = WORLD_CONFIG.town.interactRadius;
     this.labelText = label;
 
-    this.sprite = scene.add.sprite(this.x, this.y, TEXTURE_KEYS.portal).setTint(tint).setDepth(DEPTH.landmark);
+    this.sprite = scene.add
+      .sprite(this.x, this.y, TEXTURE_KEYS.portal)
+      .setTint(tint)
+      .setAlpha(0.78)
+      .setScale(0.84)
+      .setDepth(DEPTH.landmark + 0.5);
     this.prompt = makePrompt(scene, this.x, this.y, `[F] ${label}`, '#90e0ef');
     this.objects.push(this.sprite, this.prompt);
   }
 
   update(deltaMs: number, player: Player): void {
-    this.pulseClock += deltaMs * 0.005;
-    const s = 1 + Math.sin(this.pulseClock) * 0.07;
+    this.pulseClock += deltaMs * 0.004;
+    const s = 0.84 + Math.sin(this.pulseClock) * 0.045;
     this.sprite.setScale(s);
     const dist = Math.hypot(player.hitboxCenterX - this.x, player.hitboxCenterY - this.y);
     this.prompt.setVisible(dist <= this.radius && !player.isDead);

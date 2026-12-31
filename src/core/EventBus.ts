@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import type { ShrineKind } from '../config/arpgConfig';
-import type { TileCoord, ZoneId } from '../config/constants';
+import type { TileCoord, WorldLayer, ZoneId } from '../config/constants';
 import type { MonsterTag } from '../config/elementConfig';
 import type { EnvironmentState } from '../config/environmentConfig';
 
@@ -74,6 +74,7 @@ export interface TravelPayload {
   zone: ZoneId;
   floor?: number;
   spawnKey?: 'center' | 'north' | 'south';
+  layer?: WorldLayer;
   envOverride?: Partial<EnvironmentState>;
 }
 
@@ -81,6 +82,11 @@ export interface ComboHitPayload {
   count: number;
   isCrit: boolean;
   color: string;
+}
+
+export interface WeaponStrikePayload {
+  hand: 'main' | 'off' | 'both';
+  isFinisher: boolean;
 }
 
 export interface GameEventMap {
@@ -94,6 +100,7 @@ export interface GameEventMap {
   'player:stats': PlayerStatsPayload;
   'boss:stats': BossStatsPayload;
   'combat:combo': ComboHitPayload;
+  'combat:weapon_strike': WeaponStrikePayload;
   'floor:cleared': {
     floor: number;
     bossName: string;
@@ -110,6 +117,7 @@ export interface GameEventMap {
   'ui:open_inventory': Record<string, never>;
   'ui:open_blacksmith': Record<string, never>;
   'ui:open_floor_select': Record<string, never>;
+  'ui:open_world_map': Record<string, never>;
   'inventory:changed': Record<string, never>;
   'lang:changed': { lang: 'vi' | 'en' };
   'dual_blades:unlocked': Record<string, never>;

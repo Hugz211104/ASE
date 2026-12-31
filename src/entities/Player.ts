@@ -35,6 +35,7 @@ export class Player extends Phaser.GameObjects.Container implements PlayerAction
   readonly visual: Phaser.GameObjects.Sprite;
   readonly sword: Phaser.GameObjects.Sprite;
   readonly offSword: Phaser.GameObjects.Sprite;
+  readonly weaponArmGfx: Phaser.GameObjects.Graphics;
   readonly animator: EntityAnimator;
   readonly visualFx: PlayerVisualFx;
 
@@ -97,8 +98,9 @@ export class Player extends Phaser.GameObjects.Container implements PlayerAction
     this.visual = scene.add.sprite(0, 0, TEXTURE_KEYS.player);
     this.sword = scene.add.sprite(4, 2, TEXTURE_KEYS.swordBlade).setOrigin(0.14, 0.5);
     this.offSword = scene.add.sprite(-4, 3, TEXTURE_KEYS.darkRepulser).setOrigin(0.14, 0.5).setVisible(false);
+    this.weaponArmGfx = scene.add.graphics();
     this.animator = new EntityAnimator(this.visual, 1);
-    this.add([this.offSword, this.visual, this.sword]);
+    this.add([this.offSword, this.visual, this.sword, this.weaponArmGfx]);
     this.visualFx = new PlayerVisualFx(scene, this);
 
     scene.add.existing(this); scene.physics.add.existing(this); this.setDepth(DEPTH.entity);
@@ -519,6 +521,7 @@ export class Player extends Phaser.GameObjects.Container implements PlayerAction
     window.removeEventListener('mousedown', this.onWinMouseDown);
     window.removeEventListener('mouseup', this.onWinMouseUp);
     this.visualFx.destroy();
+    this.weaponArmGfx.destroy();
     super.destroy(fromScene);
   }
 }

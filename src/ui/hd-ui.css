@@ -20,28 +20,414 @@ html, body, #game-container, #ui-layer {
   -webkit-tap-highlight-color: transparent;
 }
 
-/* ==================== PLAYER HUD (DRAGON REGALIA 9-SLICE B) ==================== */
+/* ==================== PLAYER HUD — THREE-CLUSTER HORIZONTAL DOCK ==================== */
 .as-hud {
   position: absolute;
-  top: 10px;
-  left: 10px;
-  width: 344px;
-  max-width: calc(100vw - 260px);
+  bottom: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(860px, calc(100vw - 16px));
   border-style: solid;
-  border-width: 10px;
-  border-image: url('../assets/gui/panel_dragon_b.png') 24 fill / 10px stretch;
+  border-width: 9px;
+  border-image: url('../assets/gui/panel_dragon_b.png') 24 fill / 9px stretch;
   image-rendering: pixelated;
-  padding: 1px 4px;
+  padding: 3px 6px;
   color: #f8eed8;
-  filter: drop-shadow(0 5px 0 rgba(12, 7, 24, 0.78));
+  filter: drop-shadow(0 5px 0 rgba(12, 7, 24, 0.85));
+  z-index: 22;
+}
+
+.as-hud-3cluster {
+  display: grid;
+  grid-template-columns: 248px minmax(280px, 1.25fr) 186px;
+  gap: 8px;
+  align-items: stretch;
+}
+
+.as-cluster {
+  min-width: 0;
+  background: rgba(14, 10, 28, 0.86);
+  border: 2px solid #7c6238;
+  box-shadow: inset 0 2px 0 rgba(0, 0, 0, 0.55);
+  padding: 5px 7px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.as-c1-char {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+}
+
+.as-char-avatar {
+  position: relative;
+  width: 48px;
+  height: 48px;
+  flex-shrink: 0;
+  background: url('../assets/gui/portrait_frame.png') center/100% 100% no-repeat;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  image-rendering: pixelated;
+}
+.as-char-avatar-img {
+  width: 32px;
+  height: 32px;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+.as-char-lv-badge {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  min-width: 18px;
+  height: 16px;
+  padding: 0 3px;
+  background: #271b0e;
+  border: 2px solid #facc15;
+  color: #fef08a;
+  font-size: 9.5px;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+
+.as-char-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.as-bar-num {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 9px;
+  font-weight: 800;
+  color: #ffffff;
+  text-shadow: 1px 1px 0 #090614;
+  pointer-events: none;
+}
+
+.as-char-status {
+  margin-top: 2px;
+  font-size: 9.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.as-c2-equip {
+  position: relative;
+  justify-content: space-between;
+  gap: 3px;
+}
+
+.as-equip-hdr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+.as-cluster-kicker { color: #d4a34a; }
+.as-dual-status-pill {
+  padding: 0 5px;
+  border: 1px solid #475569;
+  color: #94a3b8;
+  font-size: 8.5px;
+}
+.as-dual-status-pill.is-active {
+  border-color: #38bdf8;
+  color: #bae6fd;
+  background: rgba(14, 116, 144, 0.3);
+}
+
+.as-c3-actions {
+  gap: 5px;
+  align-items: center;
+  justify-content: center;
+}
+
+.as-action-row {
+  display: grid;
+  grid-template-columns: repeat(3, 44px);
+  gap: 6px;
+}
+
+.as-act-slot {
+  position: relative;
+  width: 44px;
+  height: 30px;
+  background: #140f26;
+  border: 2px solid #7c6238;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  image-rendering: pixelated;
+}
+.as-act-slot img {
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+.as-act-slot.is-cd img { filter: grayscale(0.95) brightness(0.42); }
+.as-act-cons { border-color: #3f6e52; }
+.as-act-cons.is-empty-cons { border-color: #334155; opacity: 0.55; }
+.as-cons-dash { color: #64748b; font-size: 11px; font-weight: 700; }
+
+.as-act-key {
+  position: absolute;
+  top: 1px;
+  left: 2px;
+  font-size: 8.5px;
+  font-weight: 800;
+  color: #fef08a;
+  text-shadow: 1px 1px 0 #090614;
+  z-index: 2;
+}
+.as-act-rank,
+.as-act-qty {
+  position: absolute;
+  right: 2px;
+  bottom: 0;
+  font-size: 9px;
+  font-weight: 800;
+  color: #e2e8f0;
+  text-shadow: 1px 1px 0 #090614;
+  z-index: 2;
+}
+.as-act-cd {
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 0%;
+  background: rgba(9, 6, 20, 0.78);
+  color: #fef08a;
+  font-size: 9.5px;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.as-lvlup-pill {
+  padding: 1px 6px;
+  background: #422006;
+  border: 1px solid #facc15;
+  color: #fef08a;
+  font-size: 9.5px;
+  font-weight: 800;
+}
+
+.as-hud-identity {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.as-hud-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+.as-help-btn {
+  pointer-events: auto;
+  width: 20px;
+  height: 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #271d42;
+  color: #fef08a;
+  border: 2px solid #c9a24b;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1;
+}
+.as-help-btn.active { background: #43306d; border-color: #38bdf8; color: #bae6fd; }
+
+.as-hud-weapons {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.as-dual-combo-badge {
+  position: absolute;
+  top: -18px;
+  left: 50%;
+  transform: translateX(-50%) scale(0.85);
+  padding: 1px 8px;
+  background: rgba(15, 23, 42, 0.94);
+  border: 1px solid #38bdf8;
+  color: #bae6fd;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.14s ease, transform 0.14s ease;
+  z-index: 25;
+}
+.as-dual-combo-badge.show {
+  opacity: 1;
+  transform: translateX(-50%) scale(1);
+}
+
+.as-wpn-slot {
+  position: relative;
+  pointer-events: auto;
+  background: linear-gradient(180deg, #1b1431 0%, #120d22 100%);
+  border: 2px solid #524375;
+  box-shadow: inset 0 2px 0 #0b0716;
+  padding: 3px 5px;
+  cursor: pointer;
+  transition: box-shadow 0.12s ease, transform 0.12s ease, filter 0.12s ease;
+}
+.as-wpn-slot.is-main {
+  border-width: 2px;
+  box-shadow: inset 0 2px 0 #0b0716, 0 0 6px rgba(250, 204, 21, 0.25);
+}
+.as-wpn-slot.is-empty,
+.as-wpn-slot.is-locked_dual,
+.as-wpn-slot.is-two_handed_blocked {
+  opacity: 0.78;
+}
+.as-wpn-slot.is-striking {
+  box-shadow: 0 0 12px #38bdf8, inset 0 0 8px rgba(254, 240, 138, 0.55);
+  filter: brightness(1.22);
+  transform: translateY(-2px);
+}
+
+.as-wpn-hand-tag {
+  display: inline-block;
+  font-size: 8.5px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: #fde68a;
+  margin-bottom: 2px;
+}
+.as-wpn-slot.is-off .as-wpn-hand-tag { color: #7dd3fc; }
+
+.as-wpn-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+.as-wpn-row img.as-wpn-thumb {
+  width: 26px;
+  height: 26px;
+  object-fit: contain;
+  image-rendering: pixelated;
+  flex-shrink: 0;
+}
+.as-wpn-empty-ico {
+  width: 26px;
+  height: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #0e0a1a;
+  border: 1px dashed #475569;
+  color: #94a3b8;
+  font-size: 11px;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+.as-wpn-name {
+  font-size: 10.5px;
+  font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.as-wpn-sub {
+  font-size: 9.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.as-wpn-tooltip {
+  display: none;
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  min-width: 195px;
+  max-width: 245px;
+  padding: 6px 8px;
+  background: rgba(10, 12, 26, 0.97);
+  border: 2px solid #c9a24b;
+  color: #f8fafc;
+  font-size: 10.5px;
+  line-height: 1.4;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.8);
+  z-index: 40;
+  pointer-events: none;
+}
+.as-wpn-slot:hover .as-wpn-tooltip,
+.as-wpn-slot.show-tip .as-wpn-tooltip {
+  display: block;
+}
+
+.as-controls-help {
+  position: absolute;
+  bottom: 112px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: min(640px, 92vw);
+  padding: 8px 12px;
+  background: rgba(14, 11, 28, 0.96);
+  border: 2px solid #c9a24b;
+  color: #f5ebd6;
+  font-size: 11px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.8);
+  pointer-events: auto;
+  z-index: 35;
+}
+.as-help-hdr {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 4px;
+  color: #fef08a;
+  font-weight: 800;
+}
+.as-help-close {
+  background: #271d42;
+  color: #fef08a;
+  border: 1px solid #c9a24b;
+  width: 20px;
+  height: 20px;
+  cursor: pointer;
 }
 
 .as-hud-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 5px;
-  font-size: 14px;
+  margin-bottom: 4px;
+  font-size: 12.5px;
   font-weight: 700;
   color: #fde68a;
   text-shadow: 2px 2px 0 #1c1231;
@@ -121,8 +507,9 @@ html, body, #game-container, #ui-layer {
 @keyframes as-pulse { from { opacity: 1; } to { opacity: 0.55; } }
 
 .as-guard-track {
+  position: relative;
   flex: 1;
-  height: 8px;
+  height: 12px;
   background: #151026;
   border: 2px solid #6b9cb0;
   box-shadow: inset 0 1px 0 #0c0818;
@@ -138,8 +525,8 @@ html, body, #game-container, #ui-layer {
 .as-hud-stats {
   display: flex;
   justify-content: space-between;
-  margin: 4px 0 6px;
-  font-size: 13px;
+  margin: 3px 0 0;
+  font-size: 11.5px;
   font-weight: 700;
   text-shadow: 1px 2px 0 #140c26;
 }
@@ -148,20 +535,20 @@ html, body, #game-container, #ui-layer {
 .as-hud-weapon {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin-bottom: 6px;
-  padding: 4px 7px;
+  gap: 6px;
+  margin-bottom: 4px;
+  padding: 2px 6px;
   background: #18122b;
   border: 2px solid #524375;
   box-shadow: inset 0 2px 0 #0e0a1a;
 }
 .as-hud-weapon img {
-  width: 32px;
-  height: 32px;
+  width: 24px;
+  height: 24px;
   object-fit: contain;
   image-rendering: pixelated;
 }
-.as-hud-weapon-meta { flex: 1; min-width: 0; font-size: 12px; line-height: 1.25; }
+.as-hud-weapon-meta { flex: 1; min-width: 0; font-size: 11px; line-height: 1.2; }
 
 .as-skills {
   display: grid;
@@ -205,20 +592,23 @@ html, body, #game-container, #ui-layer {
 
 .as-zone-tag {
   position: absolute;
-  top: 230px;
+  top: 10px;
   left: 10px;
   border-style: solid;
-  border-width: 6px 16px;
-  border-image: url('../assets/gui/header_slate.png') 6 18 6 18 fill / 6px 16px stretch;
+  border-width: 5px 14px;
+  border-image: url('../assets/gui/header_slate.png') 6 18 6 18 fill / 5px 14px stretch;
   image-rendering: pixelated;
-  padding: 2px 8px;
+  padding: 1px 8px;
   line-height: 1.3;
-  font-size: 11.5px;
+  font-size: 11px;
   font-weight: 700;
   color: #fef3c7;
   text-shadow: 1px 2px 0 #18102a;
   filter: drop-shadow(0 3px 0 rgba(12, 7, 24, 0.7));
-  max-width: calc(100vw - 160px);
+  max-width: calc(50vw - 95px);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* ==================== WORLD CLOCK & EVENT BADGES (DRAGON REGALIA) ==================== */
@@ -245,7 +635,7 @@ html, body, #game-container, #ui-layer {
 
 .as-world-events {
   position: absolute;
-  top: 44px;
+  top: 62px;
   left: 50%;
   transform: translateX(-50%);
   display: flex;
@@ -337,22 +727,23 @@ html, body, #game-container, #ui-layer {
 
 .as-controls-bar {
   position: absolute;
-  bottom: 8px;
+  bottom: 4px;
   left: 50%;
   transform: translateX(-50%);
-  background: #161028;
-  border: 2px solid #d4a34a;
-  box-shadow: 0 3px 0 #0b0714;
-  padding: 4px 14px;
-  font-size: 13px;
+  background: rgba(16, 12, 30, 0.9);
+  border: 1px solid #a6823a;
+  box-shadow: 0 2px 0 #0b0714;
+  padding: 1px 10px;
+  font-size: 10.5px;
   font-weight: 600;
-  color: #f5ebd6;
+  color: #e2d8c3;
   white-space: nowrap;
+  z-index: 21;
 }
 
 .as-loot-popup {
   position: absolute;
-  bottom: 46px;
+  bottom: 146px;
   left: 50%;
   transform: translateX(-50%);
   min-width: 350px;
@@ -1324,29 +1715,34 @@ body.as-touch-mode .as-shrine-pill { top: 72px; left: max(8px, env(safe-area-ins
 /* ==================== RESPONSIVE DESKTOP COMPACT & MOBILE LAYOUT ==================== */
 @media (max-width: 960px) and (pointer: fine) {
   .as-hud {
-    top: 8px;
-    left: 8px;
-    width: clamp(290px, 38vw, 356px);
-    max-width: calc(100vw - 140px);
-    border-width: 10px;
-    padding: 1px 4px;
+    top: auto;
+    bottom: 6px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(820px, calc(100vw - 12px));
+    border-width: 7px;
+    padding: 2px 4px;
   }
-  .as-hud-top { font-size: 12px; gap: 4px; }
-  .as-hud-top > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-  .as-hud-stats { font-size: 11.5px; }
-  .as-zone-tag { top: 232px; left: 8px; font-size: 11px; }
-  .as-shrine-pill { top: 268px; left: 8px; font-size: 11px; }
-  .as-controls-bar { font-size: 11px; padding: 3px 10px; max-width: 96vw; overflow: hidden; text-overflow: ellipsis; }
+  .as-hud-3cluster { grid-template-columns: 220px minmax(220px, 1.15fr) 164px; gap: 6px; }
+  .as-action-row { grid-template-columns: repeat(3, 38px); gap: 4px; }
+  .as-act-slot { width: 38px; height: 28px; }
+  .as-hud-top { font-size: 10.5px; gap: 3px; }
+  .as-hud-stats { font-size: 10.5px; }
+  .as-zone-tag { top: 8px; left: 8px; font-size: 10.5px; }
+  .as-shrine-pill { top: 40px; left: 8px; font-size: 11px; }
 }
 
 body.as-touch-mode .as-hud {
   top: max(6px, env(safe-area-inset-top));
+  bottom: auto;
   left: max(6px, env(safe-area-inset-left));
+  transform: none;
   width: 178px;
   border-width: 8px;
   padding: 0 2px;
   opacity: 0.9;
 }
+body.as-touch-mode .as-hud-dock { display: block; }
 body.as-touch-mode .as-hud-top { font-size: 10.5px; margin-bottom: 2px; gap: 4px; }
 body.as-touch-mode .as-hud-top > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 body.as-touch-mode .as-hud-crest { width: 14px; height: 14px; }

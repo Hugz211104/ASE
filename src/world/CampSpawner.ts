@@ -3,6 +3,7 @@ import type { CombatSystem } from '../combat/CombatSystem';
 import type { VfxManager } from '../combat/VfxManager';
 import { TILE_SIZE, type EnemyKind } from '../config/constants';
 import { getEnemyAtkScale, getEnemyHpScale } from '../config/enemyBalance';
+import { pickSpeciesForFloor } from '../config/monsterArchetypes';
 import { WORLD_CONFIG, type CampConfig } from '../config/worldConfig';
 import type { MinimapCampDot } from '../core/EventBus';
 import type { EnemyBase } from '../entities/EnemyBase';
@@ -36,7 +37,7 @@ export class CampSpawner {
 
   constructor(
     private readonly scene: Phaser.Scene,
-    floor: number,
+    private readonly floor: number,
     private readonly vfx: VfxManager,
     private readonly onEnemyKilled: (enemy: EnemyBase, kind: EnemyKind, isElite: boolean) => void,
     camps: readonly CampConfig[] = WORLD_CONFIG.field.camps,
@@ -95,13 +96,23 @@ export class CampSpawner {
       onAggro: (source: EnemyBase) => this.alertNearbyCampmates(slot.camp.id, source),
     };
 
+    const species = pickSpeciesForFloor(this.floor, Math.round(slot.spawnX + slot.spawnY));
+    const spHpScale = this.hpScale * species.hpMult;
+    const spAtkScale = this.atkScale * species.atkMult;
+    const effectiveKind = slot.isElite ? slot.kind : species.baseKind;
+
     let enemy: EnemyBase;
-    if (slot.kind === 'ranged') {
-      enemy = new RangedEnemy(this.scene, slot.spawnX, slot.spawnY, onDeath, this.hpScale, campCfg, this.atkScale);
-    } else if (slot.kind === 'shield') {
-      enemy = new ShieldEnemy(this.scene, slot.spawnX, slot.spawnY, onDeath, this.hpScale, campCfg, this.atkScale);
+    if (effectiveKind === 'ranged') {
+      enemy = new RangedEnemy(this.scene, slot.spawnX, slot.spawnY, onDeath, spHpScale, campCfg, spAtkScale);
+    } else if (effectiveKind === 'shield') {
+      enemy = new ShieldEnemy(this.scene, slot.spawnX, slot.spawnY, onDeath, spHpScale, campCfg, spAtkScale);
     } else {
-      enemy = new MeleeEnemy(this.scene, slot.spawnX, slot.spawnY, onDeath, this.hpScale, campCfg, this.atkScale);
+      enemy = new MeleeEnemy(this.scene, slot.spawnX, slot.spawnY, onDeath, spHpScale, campCfg, spAtkScale);
+    }
+
+    if (!slot.isElite) {
+      enemy.setScale(species.scale);
+      enemy.visual.setTint(species.tint);
     }
 
     slot.enemy = enemy;

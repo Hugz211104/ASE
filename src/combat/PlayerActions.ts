@@ -4,6 +4,7 @@ import { BALANCE, type ComboStepConfig } from '../config/balance';
 import { TEXTURE_KEYS } from '../config/constants';
 import { ELEMENT_META, type ElementType } from '../config/elementConfig';
 import { WEAPON_ARCHETYPES, type WeaponEvoStage } from '../config/weaponsConfig';
+import { EventBus } from '../core/EventBus';
 import type { EnemyBase } from '../entities/EnemyBase';
 import type { EntityAnimator } from '../entities/EntityAnimator';
 import type { WeaponType } from '../items/ItemTypes';
@@ -18,6 +19,7 @@ export interface PlayerActionHost {
   visual: Phaser.GameObjects.Sprite;
   sword: Phaser.GameObjects.Sprite;
   offSword: Phaser.GameObjects.Sprite;
+  weaponArmGfx?: Phaser.GameObjects.Graphics;
   animator: EntityAnimator;
   getAimAngle(): number;
   getMoveAngle(): number;
@@ -108,11 +110,32 @@ export class PlayerActionController {
     baseScale: number,
     scaleMultX = 1,
     scaleMultY = 1,
-  ): void {
-    s.setPosition(hx + Math.cos(ang) * reach, hy + Math.sin(ang) * reach)
+  ): { x: number; y: number } {
+    const gx = hx + Math.cos(ang) * reach;
+    const gy = hy + Math.sin(ang) * reach;
+    s.setPosition(gx, gy)
       .setRotation(ang)
       .setFlipY(Math.cos(ang) < 0)
       .setScale(baseScale * scaleMultX, baseScale * scaleMultY);
+    return { x: gx, y: gy };
+  }
+
+  private drawArmGrip(
+    gfx: Phaser.GameObjects.Graphics | undefined,
+    shoulderX: number,
+    shoulderY: number,
+    handX: number,
+    handY: number,
+    clearFirst: boolean,
+  ): void {
+    if (!gfx) return;
+    if (clearFirst) gfx.clear();
+    // Dark coat sleeve connecting shoulder directly to hilt so weapon never floats
+    gfx.lineStyle(4, 0x1e2430, 1).lineBetween(shoulderX, shoulderY, handX, handY);
+    gfx.lineStyle(2, 0x3b4454, 1).lineBetween(shoulderX, shoulderY - 0.5, handX, handY - 0.5);
+    // Warm skin wrist + dark fingerless glove clutching the weapon hilt
+    gfx.fillStyle(0xf2ccb0, 1).fillRect(Math.round(handX - 1.5), Math.round(handY - 1.5), 3, 3);
+    gfx.fillStyle(0x272e3a, 1).fillRect(Math.round(handX - 2), Math.round(handY - 1), 4, 3);
   }
 
   private getSlashColor(host: PlayerActionHost, useOff: boolean): number {
@@ -126,19 +149,73 @@ export class PlayerActionController {
   }
 
   updateIdleSword(host: PlayerActionHost): void {
+    const moving = Math.hypot(host.body.velocity.x, host.body.velocity.y) > 5;
     const aim = host.getAimAngle();
-    if (Math.hypot(host.body.velocity.x, host.body.velocity.y) < 5) {
+    if (!moving) {
       host.visual.setFlipX(Math.cos(aim) < 0);
     }
-    const arch = WEAPON_ARCHETYPES[host.getMainWeaponType()];
-    const hx = host.visual.flipX ? -5 : 5;
-    this.placeBlade(host.sword, hx, 3, aim, Math.max(0, arch.holdReach - 2), host.getMainBaseScale(), 1, 1);
+    const face = host.visual.flipX ? -1 : 1;
+    const t = performance.now() * 0.001;
+    const bob = moving ? Math.sin(t * 10.5) * 1.4 : Math.sin(t * 3.0) * 0.7;
+    const sway = moving ? Math.sin(t * 10.5) * 0.14 : Math.sin(t * 2.4) * 0.04;
+    const wt = host.getMainWeaponType();
+
+    // Distinct grounded idle & walk carry stances for every weapon class!
+    let shoulderX = face * 3;
+    let shoulderY = 3;
+    let gripX = face * 5;
+    let gripY = 6 + bob;
+    let restAngle = (face > 0 ? 0.35 : Math.PI - 0.35) + sway * face;
+
+    if (wt === 'greatsword' || wt === 'battleaxe' || wt === 'warhammer') {
+      // Heroic over-the-shoulder heavy carry
+      gripX = face * 4;
+      gripY = 2 + bob * 0.8;
+      restAngle = (face > 0 ? -1.12 : Math.PI + 1.12) + sway * 0.6 * face;
+    } else if (wt === 'katana') {
+      // Low iaido hip-sheath stance
+      gripX = face * 4;
+      gripY = 7 + bob * 0.6;
+      restAngle = (face > 0 ? 0.14 : Math.PI - 0.14) + sway * 0.4 * face;
+    } else if (wt === 'spear' || wt === 'scythe') {
+      // Tall upright frontier guard-march carry
+      gripX = face * 5;
+      gripY = 5 + bob * 0.8;
+      restAngle = (face > 0 ? -1.28 : Math.PI + 1.28) + sway * 0.4 * face;
+    } else if (wt === 'staff') {
+      // Upright mage walking staff
+      gripX = face * 6;
+      gripY = 5 + bob * 0.7;
+      restAngle = (face > 0 ? -1.42 : Math.PI + 1.42) + sway * 0.35 * face;
+    } else if (wt === 'bow') {
+      // Scout bow poised gently forward at chest height
+      gripX = face * 6;
+      gripY = 4 + bob * 0.7;
+      restAngle = (face > 0 ? 0.12 : Math.PI - 0.12) + sway * 0.3 * face;
+    } else if (wt === 'twin_daggers') {
+      // Agile dual assassin reverse-grip
+      gripX = face * 5;
+      gripY = 6 + bob;
+      restAngle = (face > 0 ? 0.52 : Math.PI - 0.52) + sway * 1.1 * face;
+    } else if (wt === 'gauntlets') {
+      // Tight boxer guard tucked near chest
+      gripX = face * 6;
+      gripY = 3 + bob;
+      restAngle = face > 0 ? 0 : Math.PI;
+    }
+
+    const mainHand = this.placeBlade(host.sword, gripX, gripY, restAngle, 0, host.getMainBaseScale(), 1, 1);
     host.sword.clearTint();
+    this.drawArmGrip(host.weaponArmGfx, shoulderX, shoulderY, mainHand.x, mainHand.y, true);
 
     if (host.hasDualBlades()) {
       host.offSword.setVisible(true);
-      this.placeBlade(host.offSword, -hx, 4, aim + (host.visual.flipX ? -0.52 : 0.52), 2, host.getOffBaseScale(), 1, 1);
+      const offGripX = -face * 5;
+      const offGripY = 6 - bob * 0.7;
+      const offAng = (face > 0 ? Math.PI - 0.55 : 0.55) - sway * face;
+      const offHand = this.placeBlade(host.offSword, offGripX, offGripY, offAng, 0, host.getOffBaseScale(), 1, 1);
       host.offSword.clearTint();
+      this.drawArmGrip(host.weaponArmGfx, -shoulderX, shoulderY + 1, offHand.x, offHand.y, false);
     } else {
       host.offSword.setVisible(false);
     }
@@ -147,14 +224,17 @@ export class PlayerActionController {
   updateBlockSword(host: PlayerActionHost): void {
     const aim = host.getAimAngle();
     host.visual.setFlipX(Math.cos(aim) < 0);
-    const hx = host.visual.flipX ? -4 : 4;
+    const face = host.visual.flipX ? -1 : 1;
+    const hx = face * 4;
     const guardAng = aim + (host.visual.flipX ? 1.15 : -1.15);
-    this.placeBlade(host.sword, hx, 1, guardAng, 6, host.getMainBaseScale(), 1.06, 1.06);
+    const mainHand = this.placeBlade(host.sword, hx, 1, guardAng, 5, host.getMainBaseScale(), 1.06, 1.06);
     host.sword.setTint(0x7dd3fc);
+    this.drawArmGrip(host.weaponArmGfx, face * 3, 2, mainHand.x, mainHand.y, true);
     if (host.hasDualBlades()) {
       host.offSword.setVisible(true);
-      this.placeBlade(host.offSword, -hx, 2, aim + (host.visual.flipX ? -0.85 : 0.85), 5, host.getOffBaseScale(), 1.05, 1.05);
+      const offHand = this.placeBlade(host.offSword, -hx, 2, aim + (host.visual.flipX ? -0.85 : 0.85), 4, host.getOffBaseScale(), 1.05, 1.05);
       host.offSword.setTint(0x7dd3fc);
+      this.drawArmGrip(host.weaponArmGfx, -face * 3, 3, offHand.x, offHand.y, false);
     }
   }
 
@@ -251,13 +331,16 @@ export class PlayerActionController {
       swAngle = this.lockedAngle + Phaser.Math.Linear(-halfArc * dir, halfArc * dir, easedT);
     }
 
-    this.placeBlade(host.sword, hx, 2, swAngle, reach, mainScale, swingScaleX, isFinisher ? 1.12 : 1);
+    const face = host.visual.flipX ? -1 : 1;
+    const mainHand = this.placeBlade(host.sword, hx, 2, swAngle, reach, mainScale, swingScaleX, isFinisher ? 1.12 : 1);
+    this.drawArmGrip(host.weaponArmGfx, face * 3, 2, mainHand.x, mainHand.y, true);
 
     if (host.hasDualBlades()) {
       const halfArc = Phaser.Math.DegToRad(step.arcDeg * 0.6);
       const dir = step.flipArc ? 1 : -1;
       const oppAngle = this.lockedAngle + Phaser.Math.Linear(halfArc * dir, -halfArc * dir, t);
-      this.placeBlade(host.offSword, -hx, 3, oppAngle, 5, host.getOffBaseScale(), isFinisher ? 1.2 : 1.04, 1);
+      const offHand = this.placeBlade(host.offSword, -hx, 3, oppAngle, 5, host.getOffBaseScale(), isFinisher ? 1.2 : 1.04, 1);
+      this.drawArmGrip(host.weaponArmGfx, -face * 3, 3, offHand.x, offHand.y, false);
     }
 
     // Glowing blade afterimage trail on Stage 2+ or finishers!
@@ -294,6 +377,12 @@ export class PlayerActionController {
 
     if (!this.slashFired && this.stateElapsedMs >= activeStart) {
       this.slashFired = true;
+      const strikeHand = host.hasDualBlades() && isFinisher && wt !== 'bow' && wt !== 'staff'
+        ? 'both'
+        : useOff
+          ? 'off'
+          : 'main';
+      EventBus.emit('combat:weapon_strike', { hand: strikeHand, isFinisher });
       const dmg = host.getAttackDamage() * step.damageMult * arch.damageMult;
       const kb = step.knockback * arch.knockbackMult;
 
@@ -433,7 +522,8 @@ export class PlayerActionController {
     this.stateTimerMs = win;
     host.body.setVelocity(0, 0);
     const hx = host.visual.flipX ? -4 : 4;
-    this.placeBlade(host.sword, hx, 2, host.visual.flipX ? Math.PI * 0.72 : -Math.PI * 0.28, 3, host.getMainBaseScale(), 1.1, 1.1);
+    const mainHand = this.placeBlade(host.sword, hx, 2, host.visual.flipX ? Math.PI * 0.72 : -Math.PI * 0.28, 3, host.getMainBaseScale(), 1.1, 1.1);
+    this.drawArmGrip(host.weaponArmGfx, host.visual.flipX ? -3 : 3, 2, mainHand.x, mainHand.y, true);
     host.sword.setTint(0xf4c542);
     this.vfx.spawnParryRing(host.body.center.x, host.body.center.y - 2, win);
     AudioManager.playUiClick();

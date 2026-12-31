@@ -2,8 +2,16 @@ import Phaser from 'phaser';
 import { DEPTH, TEXTURE_KEYS, TILE_SIZE, WorldTileKind } from '../config/constants';
 import { BIOME_CONFIGS } from '../config/environmentConfig';
 import { WORLD_CONFIG } from '../config/worldConfig';
+import { HAVENFALL_ATLAS_KEYS } from '../assets/Wave2HavenfallManifest';
 import { renderEmeraldDeepwood } from './EmeraldDeepwoodRenderer';
+import { renderGroundEdgeBlend } from './GroundEdgeBlender';
+import { tileHash } from './GroundEdgeMath';
 import { ensureLampGlowTexture, LAMP_GLOW_KEY, renderHavenfallDistricts } from './HavenfallRenderer';
+import {
+  renderIronhavenCitadel,
+  renderOverworldRouteLandmarks,
+  renderTimberbrookVillage,
+} from './SettlementRenderer';
 import type { WorldMapData } from './WorldMapGenerator';
 
 export interface RenderedWorld {
@@ -124,14 +132,15 @@ function spawnCrystalGlow(scene: Phaser.Scene, tx: number, ty: number, color: nu
 
 function spawnMedievalProps(scene: Phaser.Scene, map: WorldMapData, out: Phaser.GameObjects.GameObject[]): void {
   if (map.zone === 'TOWN') {
+    // Military fire braziers strictly flank the fortified north town gate;
+    // civic central plaza & market avenue use iron street lamps (no duplicated light sources).
     const braziers: Array<[number, number]> = [
       [13, 2], [17, 2],
-      [10, 8], [20, 8], [10, 16], [20, 16],
-      [7, 9], [23, 9],
     ];
     for (const [bx, by] of braziers) spawnBrazier(scene, bx, by, out);
+    // Royal banners symmetrically frame the north gate entrance sightline
     const banners: Array<[number, number]> = [
-      [13, 7], [17, 7], [12, 16], [18, 16],
+      [13, 7], [17, 7],
     ];
     for (const [x, y] of banners) spawnBanner(scene, x, y, out);
   } else if (map.zone === 'FIELD') {
@@ -208,27 +217,9 @@ export function renderWorld(scene: Phaser.Scene, map: WorldMapData): RenderedWor
   }
   rt.endDraw();
 
-  // Soft pixel edge transitions along Grass <-> Dirt / Stone borders (eliminates harsh flat tile seams)
+  // Organic Stardew-style grass overhangs, beveled stone curbs, clover, pebbles & stepping stones
   if (map.zone === 'TOWN' || (map.zone === 'FIELD' && biome.id === 'emerald_forest')) {
-    const edgeGfx = scene.add.graphics().setDepth(DEPTH.floor + 0.6);
-    for (let row = 0; row < map.rows; row += 1) {
-      for (let col = 0; col < map.cols; col += 1) {
-        const k = map.tiles[row][col];
-        if (k !== WorldTileKind.Dirt && k !== WorldTileKind.Stone) continue;
-        const px = col * TILE_SIZE;
-        const py = row * TILE_SIZE;
-        const isGrass = (r: number, c: number) =>
-          r >= 0 && r < map.rows && c >= 0 && c < map.cols && map.tiles[r][c] === WorldTileKind.Grass;
-        const edgeCol = k === WorldTileKind.Stone ? 0x3f4a59 : 0x3e5430;
-        const alpha = k === WorldTileKind.Stone ? 0.34 : 0.28;
-        edgeGfx.fillStyle(edgeCol, alpha);
-        if (isGrass(row - 1, col)) edgeGfx.fillRect(px, py, TILE_SIZE, 3);
-        if (isGrass(row + 1, col)) edgeGfx.fillRect(px, py + TILE_SIZE - 3, TILE_SIZE, 3);
-        if (isGrass(row, col - 1)) edgeGfx.fillRect(px, py, 3, TILE_SIZE);
-        if (isGrass(row, col + 1)) edgeGfx.fillRect(px + TILE_SIZE - 3, py, 3, TILE_SIZE);
-      }
-    }
-    overlayProps.push(edgeGfx);
+    renderGroundEdgeBlend(scene, map, overlayProps);
   }
 
   // Organic foam shoreline accents along azure_coast water edges so ocean border isn't razor-straight
@@ -265,7 +256,30 @@ export function renderWorld(scene: Phaser.Scene, map: WorldMapData): RenderedWor
       if (kind === WorldTileKind.Tree) {
         if (map.zone === 'FIELD') {
           if (isOuterBorder && biome.id === 'azure_coast') continue; // ocean water border!
-          propsRt.batchDrawFrame(isOuterBorder ? biome.borderKey : biome.treeKey, undefined, col * TILE_SIZE, py);
+          if (biome.id === 'emerald_forest' && scene.textures.exists(HAVENFALL_ATLAS_KEYS.cainosPlants)) {
+            // Break up rigid 32px grid using mixed real hand-shaded oaks, pines & forest bushes
+            const h = tileHash(col, row, 307);
+            const jx = Math.round((tileHash(col, row, 311) - 0.5) * 10);
+            const jy = Math.round((tileHash(col, row, 313) - 0.5) * 8);
+            const plantsKey = HAVENFALL_ATLAS_KEYS.cainosPlants;
+            const ansimuzKey = HAVENFALL_ATLAS_KEYS.ansimuz;
+            if (isOuterBorder || h < 0.45) {
+              const oakFrame = h < 0.22 ? 'oak_large_1' : h < 0.44 ? 'oak_large_2' : 'oak_med_3';
+              if ((row + col) % 2 === 0 && scene.textures.get(plantsKey).has(oakFrame)) {
+                propsRt.batchDrawFrame(plantsKey, oakFrame, col * TILE_SIZE + jx - 24, py + jy - 52);
+              } else {
+                const bushFrame = h < 0.3 ? 'bush_1' : h < 0.65 ? 'bush_2' : 'bush_3';
+                propsRt.batchDrawFrame(plantsKey, bushFrame, col * TILE_SIZE + jx, py + jy);
+              }
+            } else if (h < 0.78 && scene.textures.exists(ansimuzKey) && scene.textures.get(ansimuzKey).has('pine_single')) {
+              propsRt.batchDrawFrame(ansimuzKey, 'pine_single', col * TILE_SIZE + jx + 6, py + jy - 24);
+            } else {
+              const bushFrame = h < 0.88 ? 'bush_2' : 'bush_3';
+              propsRt.batchDrawFrame(plantsKey, bushFrame, col * TILE_SIZE + jx, py + jy);
+            }
+          } else {
+            propsRt.batchDrawFrame(isOuterBorder ? biome.borderKey : biome.treeKey, undefined, col * TILE_SIZE, py);
+          }
         } else if (map.zone !== 'TOWN') {
           propsRt.batchDrawFrame(TEXTURE_KEYS.treeObstacle, undefined, col * TILE_SIZE, py);
         }
@@ -279,9 +293,18 @@ export function renderWorld(scene: Phaser.Scene, map: WorldMapData): RenderedWor
 
   spawnMedievalProps(scene, map, overlayProps);
   if (map.zone === 'TOWN') {
-    renderHavenfallDistricts(scene, overlayProps);
+    if (map.mapId.startsWith('ironhaven_citadel_')) {
+      renderIronhavenCitadel(scene, map, overlayProps);
+    } else if (map.mapId.startsWith('timberbrook_')) {
+      renderTimberbrookVillage(scene, map, overlayProps);
+    } else {
+      renderHavenfallDistricts(scene, overlayProps);
+    }
   } else if (map.zone === 'FIELD') {
     renderEmeraldDeepwood(scene, map, overlayProps);
+    const floorMatch = /_f(\d+)_/.exec(map.mapId);
+    const parsedFloor = floorMatch ? Number(floorMatch[1]) : 1;
+    renderOverworldRouteLandmarks(scene, map, parsedFloor, overlayProps);
   }
 
   const wallGroup = buildMergedSolidColliders(scene, map);
