@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { WAVE4_ASSET_KEYS } from '../assets/Wave4SettlementManifest';
 import { HAVENFALL_ATLAS_KEYS } from '../assets/Wave2HavenfallManifest';
 import { computeYDepth, DEPTH, TEXTURE_KEYS, TILE_SIZE } from '../config/constants';
 import { WORLD_CONFIG } from '../config/worldConfig';
@@ -224,16 +225,26 @@ export class WorldPortal implements WorldInteractable {
     this.sprite = scene.add
       .sprite(this.x, this.y, TEXTURE_KEYS.portal)
       .setTint(tint)
-      .setAlpha(0.78)
-      .setScale(0.84)
-      .setDepth(DEPTH.landmark + 0.5);
-    this.prompt = makePrompt(scene, this.x, this.y, `[F] ${label}`, '#90e0ef');
-    this.objects.push(this.sprite, this.prompt);
+      .setAlpha(0.76)
+      .setScale(0.68)
+      .setDepth(DEPTH.landmark + 0.4);
+    this.objects.push(this.sprite);
+
+    if (scene.textures.exists(WAVE4_ASSET_KEYS.gateArchway)) {
+      const arch = scene.add
+        .image(this.x, this.y + 4, WAVE4_ASSET_KEYS.gateArchway)
+        .setOrigin(0.5, 0.65)
+        .setDepth(DEPTH.landmark + 0.7);
+      this.objects.push(arch);
+    }
+
+    this.prompt = makePrompt(scene, this.x, this.y - 10, `[F] ${label}`, '#90e0ef');
+    this.objects.push(this.prompt);
   }
 
   update(deltaMs: number, player: Player): void {
     this.pulseClock += deltaMs * 0.004;
-    const s = 0.84 + Math.sin(this.pulseClock) * 0.045;
+    const s = 0.68 + Math.sin(this.pulseClock) * 0.04;
     this.sprite.setScale(s);
     const dist = Math.hypot(player.hitboxCenterX - this.x, player.hitboxCenterY - this.y);
     this.prompt.setVisible(dist <= this.radius && !player.isDead);

@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { DEPTH, TILE_SIZE, WorldTileKind } from '../config/constants';
 import { HAVENFALL_ATLAS_KEYS } from '../assets/Wave2HavenfallManifest';
+import { WAVE4_ASSET_KEYS } from '../assets/Wave4SettlementManifest';
 import { getScenicPaletteForFloor, riverCenterRowAt } from './OverworldScenicGenerator';
 import type { WorldMapData } from './WorldMapGenerator';
 
@@ -88,7 +89,7 @@ export function renderScenicOverworld(
   for (const [lx, ly] of lanternCoords) {
     const px = (lx + 0.5) * TILE_SIZE;
     const py = (ly + 0.5) * TILE_SIZE;
-    const glow = scene.add.circle(px, py - 4, 22, palette.ambientGlowColor, 0.18).setDepth(DEPTH.floor + 2.4);
+    const glow = scene.add.circle(px, py - 8, 22, palette.ambientGlowColor, 0.18).setDepth(DEPTH.floor + 2.4);
     scene.tweens.add({
       targets: glow,
       alpha: { from: 0.1, to: 0.28 },
@@ -98,9 +99,18 @@ export function renderScenicOverworld(
       repeat: -1,
       ease: 'Sine.easeInOut',
     });
-    const post = scene.add.rectangle(px, py, 4, 14, 0x78350f).setDepth(DEPTH.wall + 1);
-    const bulb = scene.add.rectangle(px, py - 6, 6, 6, palette.ambientGlowColor).setDepth(DEPTH.wall + 1.2);
-    out.push(glow, post, bulb);
+    out.push(glow);
+    if (scene.textures.exists(WAVE4_ASSET_KEYS.lanternPost)) {
+      const lantern = scene.add
+        .image(px, py + 4, WAVE4_ASSET_KEYS.lanternPost)
+        .setOrigin(0.5, 0.85)
+        .setDepth(DEPTH.wall + 1.1);
+      out.push(lantern);
+    } else {
+      const post = scene.add.rectangle(px, py, 4, 14, 0x78350f).setDepth(DEPTH.wall + 1);
+      const bulb = scene.add.rectangle(px, py - 6, 6, 6, palette.ambientGlowColor).setDepth(DEPTH.wall + 1.2);
+      out.push(post, bulb);
+    }
   }
 
   // Drifting sunlit butterflies fluttering gently over the meadows

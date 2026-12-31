@@ -82,6 +82,13 @@ export function riverCenterRowAt(col: number, palette: ScenicOverworldPalette, s
   return Math.round(palette.riverBaseRow + Math.sin((col + seedOffset) * 0.14) * palette.riverCurveAmp);
 }
 
+export function isScenicRiverTile(col: number, row: number, floor: number): boolean {
+  if (col < 3 || col >= WORLD_CONFIG.field.cols - 3) return false;
+  const palette = getScenicPaletteForFloor(floor);
+  const centerRow = riverCenterRowAt(col, palette, floor * 7);
+  return Math.abs(row - centerRow) <= 1;
+}
+
 /**
  * Generates wide-open, chill, Stardew-inspired Overworld countryside maps
  * (gentle winding dirt road, open wildflower meadows, organic outer tree framing —
@@ -160,21 +167,38 @@ export function generateScenicOverworldMap(
     carveRect(tiles, camp.tx - 2, camp.ty - 2, camp.tx + 2, camp.ty + 2, WorldTileKind.Grass);
   }
 
+  // Place shrines on scenic DRY meadow clearings strictly away from the river and off the main bridge!
   const shrineSpots: TileCoord[] = [
-    { x: westSpot.x, y: westSpot.y },
-    { x: Math.round((mid1X + mid2X) / 2), y: 34 },
+    { x: westSpot.x, y: 44 },
+    { x: eastSpot.x, y: 18 },
   ];
   const oreSpots: TileCoord[] = [
-    { x: 10, y: 28 }, { x: 54, y: 28 }, { x: 22, y: 52 }, { x: 46, y: 52 },
+    { x: 10, y: 18 }, { x: 54, y: 18 }, { x: 20, y: 52 }, { x: 46, y: 52 },
   ];
   const herbSpots: TileCoord[] = [
-    { x: 24, y: 38 }, { x: 38, y: 40 }, { x: 26, y: 18 }, { x: 40, y: 22 }, { x: 18, y: 30 },
+    { x: 22, y: 44 }, { x: 40, y: 44 }, { x: 24, y: 16 }, { x: 40, y: 18 }, { x: 18, y: 20 },
   ];
   const chestSpots: TileCoord[] = [
     { x: 10, y: 10 }, { x: 53, y: 53 },
   ];
 
+  // Clear trees from all scenic POIs and enforce river collision (water is solid EXCEPT wooden bridge road tiles!)
+  for (const p of [...shrineSpots, ...oreSpots, ...herbSpots, ...chestSpots]) {
+    carveRect(tiles, p.x - 1, p.y - 1, p.x + 1, p.y + 1, WorldTileKind.Grass);
+  }
+
   const solidGrid = buildSolidGrid(tiles);
+  for (let col = 3; col < cols - 3; col += 1) {
+    for (let row = 3; row < rows - 3; row += 1) {
+      if (!isScenicRiverTile(col, row, floor)) continue;
+      // Bridge tiles are dirt road tiles crossing the river — walkable! All other water tiles are solid!
+      const isBridge = tiles[row][col] === WorldTileKind.Dirt;
+      if (!isBridge) {
+        solidGrid[row][col] = true;
+      }
+    }
+  }
+
   return {
     mapId: `overworld_scenic_f${floor}_${seed}`,
     zone: 'FIELD',

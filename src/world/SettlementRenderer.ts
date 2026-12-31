@@ -188,35 +188,31 @@ export function renderOverworldRouteLandmarks(
   const worldH = map.rows * TILE_SIZE;
   const K = WAVE4_ASSET_KEYS;
 
+  // Place all Overworld route landmarks strictly on dry north/south meadow clearings (never on rivers or roads!)
   if (floor === 2) {
-    // Whispering Glade: ancient mossy pine shrine stones along the misty trail
-    const g = scene.add.graphics().setDepth(DEPTH.landmark);
-    for (const [sx, sy] of [[24, 34], [40, 28], [32, 18]]) {
-      g.fillStyle(0x475569, 1).fillRect(sx * TILE_SIZE, sy * TILE_SIZE - 16, 14, 24);
-      g.fillStyle(0x4ade80, 0.7).fillRect(sx * TILE_SIZE + 5, sy * TILE_SIZE - 10, 4, 10);
-    }
-    out.push(g);
+    // Whispering Glade: Ranger outpost overlooking the north pine glade
+    placeScaledBuilding(scene, 20 * TILE_SIZE, 16 * TILE_SIZE, K.yellowArchery, 0.62, worldH, out);
   } else if (floor === 3) {
-    // Bramble Ridge: Wooden Ranger Watchtower overlooking the hillside
-    placeScaledBuilding(scene, 30 * TILE_SIZE, 30 * TILE_SIZE, K.yellowTower, 0.65, worldH, out);
+    // Bramble Ridge: Wooden Ranger Watchtower on the southern hillside
+    placeScaledBuilding(scene, 22 * TILE_SIZE, 46 * TILE_SIZE, K.yellowTower, 0.65, worldH, out);
   } else if (floor === 4) {
-    // Amber Meadows: Rustic farmhouse & golden hay bales
-    placeScaledBuilding(scene, 26 * TILE_SIZE, 34 * TILE_SIZE, K.yellowHouse3, 0.72, worldH, out);
-    placeScaledBuilding(scene, 38 * TILE_SIZE, 22 * TILE_SIZE, K.yellowArchery, 0.64, worldH, out);
+    // Amber Meadows: Rustic farmhouse on the southern dry meadow & archery cabin on north ridge
+    placeScaledBuilding(scene, 20 * TILE_SIZE, 46 * TILE_SIZE, K.yellowHouse3, 0.72, worldH, out);
+    placeScaledBuilding(scene, 42 * TILE_SIZE, 16 * TILE_SIZE, K.yellowArchery, 0.64, worldH, out);
   } else if (floor === 5) {
-    // Stonebrook Crossing: Twin riverside watchtowers guarding the crossing
-    placeScaledBuilding(scene, 26 * TILE_SIZE, 32 * TILE_SIZE, K.yellowTower, 0.62, worldH, out);
-    placeScaledBuilding(scene, 38 * TILE_SIZE, 32 * TILE_SIZE, K.yellowTower, 0.62, worldH, out);
+    // Stonebrook Crossing: Twin watchtowers well north and south of the brook
+    placeScaledBuilding(scene, 22 * TILE_SIZE, 18 * TILE_SIZE, K.yellowTower, 0.62, worldH, out);
+    placeScaledBuilding(scene, 42 * TILE_SIZE, 46 * TILE_SIZE, K.yellowTower, 0.62, worldH, out);
   } else if (floor === 6) {
-    // Iron Foothills: Fortified Red Orc War-Outpost & Barracks
-    placeScaledBuilding(scene, 32 * TILE_SIZE, 28 * TILE_SIZE, K.redBarracks, 0.78, worldH, out);
-    placeScaledBuilding(scene, 24 * TILE_SIZE, 26 * TILE_SIZE, K.redTower, 0.65, worldH, out);
-    placeScaledBuilding(scene, 40 * TILE_SIZE, 26 * TILE_SIZE, K.redTower, 0.65, worldH, out);
+    // Iron Foothills: Fortified Red Orc War-Outpost on dry northern plateau
+    placeScaledBuilding(scene, 22 * TILE_SIZE, 16 * TILE_SIZE, K.redBarracks, 0.76, worldH, out);
+    placeScaledBuilding(scene, 42 * TILE_SIZE, 16 * TILE_SIZE, K.redTower, 0.64, worldH, out);
+    placeScaledBuilding(scene, 22 * TILE_SIZE, 46 * TILE_SIZE, K.redTower, 0.64, worldH, out);
   } else if (floor === 7) {
-    // King's Causeway: Royal Blue Watchtowers flanking the grand highway to Ironhaven Citadel
-    placeScaledBuilding(scene, 27 * TILE_SIZE, 20 * TILE_SIZE, K.blueTower, 0.66, worldH, out);
-    placeScaledBuilding(scene, 37 * TILE_SIZE, 20 * TILE_SIZE, K.blueTower, 0.66, worldH, out);
-    placeScaledBuilding(scene, 27 * TILE_SIZE, 42 * TILE_SIZE, K.blueTower, 0.62, worldH, out);
-    placeScaledBuilding(scene, 37 * TILE_SIZE, 42 * TILE_SIZE, K.blueTower, 0.62, worldH, out);
+    // King's Causeway: Royal Blue Watchtowers flanking the grand highway well clear of the brook
+    placeScaledBuilding(scene, 24 * TILE_SIZE, 16 * TILE_SIZE, K.blueTower, 0.66, worldH, out);
+    placeScaledBuilding(scene, 40 * TILE_SIZE, 16 * TILE_SIZE, K.blueTower, 0.66, worldH, out);
+    placeScaledBuilding(scene, 24 * TILE_SIZE, 46 * TILE_SIZE, K.blueTower, 0.62, worldH, out);
+    placeScaledBuilding(scene, 40 * TILE_SIZE, 46 * TILE_SIZE, K.blueTower, 0.62, worldH, out);
   }
 }

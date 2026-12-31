@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { WAVE4_ASSET_KEYS } from '../assets/Wave4SettlementManifest';
 import { AudioManager } from '../audio/AudioManager';
 import type { CombatSystem } from '../combat/CombatSystem';
 import type { VfxManager } from '../combat/VfxManager';
@@ -18,7 +19,7 @@ interface ShrineNode {
   x: number;
   y: number;
   used: boolean;
-  pillar: Phaser.GameObjects.Graphics;
+  pillar: Phaser.GameObjects.Image | Phaser.GameObjects.Graphics;
   beam: Phaser.GameObjects.Rectangle;
   label: Phaser.GameObjects.Text;
   prompt: Phaser.GameObjects.Text;
@@ -31,12 +32,13 @@ export class TreasureGoblin extends EnemyBase {
   private readonly tagText: Phaser.GameObjects.Text;
 
   constructor(scene: Phaser.Scene, x: number, y: number, floor: number, onDeath: (e: EnemyBase) => void) {
+    const texKey = scene.textures.exists('w4_mob_raider_red') ? 'w4_mob_raider_red' : TEXTURE_KEYS.enemyRanged;
     super(
       scene,
       x,
       y,
       {
-        textureKey: TEXTURE_KEYS.enemyRanged,
+        textureKey: texKey,
         maxHp: Math.round(95 * (1 + (floor - 1) * 0.35)),
         hitboxWidth: 18,
         hitboxHeight: 16,
@@ -114,18 +116,27 @@ export class FieldEventsManager {
       const y = (ty + 0.5) * TILE_SIZE;
 
       const beam = scene.add
-        .rectangle(x, y - 26, 12, 64, cfg.tint, 0.18)
+        .rectangle(x, y - 28, 12, 64, cfg.tint, 0.2)
         .setDepth(DEPTH.landmark)
         .setBlendMode(Phaser.BlendModes.ADD);
-      const pillar = scene.add.graphics().setDepth(DEPTH.entity - 1).setPosition(x, y);
-      pillar.fillStyle(0x1e293b, 1).fillRect(-8, -10, 16, 20);
-      pillar.lineStyle(2, cfg.tint, 0.95).strokeRect(-8, -10, 16, 20);
-      pillar.fillStyle(cfg.tint, 0.9).fillCircle(0, -14, 6);
-      pillar.fillStyle(0xffffff, 0.95).fillCircle(0, -14, 2.5);
+      let pillar: Phaser.GameObjects.Image | Phaser.GameObjects.Graphics;
+      if (scene.textures.exists(WAVE4_ASSET_KEYS.shrineAltar)) {
+        pillar = scene.add
+          .image(x, y - 4, WAVE4_ASSET_KEYS.shrineAltar)
+          .setOrigin(0.5, 0.65)
+          .setDepth(DEPTH.entity - 1);
+      } else {
+        const g = scene.add.graphics().setDepth(DEPTH.entity - 1).setPosition(x, y);
+        g.fillStyle(0x1e293b, 1).fillRect(-8, -10, 16, 20);
+        g.lineStyle(2, cfg.tint, 0.95).strokeRect(-8, -10, 16, 20);
+        g.fillStyle(cfg.tint, 0.9).fillCircle(0, -14, 6);
+        g.fillStyle(0xffffff, 0.95).fillCircle(0, -14, 2.5);
+        pillar = g;
+      }
 
       const title = I18n.getLang() === 'vi' ? cfg.nameVi : cfg.nameEn;
       const label = scene.add
-        .text(x, y - 32, title, {
+        .text(x, y - 36, title, {
           fontFamily: UI_FONT,
           fontSize: '7.5px',
           fontStyle: 'bold',
