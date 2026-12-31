@@ -2,6 +2,7 @@ import { RegionRegistry, type RegionRegistryStore } from './RegionRegistry';
 import { REGION_IDS, type RegionDefinition, type RegionPersistentState } from './RegionTypes';
 import { WorldClockController, type OfflineAdvanceResult } from './WorldClock';
 import { WorldStateStore, type WorldStateChangeEvent } from './WorldStateStore';
+import { HabitatSimulationManager } from './ecology/HabitatSimulationManager';
 import { NpcScheduleManager } from './npc/NpcScheduleManager';
 import type { WorldSaveData } from './persistence/WorldSaveSchema';
 
@@ -19,13 +20,16 @@ export class WorldManagerController {
   readonly store: WorldStateStore;
   readonly clock: WorldClockController;
   readonly npcSchedules: NpcScheduleManager;
+  readonly ecology: HabitatSimulationManager;
 
   constructor(private readonly registry: RegionRegistryStore = RegionRegistry) {
     this.store = new WorldStateStore(registry);
     this.clock = new WorldClockController();
     this.npcSchedules = new NpcScheduleManager();
+    this.ecology = new HabitatSimulationManager();
     this.clock.onMinuteTick((view) => {
       this.npcSchedules.reconcileAllForClock(view.minuteOfDay, false);
+      this.ecology.simulateToGameMinute(view.totalGameMinutes);
     });
   }
 
@@ -43,6 +47,7 @@ export class WorldManagerController {
     this.lifecycle = 'INITIALIZING';
     const snap = this.store.createNewWorld(seed);
     this.clock.reset(nowWallMs);
+    this.ecology.initializeNewEcology(snap.metadata.worldSeed, this.clock.getCurrentTime().totalGameMinutes);
     this.lastOfflineResult = null;
     this.npcSchedules.reconcileAllForClock(this.clock.getMinuteOfDay(), true);
     this.activeRegionId = snap.playerLocation.regionId;
@@ -50,7 +55,10 @@ export class WorldManagerController {
     return snap;
   }
 
-  /** Restores persistent world state from validated SaveSnapshot.worldState and runs bounded offline time. */
+  /**
+   * Restores persistent world state from validated SaveSnapshot.worldState.
+   * Hydrates ecology BEFORE offline clock advancement so offline hours simulate habitat recovery accurately.
+   */
   hydrateFromSave(worldData?: WorldSaveData | null, nowWallMs = Date.now()): WorldSaveData {
     if (!worldData) {
       if (this.isReady && this.store.isInitialized) {
@@ -61,9 +69,23 @@ export class WorldManagerController {
     this.lifecycle = 'INITIALIZING';
     this.store.hydrateFromSave(worldData);
     if (worldData.clock) {
-      this.lastOfflineResult = this.clock.restore(worldData.clock, nowWallMs);
+      // 1. Restore base clock timestamp first (without offline advance yet)
+      this.clock.restore(worldData.clock);
+      // 2. Hydrate ecology state at the pre-offline game minute
+      this.ecology.restore(
+        worldData.ecology,
+        worldData.metadata.worldSeed,
+        this.clock.getCurrentTime().totalGameMinutes,
+      );
+      // 3. Apply bounded offline elapsed time (triggers onMinuteTick -> ecology simulation)
+      this.lastOfflineResult = this.clock.applyOfflineElapsed(nowWallMs);
     } else {
       this.clock.reset(nowWallMs);
+      this.ecology.restore(
+        worldData.ecology,
+        worldData.metadata.worldSeed,
+        this.clock.getCurrentTime().totalGameMinutes,
+      );
       this.lastOfflineResult = null;
     }
     this.npcSchedules.reconcileAllForClock(this.clock.getMinuteOfDay(), true);
@@ -169,6 +191,7 @@ export class WorldManagerController {
     try {
       const snap = this.store.getWorldSnapshot();
       snap.clock = this.clock.serialize();
+      snap.ecology = this.ecology.serialize();
       this.store.clearDirty();
       return snap;
     } finally {

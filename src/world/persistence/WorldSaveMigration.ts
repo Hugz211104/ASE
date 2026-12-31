@@ -4,6 +4,7 @@ import { REGION_IDS } from '../RegionTypes';
 import { createInitialClockState } from '../WorldClock';
 import {
   WORLD_SCHEMA_VERSION,
+  createInitialEcologySnapshot,
   createInitialWorldSaveData,
   type WorldSaveData,
 } from './WorldSaveSchema';
@@ -50,8 +51,8 @@ export function migrateSaveSnapshot(raw: unknown, now = Date.now()): MigrationRe
     };
   }
 
-  // Already current version (v4) with valid worldState & clock -> idempotent pass-through
-  if (parsed.version === WORLD_SCHEMA_VERSION && parsed.worldState && parsed.worldState.clock) {
+  // Already current version (v5) with valid worldState, clock & ecology -> idempotent pass-through
+  if (parsed.version === WORLD_SCHEMA_VERSION && parsed.worldState && parsed.worldState.clock && parsed.worldState.ecology) {
     const check = validateSaveSnapshot(parsed);
     if (!check.ok) {
       return { status: 'corrupt', snapshot: null, error: check.errors.join(' ') };
@@ -59,20 +60,22 @@ export function migrateSaveSnapshot(raw: unknown, now = Date.now()): MigrationRe
     return { status: 'ok', snapshot: parsed as SaveSnapshot };
   }
 
-  // Migrate v3 -> v4 cleanly while preserving 100% of existing worldState, regions & worldSeed
-  if (parsed.version === 3 && parsed.worldState) {
-    const v3Check = validateSaveSnapshot(parsed);
-    if (!v3Check.ok) {
-      return { status: 'corrupt', snapshot: null, error: v3Check.errors.join(' ') };
+  // Migrate v3 / v4 -> v5 cleanly while preserving 100% of existing worldState, regions, worldSeed & clock
+  if ((parsed.version === 3 || parsed.version === 4) && parsed.worldState) {
+    const prevCheck = validateSaveSnapshot(parsed);
+    if (!prevCheck.ok) {
+      return { status: 'corrupt', snapshot: null, error: prevCheck.errors.join(' ') };
     }
+    const clock = parsed.worldState.clock ?? createInitialClockState(now);
     const upgradedWorld: WorldSaveData = {
       ...parsed.worldState,
       schemaVersion: WORLD_SCHEMA_VERSION,
-      clock: parsed.worldState.clock ?? createInitialClockState(now),
+      clock,
+      ecology: parsed.worldState.ecology ?? createInitialEcologySnapshot(clock.totalGameMinutes),
     };
     return {
       status: 'migrated',
-      migratedFromVersion: 3,
+      migratedFromVersion: parsed.version,
       snapshot: {
         ...(parsed as SaveSnapshot),
         version: WORLD_SCHEMA_VERSION,

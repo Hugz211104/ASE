@@ -1,8 +1,10 @@
 import { REGION_IDS, type RegionPersistentState } from '../RegionTypes';
 import { deriveRegionSeed } from '../RegionRegistry';
-import { createInitialClockState, type WorldClockState } from '../WorldClock';
+import { DEFAULT_START_MINUTE, createInitialClockState, resolveDayPhase, type WorldClockState } from '../WorldClock';
+import { DEFAULT_HABITAT_DEFINITIONS } from '../ecology/HabitatDefinitions';
+import type { EcologySnapshot } from '../ecology/HabitatTypes';
 
-export const WORLD_SCHEMA_VERSION = 4;
+export const WORLD_SCHEMA_VERSION = 5;
 
 export interface WorldSaveMetadata {
   saveId: string;
@@ -34,6 +36,27 @@ export interface WorldSaveData {
   regions: Record<string, RegionPersistentState>;
   progression: WorldProgressionState;
   clock?: WorldClockState;
+  ecology?: EcologySnapshot;
+}
+
+export function createInitialEcologySnapshot(currentTotalGameMinutes = DEFAULT_START_MINUTE): EcologySnapshot {
+  const safeMinute = Math.max(0, Math.floor(currentTotalGameMinutes));
+  const phase = resolveDayPhase(safeMinute);
+  const out: EcologySnapshot = {};
+  for (const def of DEFAULT_HABITAT_DEFINITIONS) {
+    out[def.habitatId] = {
+      habitatId: def.habitatId,
+      regionId: def.regionId,
+      campId: def.campId,
+      population: def.initialPopulation,
+      carryingCapacity: def.carryingCapacity,
+      recoveryProgressBp: 0,
+      lastSimulatedGameMinute: safeMinute,
+      activePhase: phase,
+      suitabilityScore: 1,
+    };
+  }
+  return out;
 }
 
 export function createEmptyRegionState(
@@ -86,5 +109,6 @@ export function createInitialWorldSaveData(worldSeed: number, now = Date.now()):
       totalUniqueDefeats: 0,
     },
     clock: createInitialClockState(now),
+    ecology: createInitialEcologySnapshot(DEFAULT_START_MINUTE),
   };
 }

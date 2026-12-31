@@ -1,5 +1,6 @@
 import type { SaveSnapshot } from '../../items/ItemTypes';
 import type { RegionPersistentState } from '../RegionTypes';
+import { validateHabitatPopulationState } from '../ecology/HabitatValidator';
 import { WORLD_SCHEMA_VERSION, type WorldSaveData } from './WorldSaveSchema';
 
 export interface ValidationResult {
@@ -93,6 +94,16 @@ export function validateWorldSaveData(raw: unknown): ValidationResult {
       }
       if (typeof c.timeScale !== 'number' || !Number.isFinite(c.timeScale) || c.timeScale <= 0) {
         errors.push('Invalid clock.timeScale.');
+      }
+    }
+  }
+  if (w.ecology !== undefined) {
+    if (!isPlainObject(w.ecology)) {
+      errors.push('Invalid ecology object.');
+    } else {
+      for (const [habId, habState] of Object.entries(w.ecology)) {
+        const res = validateHabitatPopulationState(habState, habId);
+        if (!res.ok) errors.push(...res.errors.map((e) => `ecology.${habId}: ${e}`));
       }
     }
   }

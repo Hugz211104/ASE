@@ -11,6 +11,11 @@ import type { Player } from '../entities/Player';
 import { RangedEnemy } from '../entities/RangedEnemy';
 import { ShieldEnemy } from '../entities/ShieldEnemy';
 
+export interface CampEcologyHooks {
+  getCampBudget(campId: string): number | undefined;
+  onCampMemberDefeated(campId: string): void;
+}
+
 interface CampSlot {
   camp: CampConfig;
   kind: EnemyKind;
@@ -36,6 +41,7 @@ export class CampSpawner {
     private readonly onEnemyKilled: (enemy: EnemyBase, kind: EnemyKind, isElite: boolean) => void,
     camps: readonly CampConfig[] = WORLD_CONFIG.field.camps,
     playerAtk = 0,
+    private readonly ecologyHooks?: CampEcologyHooks,
   ) {
     this.enemiesGroup = scene.physics.add.group({ allowGravity: false });
     this.hpScale = getEnemyHpScale(floor, playerAtk);
@@ -45,6 +51,10 @@ export class CampSpawner {
       const homeX = (camp.tx + 0.5) * TILE_SIZE;
       const homeY = (camp.ty + 0.5) * TILE_SIZE;
       const total = camp.members.length;
+      const budget = this.ecologyHooks?.getCampBudget(camp.id);
+      const maxInitialSpawn = budget !== undefined ? Math.min(total, budget) : total;
+      let spawned = 0;
+
       camp.members.forEach((m, idx) => {
         const ang = (Math.PI * 2 * idx) / total;
         const r = m.isElite ? 0 : 48;
@@ -59,7 +69,10 @@ export class CampSpawner {
           respawnTimerMs: 0,
         };
         this.slots.push(slot);
-        this.spawnSlot(slot);
+        if (spawned < maxInitialSpawn) {
+          this.spawnSlot(slot);
+          spawned += 1;
+        }
       });
     }
   }
@@ -68,6 +81,7 @@ export class CampSpawner {
     const onDeath = (dead: EnemyBase): void => {
       this.enemiesGroup.remove(dead, false, false);
       this.vfx.spawnShatter(dead.hitboxCenterX, dead.hitboxCenterY, slot.isElite ? 22 : undefined);
+      this.ecologyHooks?.onCampMemberDefeated(slot.camp.id);
       this.onEnemyKilled(dead, slot.kind, slot.isElite);
       dead.destroy();
       slot.enemy = undefined;
@@ -131,12 +145,31 @@ export class CampSpawner {
     return [...byCamp.values()];
   }
 
+  private countAliveInCamp(campId: string): number {
+    let n = 0;
+    for (const s of this.slots) {
+      if (s.camp.id === campId && s.enemy && s.enemy.alive) n += 1;
+    }
+    return n;
+  }
+
   update(deltaMs: number, player: Player, combat: CombatSystem): void {
     const safePx = WORLD_CONFIG.field.respawnSafeDistTiles * TILE_SIZE;
     for (const s of this.slots) {
       if (s.enemy && s.enemy.alive) {
         s.enemy.update(deltaMs, player, combat, this.vfx);
-      } else if (s.respawnTimerMs > 0) {
+        continue;
+      }
+      const budget = this.ecologyHooks?.getCampBudget(s.camp.id);
+      if (budget !== undefined) {
+        // Ecology-governed camp: only spawn empty slot when habitat population has recovered above alive count
+        if (this.countAliveInCamp(s.camp.id) < budget) {
+          const dist = Math.hypot(player.hitboxCenterX - s.spawnX, player.hitboxCenterY - s.spawnY);
+          if (dist >= safePx) this.spawnSlot(s);
+        }
+        continue;
+      }
+      if (s.respawnTimerMs > 0) {
         s.respawnTimerMs -= deltaMs;
         if (s.respawnTimerMs <= 0) {
           const dist = Math.hypot(player.hitboxCenterX - s.spawnX, player.hitboxCenterY - s.spawnY);

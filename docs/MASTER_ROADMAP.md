@@ -15,12 +15,13 @@
 - [x] **AS-005.2 & AS-005.3 — Real Bitmap Pixel Art Overhaul (Havenfall V2)** (`6929b25`, `838c382`, `fca31f7`): 100% real pixel-art sprites replacing all primitive shapes, strict integer pixel scaling, `?preview=havenfall-v2`, 0 console errors.
 - [x] **AS-006 — Emerald Deepwood (Open World Forest Environment & Exploration Design)** (`0bab50e`, `0b097e5`): 6 handcrafted areas & 3 reconnecting routes on `64×64` Field T1, `?preview=emerald-deepwood`, **29/29 unit tests**.
 - [x] **AS-007 — Persistent World Foundation** (`84d49e8`): `RegionRegistry`, `WorldStateStore`, `WorldManager`, atomic `SaveSystem` v3, **43/43 unit tests** (11 suites), **8/8 production browser smoke tests**.
-- [x] **AS-008 — World Clock & Living NPC Schedule System**: `WorldClock.ts` (integer minutes, 12h bounded offline catch-up, `#as-world-clock` HUD), Save Schema v4 migration, 4 Havenfall NPC schedules & waypoint walker (`TownScheduleNpc.ts`), **53/53 unit tests** (15 suites), **8/8 production browser smoke tests** (0 console errors).
+- [x] **AS-008 — World Clock & Living NPC Schedule System** (`f771d89`): `WorldClock.ts` (integer minutes, 12h bounded offline catch-up, `#as-world-clock` HUD), Save Schema v4 migration, 4 Havenfall NPC schedules & waypoint walker (`TownScheduleNpc.ts`), **53/53 unit tests**.
+- [x] **AS-009 — Monster Ecology & Habitat Simulation**: Phaser-free `HabitatSimulationManager.ts` (5 Emerald Deepwood habitats, deterministic hourly recovery, day/night & weather suitability, Region isolation), Save Schema v5 migration (`v1..v4 → v5`, pre-offline ecology hydration), `CampSpawner` population budget hooks, **61/61 unit tests** (18 suites), **7/7 production browser smoke tests** (0 console errors).
 
 ---
 
-## Upcoming Phases (Awaiting Developer Approval of AS-008)
-- [ ] **AS-009 — Monster Ecology & Habitat Simulation** *(awaiting developer approval)*
+## Upcoming Phases (Awaiting Developer Approval of AS-009)
+- [ ] **AS-010 — Dynamic World Events** *(awaiting developer approval)*
 - [ ] **Phase 1 — Combat & Gameplay Overhaul**
 - [ ] **Phase 2 — World, Encounters & Boss Depth**
 - [ ] **Phase 3 — Progression, Crafting & Endgame Loop**

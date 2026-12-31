@@ -209,6 +209,22 @@ export class ZoneManager {
       biomeName = BIOME_CONFIGS[this.environment.biomeId].nameEn;
       const sp = spawnKey === 'north' ? f.northBossGate : f.southGate;
       spawnX = (sp.tx + 0.5) * TILE_SIZE; spawnY = (sp.ty + (spawnKey === 'north' ? 2.2 : -1.8)) * TILE_SIZE;
+      if (regionCtx) {
+        WorldManager.ecology.setRegionEnvironment(regionCtx.definition.id, {
+          biomeId: this.environment.biomeId,
+          weather: this.environment.weather,
+          phase: WorldManager.clock.getCurrentPhase(),
+        });
+      }
+      const ecologyHooks = regionCtx
+        ? {
+            getCampBudget: (campId: string) =>
+              WorldManager.ecology.getSpawnBudgetForCamp(regionCtx.definition.id, campId),
+            onCampMemberDefeated: (campId: string) => {
+              WorldManager.ecology.recordDefeatByCamp(regionCtx.definition.id, campId, 1);
+            },
+          }
+        : undefined;
       this.camps = new CampSpawner(
         this.scene,
         this.floor,
@@ -216,6 +232,7 @@ export class ZoneManager {
         (e, k, el) => { this.totalKills += 1; this.callbacks?.onEnemyKilled(e, k, el); },
         this.map.camps,
         this.player?.getAttackDamage() ?? 0,
+        ecologyHooks,
       );
       this.harvest = new HarvestManager(
         this.scene, this.map, this.vfx,

@@ -44,4 +44,9 @@
   - Upgraded persistence to Save Schema **v4** (`v1/v2/v3 → v4` migration, clock validation, corrupt clock rejection).
   - Created 4 authored, collision-validated 24h Havenfall NPC schedules (`NpcScheduleDefinitions.ts`, `NpcScheduleValidator.ts`, `NpcScheduleManager.ts`, `TownScheduleNpc.ts`) for Blacksmith, Guild Receptionist, Innkeeper, and Town Guard with waypoint walking, interaction pause/resume, and offline position reconciliation.
   - Verified: `typecheck` PASS, **53/53 unit tests PASS** (15 suites, +4 new AS-008 suites), `build` PASS, **8/8 production browser smoke test checkpoints PASS** (0 console errors, 0 failed HTTP requests).
-- [ ] **AS-009 (Next)** — Awaiting developer approval of AS-008 before proceeding.
+- [x] **AS-009 — Monster Ecology & Habitat Simulation (Save Schema v5)**
+  - Implemented Phaser-independent ecology domain layer (`src/world/ecology/HabitatTypes.ts`, `HabitatDefinitions.ts`, `HabitatValidator.ts`, `HabitatSimulationManager.ts`) with 5 Emerald Deepwood habitats, deterministic hourly recovery, seeded suitability variation, day/night activity phases, biome/weather suitability, and Region isolation.
+  - Upgraded persistence to Save Schema **v5** (`v1/v2/v3/v4 → v5` migration, strict population bounds validation, and ecology hydration BEFORE bounded 12h offline clock advancement in `WorldManager.ts`).
+  - Integrated habitat population budgets into `CampSpawner.ts` & `ZoneManager.ts` (respecting capacity, preventing duplicate spawns, and ensuring scene teardown never decrements persisted population).
+  - Verified: `typecheck` PASS, **61/61 unit tests PASS** (18 suites, +3 new AS-009 suites), `build` PASS, **7/7 production browser smoke test checkpoints PASS** (0 console errors, 0 failed HTTP requests).
+- [ ] **AS-010 (Next)** — Awaiting developer approval of AS-009 before proceeding.
