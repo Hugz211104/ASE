@@ -205,12 +205,12 @@ export class ZoneManager {
       ? WorldManager.events.getActiveWeatherOverride(regionCtx.definition.id)
       : undefined;
     this.environment = rollRandomEnvironment(this.floor, zone, {
-      ...(zone === 'FIELD' && this.floor === 1 ? { biomeId: 'emerald_forest' as const } : {}),
+      ...(zone === 'FIELD' && this.activeLayer === 'overworld' ? { biomeId: 'emerald_forest' as const } : {}),
       timeOfDay: clockTimeOfDay,
       ...(activeEventWeather ? { weather: activeEventWeather } : {}),
       ...envOverride,
     });
-    this.map = generateWorldMap(zone, this.floor, this.environment.biomeId, regionCtx?.state.regionSeed);
+    this.map = generateWorldMap(zone, this.floor, this.environment.biomeId, regionCtx?.state.regionSeed, this.activeLayer);
     if (zone === 'FIELD' && regionCtx) {
       const bloomNodes = WorldManager.events.getActiveBloomNodes(regionCtx.definition.id);
       for (const bn of bloomNodes) {

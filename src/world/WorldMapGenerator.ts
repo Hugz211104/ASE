@@ -1,10 +1,11 @@
-import { WorldTileKind, type TileCoord, type ZoneId } from '../config/constants';
+import { WorldTileKind, type TileCoord, type WorldLayer, type ZoneId } from '../config/constants';
 import type { BiomeId } from '../config/environmentConfig';
 import { collectHavenfallSolidTiles } from '../config/havenfallLayout';
 import { WORLD_CONFIG, type CampConfig } from '../config/worldConfig';
 import { generateEmeraldDeepwoodMap } from './EmeraldDeepwoodGenerator';
 import { generateFieldMap } from './FieldMazeGenerator';
 import { buildSolidGrid, carveLine, carveRect, collectPathCoords, makeGrid } from './MapGridUtils';
+import { generateScenicOverworldMap } from './OverworldScenicGenerator';
 import { getSettlementStyle } from './WorldLayerRules';
 
 export { pickWalkableGoblinTile } from './MapGridUtils';
@@ -213,6 +214,7 @@ export function generateWorldMap(
   floor: number,
   biomeId: BiomeId = 'emerald_forest',
   customSeed?: number,
+  layer?: WorldLayer,
 ): WorldMapData {
   if (zone === 'TOWN') {
     const style = getSettlementStyle(floor);
@@ -221,8 +223,11 @@ export function generateWorldMap(
     return generateTown();
   }
   if (zone === 'FIELD') {
-    if (floor === 1 && biomeId === 'emerald_forest') {
+    if (floor === 1 && biomeId === 'emerald_forest' && layer !== 'dungeon') {
       return generateEmeraldDeepwoodMap(floor, customSeed ?? 6001);
+    }
+    if (layer === 'overworld') {
+      return generateScenicOverworldMap(floor, biomeId, customSeed);
     }
     return generateFieldMap(floor, biomeId, customSeed);
   }
