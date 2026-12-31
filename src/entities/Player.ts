@@ -74,7 +74,7 @@ export class Player extends Phaser.GameObjects.Container implements PlayerAction
   private momentumStreak = 0;
 
   private potions: number = BALANCE.potion.startCount; private potionCooldownMs = 0;
-  private stateTimerMs = 0; private invulnMs = 0; private dashCooldownMs = 0;
+  private stateTimerMs = 0; private invulnMs = 0; private attackCooldownMs = 0; private dashCooldownMs = 0;
   private parryCooldownMs = 0; private skillCooldownMs = 0; private skill2CooldownMs = 0;
   private ultCooldownMs = 0; private mouse4Down = false; private kbVx = 0; private kbVy = 0;
   private lastStatsEmitMs = 0;
@@ -301,7 +301,7 @@ export class Player extends Phaser.GameObjects.Container implements PlayerAction
       .addState(k('IDLE'), { onEnter: () => this.body.setVelocity(0, 0) })
       .addState(k('MOVE'), {})
       .addState(k('BLOCK'), { onExit: () => { this.sword.clearTint(); this.offSword.clearTint(); } })
-      .addState(k('ATTACK'), { onEnter: () => this.actions.enterAttack(this), onUpdate: (_c, dt) => { if (this.actions.updateAttack(this, dt)) this.fsm.transition('ATTACK', true); } })
+      .addState(k('ATTACK'), { onEnter: () => this.actions.enterAttack(this), onExit: () => { this.attackCooldownMs = BALANCE.combo.attackCooldownMs / Math.max(0.6, this.getAttackSpeedMult()); }, onUpdate: (_c, dt) => { if (this.actions.updateAttack(this, dt)) this.fsm.transition('ATTACK', true); } })
       .addState(k('DASH'), {
         onEnter: () => {
           this.invulnMs = Math.max(this.invulnMs, BALANCE.dash.iframeMs);
@@ -322,7 +322,7 @@ export class Player extends Phaser.GameObjects.Container implements PlayerAction
 
   update(deltaMs: number): void {
     if (this.isDead) return;
-    this.invulnMs = Math.max(0, this.invulnMs - deltaMs); this.dashCooldownMs = Math.max(0, this.dashCooldownMs - deltaMs);
+    this.invulnMs = Math.max(0, this.invulnMs - deltaMs); this.attackCooldownMs = Math.max(0, this.attackCooldownMs - deltaMs); this.dashCooldownMs = Math.max(0, this.dashCooldownMs - deltaMs);
     this.parryCooldownMs = Math.max(0, this.parryCooldownMs - deltaMs); this.skillCooldownMs = Math.max(0, this.skillCooldownMs - deltaMs);
     this.skill2CooldownMs = Math.max(0, this.skill2CooldownMs - deltaMs); this.ultCooldownMs = Math.max(0, this.ultCooldownMs - deltaMs);
     this.potionCooldownMs = Math.max(0, this.potionCooldownMs - deltaMs);
@@ -423,7 +423,7 @@ export class Player extends Phaser.GameObjects.Container implements PlayerAction
   }
 
   private busy(): boolean { const s = this.fsm.state; return this.isDead || s === 'SWORD_SKILL' || s === 'SKILL2' || s === 'ULTIMATE' || s === 'HURT' || s === 'GUARD_BREAK'; }
-  private tryStartAttack(): void { if (!this.busy()) { if (this.fsm.state === 'ATTACK') { this.actions.tryBufferAttack(); return; } this.actions.prepareNextComboStep(this); this.fsm.transition('ATTACK', true); } }
+  private tryStartAttack(): void { if (!this.busy()) { if (this.fsm.state === 'ATTACK') { this.actions.tryBufferAttack(); return; } if (this.attackCooldownMs > 0) return; this.actions.prepareNextComboStep(this); this.fsm.transition('ATTACK', true); } }
   private tryStartDash(): void { if (!this.busy() && this.dashCooldownMs <= 0) this.fsm.transition('DASH', true); }
   private tryStartParry(): void {
     if (!canForceDeflect(this.fsm.state, this.isDead, this.parryCooldownMs)) return;

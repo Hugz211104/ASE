@@ -108,13 +108,16 @@ export class SaoHud {
       <div class="as-xp-row as-xp-top" data-el="xprow"></div>
       <div class="as-hotbar-body">
         <section class="as-hb-actions" aria-label="Skills and Consumables">
-          <div class="as-act-slot as-act-skill" data-skbox="0"><img data-si="0" alt="Q" /><span class="as-act-key">Q</span><span class="as-act-rank" data-sr="0"></span><div class="as-act-cd" data-scd="0"></div></div>
-          <div class="as-act-slot as-act-skill" data-skbox="1"><img data-si="1" alt="E" /><span class="as-act-key">E</span><span class="as-act-rank" data-sr="1"></span><div class="as-act-cd" data-scd="1"></div></div>
-          <div class="as-act-slot as-act-skill" data-skbox="2"><img data-si="2" alt="R" /><span class="as-act-key">R</span><span class="as-act-rank" data-sr="2"></span><div class="as-act-cd" data-scd="2"></div></div>
-          <div class="as-hb-divider"></div>
-          <div class="as-act-slot as-act-cons" data-el="potbox"><img src="assets/icons/raven/potion.png" alt="HP Potion" /><span class="as-act-key">1</span><span class="as-act-qty" data-el="potqty">3</span><div class="as-act-cd" data-el="potcd"></div></div>
-          <div class="as-act-slot as-act-cons is-empty-cons" title="Ô vật phẩm 2 (Trống)"><span class="as-cons-dash">—</span><span class="as-act-key">2</span></div>
-          <div class="as-act-slot as-act-cons is-empty-cons" title="Ô vật phẩm 3 (Trống)"><span class="as-cons-dash">—</span><span class="as-act-key">3</span></div>
+          <div class="as-hb-act-row">
+            <div class="as-act-slot as-act-skill" data-skbox="0"><img data-si="0" alt="Q" /><span class="as-act-key">Q</span><span class="as-act-rank" data-sr="0"></span><div class="as-act-cd" data-scd="0"></div></div>
+            <div class="as-act-slot as-act-skill" data-skbox="1"><img data-si="1" alt="E" /><span class="as-act-key">E</span><span class="as-act-rank" data-sr="1"></span><div class="as-act-cd" data-scd="1"></div></div>
+            <div class="as-act-slot as-act-skill" data-skbox="2"><img data-si="2" alt="R" /><span class="as-act-key">R</span><span class="as-act-rank" data-sr="2"></span><div class="as-act-cd" data-scd="2"></div></div>
+          </div>
+          <div class="as-hb-act-row">
+            <div class="as-act-slot as-act-cons" data-el="potbox"><img src="assets/icons/raven/potion.png" alt="HP Potion" /><span class="as-act-key">1</span><span class="as-act-qty" data-el="potqty">3</span><div class="as-act-cd" data-el="potcd"></div></div>
+            <div class="as-act-slot as-act-cons is-empty-cons" title="Ô vật phẩm 2 (Trống)"><span class="as-cons-dash">—</span><span class="as-act-key">2</span></div>
+            <div class="as-act-slot as-act-cons is-empty-cons" title="Ô vật phẩm 3 (Trống)"><span class="as-cons-dash">—</span><span class="as-act-key">3</span></div>
+          </div>
         </section>
         <section class="as-hb-equip" aria-label="Dual Wield Equipment">
           <div class="as-dual-combo-badge" data-el="dualcombo">✦ DUAL COMBO</div>
