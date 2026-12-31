@@ -1,4 +1,10 @@
 import { TALENT_BY_ID, TALENT_NODES } from '../../config/arpgConfig';
+import {
+  computeClassTalentBonus,
+  formatClassTalentBonusSummary,
+  getClassTalentProfile,
+} from '../../config/classTalentTrees';
+import { getHeroClass } from '../../config/heroClasses';
 import { I18n } from '../../core/I18n';
 import { InventorySystem } from '../../items/InventorySystem';
 import type { TalentId } from '../../items/ItemTypes';
@@ -7,6 +13,10 @@ import { escHtml } from '../UiDom';
 export function renderTalentsTabHtml(selectedTalentId: TalentId): string {
   const isVi = I18n.getLang() === 'vi';
   const tp = InventorySystem.talentPoints;
+  const heroCls = getHeroClass(InventorySystem.heroClass);
+  const clsTree = getClassTalentProfile(heroCls.id);
+  const clsBonus = computeClassTalentBonus(heroCls.id, InventorySystem.talents);
+  const clsSummary = formatClassTalentBonusSummary(clsBonus);
 
   const lines: string[] = [];
   for (const node of TALENT_NODES) {
@@ -71,18 +81,23 @@ export function renderTalentsTabHtml(selectedTalentId: TalentId): string {
   return `
     <div class="as-tree-wrap">
       <div class="as-tree-hdr">
-        <div style="font-size:13.5px;font-weight:800;color:#facc15">
-          ${isVi ? 'CÂY KỸ NĂNG' : 'SKILL TREE'} • LV.${InventorySystem.level} &nbsp;•&nbsp;
+        <div style="font-size:13.5px;font-weight:800;color:${heroCls.accentCss}">
+          ${isVi ? 'CÂY THIÊN PHÚ' : 'CLASS TREE'}: ${escHtml(isVi ? heroCls.nameVi : heroCls.nameEn)} • LV.${InventorySystem.level} &nbsp;•&nbsp;
           ${isVi ? 'ĐIỂM CHƯA CỘNG' : 'POINTS'}: <span style="font-size:16px;color:#ffffff">${tp}</span>
         </div>
-        <div style="font-size:11.5px;color:#cbb9e0">${isVi ? 'Bấm nút để xem • Bấm đúp để cộng nhanh' : 'Click to inspect • Double-click to allocate'}</div>
+        <div style="font-size:11px;color:#cbb9e0">${escHtml(clsTree.summaryVi)}</div>
         <button class="as-btn orange" style="font-size:11.5px" data-act="reset-talents">${isVi ? 'TẨY ĐIỂM MIỄN PHÍ' : 'FREE RESPEC'}</button>
+      </div>
+      <div class="as-scroll-strip" style="border-color:${heroCls.accentCss};padding:4px 8px;margin-bottom:4px;font-size:11px">
+        <img src="${heroCls.portraitUrl}" alt="" style="width:24px;height:24px;object-fit:contain;image-rendering:pixelated" />
+        <b style="color:${heroCls.accentCss}">✦ BUFF ĐẶC THÙ (${clsBonus.spentPoints} điểm):</b>
+        <span style="color:#fef08a">${escHtml(clsSummary)}</span>
       </div>
       <div class="as-tree-stage">
         <svg class="as-tree-svg" viewBox="0 0 900 410" preserveAspectRatio="none">${lines.join('')}</svg>
-        <div class="as-tree-branch-lbl" style="left:16%;top:5%;color:#fb923c">${isVi ? 'CUỒNG CHIẾN' : 'BERSERKER'}</div>
-        <div class="as-tree-branch-lbl" style="right:14%;top:5%;color:#38bdf8">${isVi ? 'KIẾM THÁNH' : 'BLADE DANCER'}</div>
-        <div class="as-tree-branch-lbl" style="left:50%;bottom:2%;transform:translateX(-50%);color:#4ade80">${isVi ? 'PHÁO ĐÀI' : 'JUGGERNAUT'}</div>
+        <div class="as-tree-branch-lbl" style="left:16%;top:4%;color:#fb923c">${escHtml(isVi ? clsTree.branches.leftVi : clsTree.branches.leftEn)}</div>
+        <div class="as-tree-branch-lbl" style="right:14%;top:4%;color:#38bdf8">${escHtml(isVi ? clsTree.branches.rightVi : clsTree.branches.rightEn)}</div>
+        <div class="as-tree-branch-lbl" style="left:50%;top:62%;transform:translateX(-50%);color:#4ade80">${escHtml(isVi ? clsTree.branches.bottomVi : clsTree.branches.bottomEn)}</div>
         ${nodeBtns}
       </div>
       <div class="as-tree-inspector" style="border-color:${sel.color}">

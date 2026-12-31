@@ -1,5 +1,6 @@
 import { RUNES_CONFIG } from '../config/arpgConfig';
 import { BALANCE } from '../config/balance';
+import { computeClassTalentBonus } from '../config/classTalentTrees';
 import type { ElementType } from '../config/elementConfig';
 import { ITEMS_CONFIG } from '../config/itemsConfig';
 import { getWeaponEvoStage, inferWeaponType, WEAPON_ARCHETYPES } from '../config/weaponsConfig';
@@ -152,6 +153,21 @@ export function computePlayerStats(equipped: EquippedGear, talents: TalentRanks 
   const magicFindPct = rk('fortune_hunter') * 0.08;
   const xpBonusPct = rk('fortune_hunter') * 0.15;
 
+  // Apply Class-Specific Skill Tree Specialization Buffs
+  const clsBonus = computeClassTalentBonus(mainWeaponType, talents);
+  if (clsBonus.atkPct > 0) atk = Math.round(atk * (1 + clsBonus.atkPct));
+  maxHp += clsBonus.maxHp;
+  maxGuard += clsBonus.maxGuard;
+  critChance += clsBonus.critChance;
+  critDamageMult += clsBonus.critDamageMult;
+  attackSpeedPct += clsBonus.attackSpeedPct;
+  moveSpeedPct += clsBonus.moveSpeedPct;
+  cdr += clsBonus.cdr;
+  lifesteal += clsBonus.lifesteal;
+  parryBonusMs += clsBonus.parryBonusMs;
+  thorns += clsBonus.thorns;
+  const totalCounterBonusPct = counterBonusPct + clsBonus.counterBonusPct;
+
   const mainLvl = equipped.mainHand?.upgradeLevel ?? 0;
   const offLvl = equipped.offHand?.upgradeLevel ?? 0;
   const highestWeaponLvl = Math.max(mainLvl, offLvl);
@@ -171,7 +187,7 @@ export function computePlayerStats(equipped: EquippedGear, talents: TalentRanks 
     thorns: Math.min(1.5, Number(thorns.toFixed(2))),
     magicFindPct: Number(magicFindPct.toFixed(2)),
     xpBonusPct: Number(xpBonusPct.toFixed(2)),
-    counterBonusPct: Number(counterBonusPct.toFixed(2)),
+    counterBonusPct: Number(totalCounterBonusPct.toFixed(2)),
     chainLightningChance: Math.min(0.8, Number(chainLightningChance.toFixed(2))),
     dualBladesActive,
     upgradeGlowTier,
