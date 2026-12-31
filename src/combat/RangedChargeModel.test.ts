@@ -21,7 +21,7 @@ describe('RangedChargeModel (Bow & Staff 3-Tier Charge)', () => {
     expect(computeChargeTier(CHARGE_TIER_THRESHOLDS_MS.tier3)).toBe(3);
   });
 
-  it('matches bow tier rules: T1 +dmg, T2 3 arrows, T3 pierce + explode', () => {
+  it('matches bow tier rules: T1 +dmg, T2 3 arrows, T3 3 arrows + pierce + explode', () => {
     const t0 = getChargedShotSpec('bow', 0);
     const t1 = getChargedShotSpec('bow', 1);
     const t2 = getChargedShotSpec('bow', 2);
@@ -30,6 +30,9 @@ describe('RangedChargeModel (Bow & Staff 3-Tier Charge)', () => {
     expect(t1.damageMult).toBeGreaterThan(t0.damageMult);
     expect(t2.projectileCount).toBe(3);
     expect(t2.spreadsRad.length).toBe(3);
+    expect(t3.projectileCount).toBe(3);
+    expect(t3.spreadsRad.length).toBe(3);
+    expect(t3.damageMult).toBeGreaterThan(t2.damageMult);
     expect(t3.pierceCount).toBeGreaterThanOrEqual(4);
     expect(t3.aoeRadius).toBeGreaterThan(50);
   });

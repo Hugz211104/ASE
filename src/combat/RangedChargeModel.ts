@@ -43,8 +43,8 @@ export function getChargedShotSpec(weapon: 'bow' | 'staff', tier: ChargeTier): C
       // Tier 2 Bow: 3-arrow fan volley
       return { tier, damageMult: 1.18, projectileCount: 3, spreadsRad: [-0.17, 0, 0.17], speed: 530, lifetimeMs: 1050, pierceCount: 1, aoeRadius: 0, breaksShield: false, scale: 1.18 };
     }
-    // Tier 3 Bow: piercing + explosive empowered shot
-    return { tier, damageMult: 2.35, projectileCount: 1, spreadsRad: [0], speed: 620, lifetimeMs: 1380, pierceCount: 5, aoeRadius: 76, breaksShield: true, scale: 1.42 };
+    // Tier 3 Bow: keeps Tier 2's 3-arrow volley + adds piercing & explosive blasts on every arrow
+    return { tier, damageMult: 1.55, projectileCount: 3, spreadsRad: [-0.16, 0, 0.16], speed: 620, lifetimeMs: 1380, pierceCount: 5, aoeRadius: 76, breaksShield: true, scale: 1.42 };
   }
 
   // Staff: all 3 tiers progressively scale damage, flight range/lifetime, and explosion radius
