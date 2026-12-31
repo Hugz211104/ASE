@@ -7,12 +7,8 @@ import { SKILLS_BY_ID, getSkillRankCdMult, type SkillSlotKey } from '../config/s
 import { EventBus, type BossStatsPayload, type ComboHitPayload, type PlayerStatsPayload, type WeaponStrikePayload } from '../core/EventBus';
 import { isFullscreen, onFullscreenChange, toggleFullscreen } from '../core/Fullscreen';
 import { I18n, t } from '../core/I18n';
-import { MobileInput } from '../core/MobileInput';
 import { InventorySystem } from '../items/InventorySystem';
-import type { GearItem } from '../items/ItemTypes';
-import { getGearIconDataUrl } from '../items/WeaponSpriteRenderer';
 import { BossHud } from './BossHud';
-import { buildWeaponSlotView, type WeaponSlotView } from './DualWieldHudModel';
 import { bindClick, escHtml, getUiLayer } from './UiDom';
 
 interface SkillSlotDom {
@@ -44,10 +40,6 @@ export class SaoHud {
   private readonly hpNum: HTMLElement;
   private readonly guardFill: HTMLElement;
   private readonly guardNum: HTMLElement;
-  private readonly mainSlotEl: HTMLElement;
-  private readonly offSlotEl: HTMLElement;
-  private readonly dualStatusEl: HTMLElement;
-  private readonly dualComboBadgeEl: HTMLElement;
   private readonly xpRow: HTMLElement;
   private readonly skillSlots: SkillSlotDom[] = [];
   private readonly potQtyEl: HTMLElement;
@@ -58,9 +50,6 @@ export class SaoHud {
   private hudDockedTop = false;
   private lastKnownLevel = InventorySystem.level;
   private comboPopTimer?: number;
-  private mainFlashTimer?: number;
-  private offFlashTimer?: number;
-  private dualBadgeTimer?: number;
 
   constructor(scene: Phaser.Scene) {
     this.bossHud = new BossHud(scene);
@@ -98,38 +87,24 @@ export class SaoHud {
           <div class="as-guard-fill" data-el="guard" style="width:100%"></div>
           <span class="as-bar-num" data-el="guardnum">100 / 100</span>
         </div>
+        <div class="as-xp-row as-unit-xp" data-el="xprow"></div>
         <div class="as-char-status" data-el="status"></div>
       </div>`;
 
-    // CLUSTER 02 + 03 (DETACHED BOTTOM-CENTER): EXP Lip + Dual-Wield Slots + Action Hotbar
+    // FLOATING 6 SQUARE SLOTS (3 Skills Q/E/R + 3 Items 1/2/3 — no outer box, no weapon panel)
     this.hudEl = document.createElement('div');
-    this.hudEl.className = 'as-hud as-bottom-hotbar';
+    this.hudEl.className = 'as-hud as-bottom-hotbar as-floating-slots';
+    this.hudEl.setAttribute('aria-label', 'Skills and Consumables');
     this.hudEl.innerHTML = `
-      <div class="as-xp-row as-xp-top" data-el="xprow"></div>
-      <div class="as-hotbar-body">
-        <section class="as-hb-actions" aria-label="Skills and Consumables">
-          <div class="as-hb-act-row">
-            <div class="as-act-slot as-act-skill" data-skbox="0"><img data-si="0" alt="Q" /><span class="as-act-key">Q</span><span class="as-act-rank" data-sr="0"></span><div class="as-act-cd" data-scd="0"></div></div>
-            <div class="as-act-slot as-act-skill" data-skbox="1"><img data-si="1" alt="E" /><span class="as-act-key">E</span><span class="as-act-rank" data-sr="1"></span><div class="as-act-cd" data-scd="1"></div></div>
-            <div class="as-act-slot as-act-skill" data-skbox="2"><img data-si="2" alt="R" /><span class="as-act-key">R</span><span class="as-act-rank" data-sr="2"></span><div class="as-act-cd" data-scd="2"></div></div>
-          </div>
-          <div class="as-hb-act-row">
-            <div class="as-act-slot as-act-cons" data-el="potbox"><img src="assets/icons/raven/potion.png" alt="HP Potion" /><span class="as-act-key">1</span><span class="as-act-qty" data-el="potqty">3</span><div class="as-act-cd" data-el="potcd"></div></div>
-            <div class="as-act-slot as-act-cons is-empty-cons" title="Ô vật phẩm 2 (Trống)"><span class="as-cons-dash">—</span><span class="as-act-key">2</span></div>
-            <div class="as-act-slot as-act-cons is-empty-cons" title="Ô vật phẩm 3 (Trống)"><span class="as-cons-dash">—</span><span class="as-act-key">3</span></div>
-          </div>
-        </section>
-        <section class="as-hb-equip" aria-label="Dual Wield Equipment">
-          <div class="as-dual-combo-badge" data-el="dualcombo">✦ DUAL COMBO</div>
-          <div class="as-equip-hdr">
-            <span class="as-cluster-kicker">VŨ KHÍ</span>
-            <span class="as-dual-status-pill" data-el="dualstatus"></span>
-          </div>
-          <div class="as-hud-weapons">
-            <div class="as-wpn-slot is-main" data-el="mainwpn" tabindex="0"></div>
-            <div class="as-wpn-slot is-off" data-el="offwpn" tabindex="0"></div>
-          </div>
-        </section>
+      <div class="as-float-group">
+        <div class="as-act-slot as-act-skill" data-skbox="0"><img data-si="0" alt="Q" /><span class="as-act-key">Q</span><span class="as-act-rank" data-sr="0"></span><div class="as-act-cd" data-scd="0"></div></div>
+        <div class="as-act-slot as-act-skill" data-skbox="1"><img data-si="1" alt="E" /><span class="as-act-key">E</span><span class="as-act-rank" data-sr="1"></span><div class="as-act-cd" data-scd="1"></div></div>
+        <div class="as-act-slot as-act-skill" data-skbox="2"><img data-si="2" alt="R" /><span class="as-act-key">R</span><span class="as-act-rank" data-sr="2"></span><div class="as-act-cd" data-scd="2"></div></div>
+      </div>
+      <div class="as-float-group">
+        <div class="as-act-slot as-act-cons" data-el="potbox"><img src="assets/icons/raven/potion.png" alt="HP Potion" /><span class="as-act-key">1</span><span class="as-act-qty" data-el="potqty">3</span><div class="as-act-cd" data-el="potcd"></div></div>
+        <div class="as-act-slot as-act-cons is-empty-cons" title="Ô vật phẩm 2 (Trống)"><span class="as-cons-dash">—</span><span class="as-act-key">2</span></div>
+        <div class="as-act-slot as-act-cons is-empty-cons" title="Ô vật phẩm 3 (Trống)"><span class="as-cons-dash">—</span><span class="as-act-key">3</span></div>
       </div>`;
 
     this.zoneEl = document.createElement('div');
@@ -155,11 +130,7 @@ export class SaoHud {
     this.hpNum = this.charHudEl.querySelector('[data-el="hpnum"]')!;
     this.guardFill = this.charHudEl.querySelector('[data-el="guard"]')!;
     this.guardNum = this.charHudEl.querySelector('[data-el="guardnum"]')!;
-    this.mainSlotEl = this.hudEl.querySelector('[data-el="mainwpn"]')!;
-    this.offSlotEl = this.hudEl.querySelector('[data-el="offwpn"]')!;
-    this.dualStatusEl = this.hudEl.querySelector('[data-el="dualstatus"]')!;
-    this.dualComboBadgeEl = this.hudEl.querySelector('[data-el="dualcombo"]')!;
-    this.xpRow = this.hudEl.querySelector('[data-el="xprow"]')!;
+    this.xpRow = this.charHudEl.querySelector('[data-el="xprow"]')!;
     this.potBoxEl = this.hudEl.querySelector('[data-el="potbox"]')!;
     this.potQtyEl = this.hudEl.querySelector('[data-el="potqty"]')!;
     this.potCdEl = this.hudEl.querySelector('[data-el="potcd"]')!;
@@ -176,16 +147,6 @@ export class SaoHud {
     bindClick(this.muteBtn, () => { AudioManager.toggleMute(); this.refreshMuteBadge(); });
     bindClick(this.fsBtn, () => { void toggleFullscreen(); });
     bindClick(this.helpBtn, () => EventBus.emit('ui:open_help', {}));
-
-    const handleSlotClick = (slotEl: HTMLElement): void => {
-      if (MobileInput.enabled) {
-        slotEl.classList.toggle('show-tip');
-      } else {
-        EventBus.emit('ui:open_inventory', {});
-      }
-    };
-    bindClick(this.mainSlotEl, () => handleSlotClick(this.mainSlotEl));
-    bindClick(this.offSlotEl, () => handleSlotClick(this.offSlotEl));
 
     this.unsubFs = onFullscreenChange(() => this.refreshFsBadge());
     this.refreshFsBadge();
@@ -206,84 +167,26 @@ export class SaoHud {
     this.muteBtn.className = `as-mute-btn${muted ? ' muted' : ''}`;
   }
 
-  private renderSingleWeaponSlot(el: HTMLElement, view: WeaponSlotView, item: GearItem | null): void {
-    el.className = `as-wpn-slot ${view.slot === 'mainHand' ? 'is-main' : 'is-off'} is-${view.state}`;
-    el.style.borderColor = view.borderAccent;
-    const iconHtml = item
-      ? `<img class="as-wpn-thumb" src="${getGearIconDataUrl(item)}" alt="" />`
-      : `<div class="as-wpn-empty-ico">${view.state === 'locked_dual' ? '🔒' : view.state === 'two_handed_blocked' ? '2H' : '+'}</div>`;
-    const tipHtml = view.tooltipLines.map((line) => `<div>${escHtml(line)}</div>`).join('');
-    const subLine =
-      view.state === 'equipped'
-        ? `<span style="color:${view.elementColor}">${escHtml(view.elementLabel)}</span> • ${escHtml(view.damageSummary || view.damageTypeLabel)}`
-        : `<span style="color:#94a3b8">${escHtml(view.weaponTypeLabel)}</span>`;
-    el.innerHTML = `
-      <span class="as-wpn-hand-tag">${escHtml(view.handTag)}</span>
-      <div class="as-wpn-row">
-        ${iconHtml}
-        <div class="as-hud-weapon-meta">
-          <div class="as-wpn-name" style="color:${view.rarityColor}">
-            ${escHtml(view.name)}${view.upgradeText ? ` ${escHtml(view.upgradeText)}` : ''}
-          </div>
-          <div class="as-wpn-sub">${subLine}</div>
-        </div>
-      </div>
-      <div class="as-wpn-tooltip">${tipHtml}</div>`;
-  }
-
   refreshWeaponBadge(): void {
-    const lang = I18n.getLang();
-    const isVi = lang === 'vi';
-    const main = InventorySystem.equipped.mainHand;
-    const off = InventorySystem.equipped.offHand;
-    const dualUnlocked = InventorySystem.dualBladesUnlocked;
-
-    this.renderSingleWeaponSlot(this.mainSlotEl, buildWeaponSlotView('mainHand', main, main, dualUnlocked, lang), main);
-    this.renderSingleWeaponSlot(this.offSlotEl, buildWeaponSlotView('offHand', off, main, dualUnlocked, lang), off);
-
-    const dualActive = Boolean(dualUnlocked && main && off);
-    this.dualStatusEl.textContent = dualActive
-      ? (isVi ? '✦ SONG KIẾM' : '✦ DUAL WIELD')
-      : (isVi ? 'ĐƠN VŨ KHÍ' : 'SINGLE');
-    this.dualStatusEl.classList.toggle('is-active', dualActive);
-
     const req = xpRequiredForLevel(InventorySystem.level);
     const pct = Math.min(100, Math.round((InventorySystem.xp / Math.max(1, req)) * 100));
     const leveledUp = InventorySystem.level > this.lastKnownLevel;
     this.lastKnownLevel = InventorySystem.level;
     const tp = InventorySystem.talentPoints;
     const scrolls = InventorySystem.getTotalScrollCount();
-    const lvlUpHtml = leveledUp ? `<span class="as-lvlup-pill">★ LEVEL UP!</span>` : '';
-    const tpHtml = tp > 0 ? `<span class="as-talent-pill">+${tp} TP [I]</span>` : '';
-    const scrollHtml = scrolls > 0
-      ? `<span class="as-scroll-pill"><img class="as-inline-px" src="assets/icons/raven/scroll.png" alt="" />+${scrolls} [K]</span>`
-      : '';
+    const lvlUpHtml = leveledUp ? `<span class="as-lvlup-pill">★ UP!</span>` : '';
+    const tpHtml = tp > 0 ? `<span class="as-talent-pill">+${tp}TP</span>` : '';
+    const scrollHtml = scrolls > 0 ? `<span class="as-scroll-pill">+${scrolls}K</span>` : '';
     this.xpRow.innerHTML = `
-      <span style="color:#facc15">LV.${InventorySystem.level}</span>
+      <span class="as-unit-lv-txt">LV.${InventorySystem.level}</span>
       <div class="as-xp-track"><div class="as-xp-fill" style="width:${pct}%"></div></div>
-      <span style="font-size:10px;color:#94a3b8">${InventorySystem.xp}/${req}</span>
+      <span class="as-unit-xp-num">${InventorySystem.xp}/${req}</span>
       ${lvlUpHtml}${scrollHtml}${tpHtml}`;
     if (this.lastStats) this.drawPlayerHud(this.lastStats);
   }
 
-  triggerWeaponStrike(p: WeaponStrikePayload): void {
-    const flash = (el: HTMLElement, isMain: boolean): void => {
-      el.classList.remove('is-striking');
-      void el.offsetWidth;
-      el.classList.add('is-striking');
-      const prev = isMain ? this.mainFlashTimer : this.offFlashTimer;
-      if (prev) window.clearTimeout(prev);
-      const id = window.setTimeout(() => el.classList.remove('is-striking'), 200);
-      if (isMain) this.mainFlashTimer = id;
-      else this.offFlashTimer = id;
-    };
-    if (p.hand === 'main' || p.hand === 'both') flash(this.mainSlotEl, true);
-    if (p.hand === 'off' || p.hand === 'both') flash(this.offSlotEl, false);
-    if (p.hand === 'both') {
-      this.dualComboBadgeEl.classList.add('show');
-      if (this.dualBadgeTimer) window.clearTimeout(this.dualBadgeTimer);
-      this.dualBadgeTimer = window.setTimeout(() => this.dualComboBadgeEl.classList.remove('show'), 520);
-    }
+  triggerWeaponStrike(_p: WeaponStrikePayload): void {
+    // Weapon slots intentionally omitted from minimal 6-slot floating HUD
   }
 
   showCombo(p: ComboHitPayload): void {
@@ -390,9 +293,6 @@ export class SaoHud {
 
   destroy(): void {
     if (this.comboPopTimer) window.clearTimeout(this.comboPopTimer);
-    if (this.mainFlashTimer) window.clearTimeout(this.mainFlashTimer);
-    if (this.offFlashTimer) window.clearTimeout(this.offFlashTimer);
-    if (this.dualBadgeTimer) window.clearTimeout(this.dualBadgeTimer);
     this.unsubFs();
     this.lowHpEl.remove();
     this.charHudEl.remove();

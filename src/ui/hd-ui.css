@@ -82,30 +82,65 @@ html, body, #game-container, #ui-layer {
   border-color: #1e40af;
 }
 
-/* ==================== DETACHED BOTTOM-CENTER HOTBAR & DUAL-WIELD DOCK ==================== */
-.as-hud.as-bottom-hotbar {
+.as-char-unit .as-unit-xp {
+  margin: 1px 0 0;
+  padding: 0;
+  border: none;
+  gap: 4px;
+  font-size: 9.5px;
+  flex-wrap: nowrap;
+}
+.as-char-unit .as-unit-lv-txt {
+  color: #facc15;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+.as-char-unit .as-unit-xp-num {
+  color: #cbd5e1;
+  font-size: 9px;
+  flex-shrink: 0;
+}
+.as-char-unit .as-xp-track {
+  height: 6px;
+  min-width: 36px;
+}
+
+/* ==================== FLOATING 6-SLOT ACTION BAR (NO OUTER RECTANGLE) ==================== */
+.as-hud.as-bottom-hotbar.as-floating-slots {
   position: absolute;
-  bottom: 8px;
-  right: 10px;
+  bottom: 12px;
+  right: 12px;
   left: auto;
   transform: none;
-  width: min(560px, calc(100vw - 20px));
-  border-style: solid;
-  border-width: 8px;
-  border-image: url('../assets/gui/panel_dragon_b.png') 24 fill / 8px stretch;
-  image-rendering: pixelated;
-  padding: 3px 8px 5px;
-  color: #f8eed8;
-  filter: drop-shadow(0 5px 0 rgba(12, 7, 24, 0.88));
+  width: auto;
+  border: none;
+  border-image: none;
+  background: transparent;
+  padding: 0;
+  filter: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
   transition: top 0.14s ease, bottom 0.14s ease;
   z-index: 22;
 }
-.as-hud.as-bottom-hotbar.is-top-dock {
+.as-hud.as-bottom-hotbar.as-floating-slots.is-top-dock {
   bottom: auto;
-  top: 44px;
+  top: 46px;
   right: auto;
   left: 50%;
   transform: translateX(-50%);
+}
+.as-float-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.as-floating-slots .as-act-slot {
+  width: 46px;
+  height: 46px;
+  background: rgba(14, 10, 28, 0.88);
+  box-shadow: 0 3px 0 rgba(8, 5, 16, 0.9), inset 0 1px 0 rgba(254, 240, 138, 0.14);
 }
 
 .as-xp-row.as-xp-top {
@@ -710,7 +745,7 @@ html, body, #game-container, #ui-layer {
 
 .as-zone-tag {
   position: absolute;
-  top: 106px;
+  top: 122px;
   left: 10px;
   border-style: solid;
   border-width: 5px 14px;
@@ -1901,22 +1936,19 @@ body.as-touch-mode .as-shrine-pill { top: 72px; left: max(8px, env(safe-area-ins
 
 /* ==================== RESPONSIVE DESKTOP COMPACT & MOBILE LAYOUT ==================== */
 @media (max-width: 960px) and (pointer: fine) {
-  .as-hud.as-bottom-hotbar {
+  .as-hud.as-bottom-hotbar.as-floating-slots {
     top: auto;
-    bottom: 6px;
+    bottom: 8px;
     right: 8px;
     left: auto;
     transform: none;
-    width: min(520px, calc(100vw - 16px));
-    border-width: 7px;
-    padding: 3px 6px 4px;
+    gap: 8px;
   }
-  .as-hb-act-row { grid-template-columns: repeat(3, 38px); gap: 5px; }
-  .as-act-slot { width: 38px; height: 38px; }
-  .as-act-slot img { width: 24px; height: 24px; }
+  .as-floating-slots .as-act-slot { width: 40px; height: 40px; }
+  .as-floating-slots .as-act-slot img { width: 24px; height: 24px; }
   .as-hud-top { font-size: 10.5px; gap: 3px; }
-  .as-zone-tag { top: 106px; left: 10px; font-size: 10.5px; }
-  .as-shrine-pill { top: 132px; left: 10px; font-size: 11px; }
+  .as-zone-tag { top: 122px; left: 10px; font-size: 10.5px; }
+  .as-shrine-pill { top: 148px; left: 10px; font-size: 11px; }
 }
 
 /* Mobile / Touch MOBA Mode: hide desktop hotbar completely (MOBA buttons handle skills/attack/parry/dash) */
@@ -1930,7 +1962,7 @@ body.as-touch-mode .as-char-unit {
   padding: 3px 6px;
 }
 body.as-touch-mode .as-zone-tag {
-  top: 88px;
+  top: 104px;
   left: max(6px, env(safe-area-inset-left));
   font-size: 9.5px;
   max-width: 44vw;
