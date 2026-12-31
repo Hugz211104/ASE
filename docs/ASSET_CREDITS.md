@@ -17,6 +17,18 @@
 
 ---
 
+## Wave 2 (AS-005.2 / AS-005.3) Havenfall Real Pixel Art — Attribution Ledger
+
+| ID | Asset Pack | License | Mandatory? | Credit Text to Include in Game Credits | Product URL |
+| :--- | :--- | :--- | :---: | :--- | :--- |
+| **MS-A07** | RPG Town Pixel Art Assets (`ansimuz_town_sprites.png`) | CC0 1.0 Universal | **NO** | `Town buildings & pines by Luis Zuno (@ansimuz) (CC0)` | https://opengameart.org/content/rpg-town-pixel-art-assets |
+| **MS-C05** | Castle Tiles for RPG's (`hyptosis_castle_town.png`) | **CC-BY 3.0** | **YES (Mandatory)** | `Castle walls, gate, stalls, fountain & town props by Hyptosis, Zabin, and Daniel Cook (CC-BY 3.0)` | https://opengameart.org/content/castle-tiles-for-rpgs |
+| **MS-A05** | Tiny Town (`kenney_tiny_town.png`) | CC0 1.0 Universal | **NO** | `Medieval houses by Kenney (CC0)` | https://kenney.nl/assets/tiny-town |
+| **MS-D03** | [LPC] bears, deer, lions and more (`wildlife_fox.png`, `wildlife_deer.png`) | **CC-BY 4.0** | **YES (Mandatory)** | `Woodland wildlife sprites by tapatilorenzo & Sevarihk (CC-BY 4.0)` | https://opengameart.org/content/lpc-bears-deer-lions-and-more |
+| **MS-D04** | LPC style farm animals (`wildlife_chicken_walk.png`) | **CC-BY 3.0** | **YES (Mandatory)** | `Farm animal sprites by daneeklu (CC-BY 3.0)` | https://opengameart.org/content/lpc-style-farm-animals |
+
+---
+
 ## Deferred Approved Packages — Attribution Requirements
 
 | ID | Asset Pack | License | Mandatory? | Credit Text | Product URL |

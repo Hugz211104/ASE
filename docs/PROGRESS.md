@@ -24,4 +24,9 @@
   - Added development-only interactive Town preview route `?preview=havenfall` (`src/scenes/HavenfallPreviewScene.ts`) with FIT/1X pan, Day/Dusk/Night, Clear/Rain/Fog, Collision overlay, and District Labels — never modifying SaveSystem.
   - Added `src/config/havenfallLayout.test.ts` (7-district verification, non-overlapping footprints, BFS reachability from `spawnCenter` to all 7 districts & critical interaction points).
   - Verified: `typecheck` PASS, **26/26 unit tests PASS** (5 suites), `build` PASS, **live production browser verification PASS** (Part 1 `?preview=havenfall` 6/6 + Part 2 `/` gameplay 7/7; 0 console errors, 0 failed HTTP requests).
-- [ ] **AS-006 (Next)** — Awaiting developer review before proceeding.
+- [x] **AS-005.2 & AS-005.3 — Multi-Source Real Pixel Art Overhaul (Havenfall V2)**
+  - Completed non-itch.io multi-source audit (`MULTI_SOURCE_ASSET_CATALOG.md`, `MULTI_SOURCE_LICENSES.md`, `MULTI_SOURCE_ASSET_REVIEW.md` — 29 verified `$0` candidates across CraftPix, Kenney, OpenGameArt, GameDev Market).
+  - Acquired & verified CC0 / CC-BY real bitmap pixel-art sheets (`197 KB` total in `public/assets/external/havenfall/`: `hyptosis_castle_town.png`, `ansimuz_town_sprites.png`, `kenney_tiny_town.png`, `wildlife_chicken_walk.png`, `wildlife_fox.png`, `wildlife_deer.png`) + registered named sub-frames in `src/assets/Wave2HavenfallManifest.ts`.
+  - Replaced 100% of primitive geometric buildings/walls/stalls/fountain in `HavenfallRenderer.ts` with real illustrated pixel-art sprites (Inn, Guild Hall, Forge Workshop, Cottages, 4 Market Stalls, Stone Battlements, Watchtowers, Portcullis Gate Arch, Stone Fountain, Cainos Oaks, Pines, Iron Lamps, Benches, Stone Well, and animated Wildlife).
+  - Built Visual Approval Gate `?preview=havenfall-v2` (`HavenfallV2PreviewScene.ts`) with `FULL TOWN` + `SPRITE GALLERY` modes; verified 0 console errors, 0 failed HTTP requests (50/50 HTTP 200), 26/26 unit tests PASS, and live gameplay visual check PASS.
+- [ ] **AS-006 (Next)** — Awaiting developer visual approval of Havenfall V2 before proceeding.

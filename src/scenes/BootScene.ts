@@ -1,5 +1,9 @@
 import Phaser from 'phaser';
 import { preloadWave1Assets, registerWave1Animations } from '../assets/Wave1AssetManifest';
+import {
+  preloadWave2HavenfallAssets,
+  registerWave2HavenfallFrames,
+} from '../assets/Wave2HavenfallManifest';
 import { preloadVfxSprites, registerVfxAnimations } from '../combat/VfxSprites';
 import { SCENE_KEYS, TEXTURE_KEYS } from '../config/constants';
 import { preloadItemIcons, registerItemTextureManager } from '../items/WeaponSpriteRenderer';
@@ -52,6 +56,7 @@ export class BootScene extends Phaser.Scene {
     preloadVfxSprites(this);
     preloadItemIcons(this);
     preloadWave1Assets(this, false);
+    preloadWave2HavenfallAssets(this);
   }
 
   create(): void {
@@ -64,9 +69,14 @@ export class BootScene extends Phaser.Scene {
     generateBiomeTextures(this);
     registerVfxAnimations(this);
     registerWave1Animations(this);
+    registerWave2HavenfallFrames(this);
     registerItemTextureManager(this.textures);
 
     if (typeof window !== 'undefined') {
+      if (window.location.search.includes('preview=havenfall-v2')) {
+        this.scene.start('HavenfallV2PreviewScene');
+        return;
+      }
       if (window.location.search.includes('preview=havenfall')) {
         this.scene.start('HavenfallPreviewScene');
         return;

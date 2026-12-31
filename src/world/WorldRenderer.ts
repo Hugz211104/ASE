@@ -211,7 +211,7 @@ export function renderWorld(scene: Phaser.Scene, map: WorldMapData): RenderedWor
         if (map.zone === 'FIELD') {
           if (isOuterBorder && biome.id === 'azure_coast') continue; // ocean water border!
           propsRt.batchDrawFrame(isOuterBorder ? biome.borderKey : biome.treeKey, undefined, col * TILE_SIZE, py);
-        } else {
+        } else if (map.zone !== 'TOWN') {
           propsRt.batchDrawFrame(TEXTURE_KEYS.treeObstacle, undefined, col * TILE_SIZE, py);
         }
       } else if (kind === WorldTileKind.Pillar) {
