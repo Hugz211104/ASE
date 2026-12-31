@@ -86,9 +86,10 @@ html, body, #game-container, #ui-layer {
 .as-hud.as-bottom-hotbar {
   position: absolute;
   bottom: 8px;
-  left: 50%;
-  transform: translateX(-50%);
-  width: min(560px, calc(100vw - 16px));
+  right: 10px;
+  left: auto;
+  transform: none;
+  width: min(560px, calc(100vw - 20px));
   border-style: solid;
   border-width: 8px;
   border-image: url('../assets/gui/panel_dragon_b.png') 24 fill / 8px stretch;
@@ -102,6 +103,9 @@ html, body, #game-container, #ui-layer {
 .as-hud.as-bottom-hotbar.is-top-dock {
   bottom: auto;
   top: 44px;
+  right: auto;
+  left: 50%;
+  transform: translateX(-50%);
 }
 
 .as-xp-row.as-xp-top {
@@ -1895,9 +1899,10 @@ body.as-touch-mode .as-shrine-pill { top: 72px; left: max(8px, env(safe-area-ins
   .as-hud.as-bottom-hotbar {
     top: auto;
     bottom: 6px;
-    left: 50%;
-    transform: translateX(-50%);
-    width: min(520px, calc(100vw - 12px));
+    right: 8px;
+    left: auto;
+    transform: none;
+    width: min(520px, calc(100vw - 16px));
     border-width: 7px;
     padding: 3px 6px 4px;
   }
