@@ -119,6 +119,7 @@ export interface GameEventMap {
   'ui:open_blacksmith': Record<string, never>;
   'ui:open_floor_select': Record<string, never>;
   'ui:open_world_map': Record<string, never>;
+  'ui:open_help': { tab?: 'tutorial' | 'keyboard' };
   'inventory:changed': Record<string, never>;
   'lang:changed': { lang: 'vi' | 'en' };
   'dual_blades:unlocked': Record<string, never>;

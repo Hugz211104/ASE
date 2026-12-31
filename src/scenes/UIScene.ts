@@ -12,6 +12,8 @@ import { InventoryOverlay } from '../ui/InventoryOverlay';
 import { MobileControls } from '../ui/MobileControls';
 import { SaoHud } from '../ui/SaoHud';
 import { SaoOverlays } from '../ui/SaoOverlays';
+import { hasSeenTutorial, markTutorialSeen, type GuideTab } from '../ui/TutorialGuideModel';
+import { TutorialGuideOverlay } from '../ui/TutorialGuideOverlay';
 import { getUiLayer } from '../ui/UiDom';
 import { WorldEventOverlay } from '../ui/WorldEventOverlay';
 import { WorldMapOverlay } from '../ui/WorldMapOverlay';
@@ -32,6 +34,7 @@ export class UIScene extends Phaser.Scene {
   private inventoryOverlay!: InventoryOverlay;
   private blacksmithOverlay!: BlacksmithOverlay;
   private floorSelectOverlay!: FloorSelectOverlay;
+  private tutorialGuideOverlay!: TutorialGuideOverlay;
   private mobileControls!: MobileControls;
   private toastTimer?: number;
   private lastWheelSwapMs = 0;
@@ -63,6 +66,7 @@ export class UIScene extends Phaser.Scene {
     this.blacksmithOverlay = new BlacksmithOverlay(this, () => this.toggleModal('blacksmith', false));
     this.floorSelectOverlay = new FloorSelectOverlay(this, () => this.toggleModal('floor', false));
     this.worldMapOverlay = new WorldMapOverlay(this, () => this.toggleModal('worldmap', false));
+    this.tutorialGuideOverlay = new TutorialGuideOverlay(this, () => this.toggleModal('help', false));
     this.overlays = new SaoOverlays(
       this,
       () => this.togglePause(false),
@@ -108,6 +112,7 @@ export class UIScene extends Phaser.Scene {
     this.input.keyboard?.on('keydown-I', this.handleInvKey, this);
     this.input.keyboard?.on('keydown-K', this.handleSkillsKey, this);
     this.input.keyboard?.on('keydown-N', this.handleWorldMapKey, this);
+    this.input.keyboard?.on('keydown-H', this.handleHelpKey, this);
     this.input.keyboard?.on('keydown-M', this.handleMuteKey, this);
     this.input.keyboard?.on('keydown', this.unlockAudio, this);
     this.input.on('pointerdown', this.unlockAudio, this);
@@ -124,6 +129,7 @@ export class UIScene extends Phaser.Scene {
     EventBus.on('ui:open_blacksmith', this.handleOpenSmith, this);
     EventBus.on('ui:open_floor_select', this.handleOpenFloor, this);
     EventBus.on('ui:open_world_map', this.handleOpenWorldMap, this);
+    EventBus.on('ui:open_help', this.handleOpenHelp, this);
     EventBus.on('inventory:changed', this.handleInventoryChanged, this);
     EventBus.on('lang:changed', this.handleLangChanged, this);
     EventBus.on('ui:toast', this.handleToastEvent, this);
@@ -133,6 +139,13 @@ export class UIScene extends Phaser.Scene {
     const m = EventBus.getLastMinimap(); if (m) this.handleMinimapUpdate(m);
     const s = EventBus.getLastPlayerStats(); if (s) this.handlePlayerStats(s);
     const b = EventBus.getLastBossStats(); if (b) this.handleBossStats(b);
+    if (!hasSeenTutorial()) {
+      this.time.delayedCall(350, () => {
+        if (!this.anyModalOpen() && !this.overlays.isPaused && !this.overlays.isGameOver) {
+          this.openHelpModal('tutorial');
+        }
+      });
+    }
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.cleanup, this);
   }
 
@@ -173,6 +186,30 @@ export class UIScene extends Phaser.Scene {
     if (this.overlays.isGameOver) return;
     this.toggleModal('worldmap');
   }
+  private handleHelpKey(): void {
+    if (this.overlays.isGameOver) return;
+    if (this.tutorialGuideOverlay.isOpen) {
+      markTutorialSeen();
+      this.toggleModal('help', false);
+      return;
+    }
+    this.openHelpModal(hasSeenTutorial() ? 'keyboard' : 'tutorial');
+  }
+  private handleOpenHelp(p: { tab?: GuideTab }): void {
+    if (this.overlays.isGameOver) return;
+    if (this.tutorialGuideOverlay.isOpen && !p.tab) {
+      markTutorialSeen();
+      this.toggleModal('help', false);
+      return;
+    }
+    this.openHelpModal(p.tab ?? (hasSeenTutorial() ? 'keyboard' : 'tutorial'));
+  }
+  private openHelpModal(tab: GuideTab): void {
+    this.overlays.hidePause();
+    this.closeAllModals();
+    this.tutorialGuideOverlay.show(tab);
+    this.setGamePaused(true);
+  }
   private handleInventoryChanged(): void {
     this.saoHud.refreshWeaponBadge();
     this.mobileControls.refreshSkills();
@@ -191,18 +228,27 @@ export class UIScene extends Phaser.Scene {
     this.inventoryOverlay.refreshIfOpen();
     this.blacksmithOverlay.refreshIfOpen();
     this.floorSelectOverlay.refreshIfOpen();
+    this.tutorialGuideOverlay.refreshIfOpen();
     if (this.lastZonePayload) this.updateZoneLabel(this.lastZonePayload);
   }
 
   private anyModalOpen(): boolean {
-    return this.inventoryOverlay.isOpen || this.blacksmithOverlay.isOpen || this.floorSelectOverlay.isOpen || this.worldMapOverlay.isOpen;
+    return (
+      this.inventoryOverlay.isOpen ||
+      this.blacksmithOverlay.isOpen ||
+      this.floorSelectOverlay.isOpen ||
+      this.worldMapOverlay.isOpen ||
+      this.tutorialGuideOverlay.isOpen
+    );
   }
 
   private closeAllModals(): void {
+    if (this.tutorialGuideOverlay.isOpen) markTutorialSeen();
     this.inventoryOverlay.hide();
     this.blacksmithOverlay.hide();
     this.floorSelectOverlay.hide();
     this.worldMapOverlay.hide();
+    this.tutorialGuideOverlay.hide();
   }
 
   private handleEscKey(): void {
@@ -211,7 +257,7 @@ export class UIScene extends Phaser.Scene {
     this.togglePause(!this.overlays.isPaused);
   }
 
-  private toggleModal(which: 'inventory' | 'blacksmith' | 'floor' | 'worldmap', force?: boolean): void {
+  private toggleModal(which: 'inventory' | 'blacksmith' | 'floor' | 'worldmap' | 'help', force?: boolean): void {
     if (this.overlays.isGameOver) return;
     const isOpenNow =
       which === 'inventory'
@@ -220,7 +266,9 @@ export class UIScene extends Phaser.Scene {
           ? this.blacksmithOverlay.isOpen
           : which === 'floor'
             ? this.floorSelectOverlay.isOpen
-            : this.worldMapOverlay.isOpen;
+            : which === 'worldmap'
+              ? this.worldMapOverlay.isOpen
+              : this.tutorialGuideOverlay.isOpen;
     const show = force ?? !isOpenNow;
     if (show) {
       this.overlays.hidePause();
@@ -228,7 +276,8 @@ export class UIScene extends Phaser.Scene {
       if (which === 'inventory') this.inventoryOverlay.show();
       else if (which === 'blacksmith') this.blacksmithOverlay.show();
       else if (which === 'floor') this.floorSelectOverlay.show();
-      else this.worldMapOverlay.show();
+      else if (which === 'worldmap') this.worldMapOverlay.show();
+      else this.tutorialGuideOverlay.show();
       this.setGamePaused(true);
     } else {
       this.closeAllModals();
@@ -311,6 +360,7 @@ export class UIScene extends Phaser.Scene {
     this.input.keyboard?.off('keydown-I', this.handleInvKey, this);
     this.input.keyboard?.off('keydown-K', this.handleSkillsKey, this);
     this.input.keyboard?.off('keydown-N', this.handleWorldMapKey, this);
+    this.input.keyboard?.off('keydown-H', this.handleHelpKey, this);
     this.input.keyboard?.off('keydown-M', this.handleMuteKey, this);
     this.input.keyboard?.off('keydown', this.unlockAudio, this);
     this.input.off('pointerdown', this.unlockAudio, this);
@@ -327,6 +377,7 @@ export class UIScene extends Phaser.Scene {
     EventBus.off('ui:open_blacksmith', this.handleOpenSmith, this);
     EventBus.off('ui:open_floor_select', this.handleOpenFloor, this);
     EventBus.off('ui:open_world_map', this.handleOpenWorldMap, this);
+    EventBus.off('ui:open_help', this.handleOpenHelp, this);
     EventBus.off('inventory:changed', this.handleInventoryChanged, this);
     EventBus.off('lang:changed', this.handleLangChanged, this);
     EventBus.off('ui:toast', this.handleToastEvent, this);
@@ -342,6 +393,7 @@ export class UIScene extends Phaser.Scene {
     this.worldMapBtnEl?.remove();
     this.worldEventOverlay?.destroy();
     this.worldMapOverlay?.destroy();
+    this.tutorialGuideOverlay?.destroy();
     this.mobileControls.destroy();
     this.inventoryOverlay.destroy(); this.blacksmithOverlay.destroy(); this.floorSelectOverlay.destroy();
     this.minimap.destroy(); this.saoHud.destroy(); this.overlays.destroy();

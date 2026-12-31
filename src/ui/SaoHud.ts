@@ -29,7 +29,6 @@ export class SaoHud {
   private readonly shrineEl: HTMLDivElement;
   private readonly comboEl: HTMLDivElement;
   private readonly lowHpEl: HTMLDivElement;
-  private readonly helpEl: HTMLDivElement;
   private readonly bossHud: BossHud;
 
   private readonly nameSpan: HTMLElement;
@@ -62,7 +61,6 @@ export class SaoHud {
   private mainFlashTimer?: number;
   private offFlashTimer?: number;
   private dualBadgeTimer?: number;
-  private helpOpen = false;
 
   constructor(scene: Phaser.Scene) {
     this.bossHud = new BossHud(scene);
@@ -86,7 +84,7 @@ export class SaoHud {
         <div class="as-hud-top">
           <span class="as-hud-identity" data-el="name">KAEL</span>
           <span class="as-hud-actions">
-            <button class="as-help-btn" data-el="help" tabindex="-1" title="Controls">?</button>
+            <button class="as-help-btn" data-el="help" tabindex="-1" title="Hướng dẫn & Phím tắt [H]">?</button>
             <button class="as-fs-btn" data-el="fs" tabindex="-1" title="Fullscreen">⛶</button>
             <button class="as-mute-btn" data-el="mute" tabindex="-1"><img class="as-inline-px" src="assets/icons/raven/sound_note.png" alt="" /><span data-el="mutetxt">ÂM</span></button>
           </span>
@@ -134,11 +132,6 @@ export class SaoHud {
         </section>
       </div>`;
 
-    this.helpEl = document.createElement('div');
-    this.helpEl.className = 'as-controls-help';
-    this.helpEl.style.display = 'none';
-    this.renderHelpOverlay();
-
     this.zoneEl = document.createElement('div');
     this.zoneEl.className = 'as-zone-tag';
 
@@ -148,7 +141,7 @@ export class SaoHud {
     this.comboEl = document.createElement('div');
     this.comboEl.className = 'as-combo-hud';
 
-    layer.append(this.lowHpEl, this.charHudEl, this.hudEl, this.helpEl, this.zoneEl, this.shrineEl, this.comboEl);
+    layer.append(this.lowHpEl, this.charHudEl, this.hudEl, this.zoneEl, this.shrineEl, this.comboEl);
 
     this.nameSpan = this.charHudEl.querySelector('[data-el="name"]')!;
     this.avatarImg = this.charHudEl.querySelector<HTMLImageElement>('.as-char-avatar-img')!;
@@ -182,7 +175,7 @@ export class SaoHud {
 
     bindClick(this.muteBtn, () => { AudioManager.toggleMute(); this.refreshMuteBadge(); });
     bindClick(this.fsBtn, () => { void toggleFullscreen(); });
-    bindClick(this.helpBtn, () => this.toggleHelpOverlay());
+    bindClick(this.helpBtn, () => EventBus.emit('ui:open_help', {}));
 
     const handleSlotClick = (slotEl: HTMLElement): void => {
       if (MobileInput.enabled) {
@@ -198,23 +191,6 @@ export class SaoHud {
     this.refreshFsBadge();
     this.refreshMuteBadge();
     this.refreshWeaponBadge();
-  }
-
-  private renderHelpOverlay(): void {
-    const isVi = I18n.getLang() === 'vi';
-    this.helpEl.innerHTML = `
-      <div class="as-help-hdr">
-        <span>${isVi ? 'PHÍM ĐIỀU KHIỂN' : 'CONTROLS'}</span>
-        <button class="as-help-close" data-act="close-help">×</button>
-      </div>
-      <div class="as-help-body">${escHtml(t('hud.controls'))} • N: ${isVi ? 'Bản đồ' : 'World Map'} • ${isVi ? 'Cuộn chuột: Đổi tay vũ khí' : 'Scroll: Swap Hands'}</div>`;
-    bindClick(this.helpEl.querySelector('[data-act="close-help"]'), () => this.toggleHelpOverlay(false));
-  }
-
-  private toggleHelpOverlay(force?: boolean): void {
-    this.helpOpen = force ?? !this.helpOpen;
-    this.helpEl.style.display = this.helpOpen ? 'block' : 'none';
-    this.helpBtn.classList.toggle('active', this.helpOpen);
   }
 
   private refreshFsBadge(): void {
@@ -327,7 +303,6 @@ export class SaoHud {
 
   refreshLang(): void {
     this.refreshMuteBadge();
-    this.renderHelpOverlay();
     this.refreshWeaponBadge();
     if (this.lastStats) this.drawPlayerHud(this.lastStats);
     this.bossHud.refreshLang();
@@ -422,7 +397,6 @@ export class SaoHud {
     this.lowHpEl.remove();
     this.charHudEl.remove();
     this.hudEl.remove();
-    this.helpEl.remove();
     this.zoneEl.remove();
     this.shrineEl.remove();
     this.comboEl.remove();
