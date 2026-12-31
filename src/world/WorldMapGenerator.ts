@@ -2,6 +2,7 @@ import { WorldTileKind, type TileCoord, type ZoneId } from '../config/constants'
 import type { BiomeId } from '../config/environmentConfig';
 import { collectHavenfallSolidTiles } from '../config/havenfallLayout';
 import { WORLD_CONFIG, type CampConfig } from '../config/worldConfig';
+import { generateEmeraldDeepwoodMap } from './EmeraldDeepwoodGenerator';
 import { generateFieldMap } from './FieldMazeGenerator';
 import { buildSolidGrid, carveLine, carveRect, collectPathCoords, makeGrid } from './MapGridUtils';
 
@@ -123,6 +124,11 @@ export function generateWorldMap(
   customSeed?: number,
 ): WorldMapData {
   if (zone === 'TOWN') return generateTown();
-  if (zone === 'FIELD') return generateFieldMap(floor, biomeId, customSeed);
+  if (zone === 'FIELD') {
+    if (floor === 1 && biomeId === 'emerald_forest') {
+      return generateEmeraldDeepwoodMap(floor, customSeed ?? 6001);
+    }
+    return generateFieldMap(floor, biomeId, customSeed);
+  }
   return generateBossArena(biomeId);
 }

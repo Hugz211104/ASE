@@ -137,7 +137,7 @@ export function registerWave2HavenfallFrames(scene: Phaser.Scene): void {
   if (scene.textures.exists(HAVENFALL_ATLAS_KEYS.deer) && !scene.anims.exists('hf_deer_walk')) {
     scene.anims.create({
       key: 'hf_deer_walk',
-      frames: scene.anims.generateFrameNumbers(HAVENFALL_ATLAS_KEYS.deer, { start: 8, end: 11 }),
+      frames: scene.anims.generateFrameNumbers(HAVENFALL_ATLAS_KEYS.deer, { start: 4, end: 7 }),
       frameRate: 5,
       repeat: -1,
     });

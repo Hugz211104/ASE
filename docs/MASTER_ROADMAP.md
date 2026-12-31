@@ -12,12 +12,13 @@
 - [x] **AS-003** (`9042f90`): Wave 1 Asset Acquisition, Processing & Integration (26 runtime assets, 2.44 MB runtime payload, `?preview=wave1`).
 - [x] **AS-004 — Living Environment & Ambient Experience System** (`c9f9620`): `environmentProfiles.ts`, `AmbientVfxManager.ts`, crossfading `AmbientAudioController.ts`, unified Settings controls (`SaoOverlays.ts`), `AssetPreviewScene` label polish, **23/23 unit tests**, **6/6 production browser smoke tests** (0 console errors).
 - [x] **AS-005 — Havenfall Art Pass & Town Environment Design** (`b7b50ac`): 7-district layout (`havenfallLayout.ts`), `?preview=havenfall`, BFS reachability tests (**26/26 unit tests**).
-- [x] **AS-005.2 & AS-005.3 — Real Bitmap Pixel Art Overhaul (Havenfall V2)**: 100% real pixel-art sprites replacing all primitive shapes (`Wave2HavenfallManifest.ts`, reworked `HavenfallRenderer.ts`, `?preview=havenfall-v2` with `FULL TOWN` + `SPRITE GALLERY`, 197 KB runtime payload, 0 console errors, 50/50 HTTP 200).
+- [x] **AS-005.2 & AS-005.3 — Real Bitmap Pixel Art Overhaul (Havenfall V2)** (`6929b25`, `838c382`, `fca31f7`): 100% real pixel-art sprites replacing all primitive shapes, strict integer pixel scaling, `?preview=havenfall-v2`, 0 console errors.
+- [x] **AS-006 — Emerald Deepwood (Open World Forest Environment & Exploration Design)**: 6 handcrafted areas & 3 reconnecting routes on `64×64` Field T1 (`emeraldDeepwoodLayout.ts`, `EmeraldDeepwoodGenerator.ts`, `EmeraldDeepwoodRenderer.ts`), `?preview=emerald-deepwood`, **29/29 unit tests**, production browser verification (0 console errors, 50/50 HTTP 200).
 
 ---
 
-## Upcoming Phases (Awaiting Developer Approval of Havenfall V2)
-- [ ] **AS-006 — Next Overhaul Milestone** *(awaiting developer approval)*
+## Upcoming Phases (Awaiting Developer Approval of AS-006)
+- [ ] **AS-007 — Next Overhaul Milestone** *(awaiting developer approval)*
 - [ ] **Phase 1 — Combat & Gameplay Overhaul**
 - [ ] **Phase 2 — World, Encounters & Boss Depth**
 - [ ] **Phase 3 — Progression, Crafting & Endgame Loop**

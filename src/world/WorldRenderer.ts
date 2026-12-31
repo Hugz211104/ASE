@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { DEPTH, TEXTURE_KEYS, TILE_SIZE, WorldTileKind } from '../config/constants';
 import { BIOME_CONFIGS } from '../config/environmentConfig';
 import { WORLD_CONFIG } from '../config/worldConfig';
+import { renderEmeraldDeepwood } from './EmeraldDeepwoodRenderer';
 import { renderHavenfallDistricts } from './HavenfallRenderer';
 import type { WorldMapData } from './WorldMapGenerator';
 
@@ -225,6 +226,8 @@ export function renderWorld(scene: Phaser.Scene, map: WorldMapData): RenderedWor
   spawnMedievalProps(scene, map, overlayProps);
   if (map.zone === 'TOWN') {
     renderHavenfallDistricts(scene, overlayProps);
+  } else if (map.zone === 'FIELD') {
+    renderEmeraldDeepwood(scene, map, overlayProps);
   }
 
   const wallGroup = buildMergedSolidColliders(scene, map);

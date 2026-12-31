@@ -1,4 +1,8 @@
 import Phaser from 'phaser';
+import {
+  preloadEmeraldDeepwoodAssets,
+  registerEmeraldDeepwoodFrames,
+} from '../assets/EmeraldDeepwoodManifest';
 import { preloadWave1Assets, registerWave1Animations } from '../assets/Wave1AssetManifest';
 import {
   preloadWave2HavenfallAssets,
@@ -57,6 +61,7 @@ export class BootScene extends Phaser.Scene {
     preloadItemIcons(this);
     preloadWave1Assets(this, false);
     preloadWave2HavenfallAssets(this);
+    preloadEmeraldDeepwoodAssets(this);
   }
 
   create(): void {
@@ -70,9 +75,14 @@ export class BootScene extends Phaser.Scene {
     registerVfxAnimations(this);
     registerWave1Animations(this);
     registerWave2HavenfallFrames(this);
+    registerEmeraldDeepwoodFrames(this);
     registerItemTextureManager(this.textures);
 
     if (typeof window !== 'undefined') {
+      if (window.location.search.includes('preview=emerald-deepwood')) {
+        this.scene.start('EmeraldDeepwoodPreviewScene');
+        return;
+      }
       if (window.location.search.includes('preview=havenfall-v2')) {
         this.scene.start('HavenfallV2PreviewScene');
         return;
