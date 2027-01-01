@@ -7,6 +7,12 @@ import { generateFieldMap } from './FieldMazeGenerator';
 import { buildSolidGrid, carveLine, carveRect, collectPathCoords, makeGrid } from './MapGridUtils';
 import { generateScenicOverworldMap } from './OverworldScenicGenerator';
 import { getSettlementStyle } from './WorldLayerRules';
+import {
+  customMapToWorldMapData,
+  loadAssignedOverworldMap,
+  loadPlaytestMap,
+  type PlacedProp,
+} from './custom/CustomMapSchema';
 
 export { pickWalkableGoblinTile } from './MapGridUtils';
 
@@ -25,6 +31,7 @@ export interface WorldMapData {
   oreSpots: TileCoord[];
   herbSpots: TileCoord[];
   chestSpots: TileCoord[];
+  customProps?: readonly PlacedProp[];
 }
 
 function generateTown(): WorldMapData {
@@ -223,6 +230,14 @@ export function generateWorldMap(
     return generateTown();
   }
   if (zone === 'FIELD') {
+    if (floor === 99) {
+      const playtest = loadPlaytestMap();
+      if (playtest) return customMapToWorldMapData(playtest, 99);
+    }
+    if (layer === 'overworld') {
+      const assigned = loadAssignedOverworldMap(floor);
+      if (assigned) return customMapToWorldMapData(assigned, floor);
+    }
     if (floor === 1 && biomeId === 'emerald_forest' && layer !== 'dungeon') {
       return generateEmeraldDeepwoodMap(floor, customSeed ?? 6001);
     }

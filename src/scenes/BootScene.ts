@@ -97,6 +97,10 @@ export class BootScene extends Phaser.Scene {
     registerItemTextureManager(this.textures);
 
     if (typeof window !== 'undefined') {
+      if (window.location.search.includes('editor=map')) {
+        this.scene.start('MapEditorScene');
+        return;
+      }
       if (window.location.search.includes('preview=emerald-deepwood')) {
         this.scene.start('EmeraldDeepwoodPreviewScene');
         return;

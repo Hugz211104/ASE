@@ -1,0 +1,111 @@
+export type EditorAssetCategory = 'buildings' | 'fantasy' | 'nature' | 'props' | 'poi';
+
+export interface EditorAssetDef {
+  readonly id: string;
+  readonly category: EditorAssetCategory;
+  readonly nameVi: string;
+  readonly textureKey: string;
+  readonly frame?: string;
+  readonly defaultScale: number;
+  readonly originY: number;
+  readonly solidFootprint?: { readonly w: number; readonly h: number };
+  readonly poiKind?: 'shrine' | 'camp' | 'elite_camp' | 'ore' | 'herb' | 'chest' | 'spawn' | 'magic_circle';
+  readonly accentColor?: string;
+}
+
+// Keep pure string keys here so Node-environment Vitest tests never pull Phaser via manifest imports.
+const K = {
+  blueCastle: 'w4_ts_blue_castle',
+  blueMonastery: 'w4_ts_blue_monastery',
+  blueBarracks: 'w4_ts_blue_barracks',
+  blueTower: 'w4_ts_blue_tower',
+  blueHouse1: 'w4_ts_blue_house1',
+  blueHouse2: 'w4_ts_blue_house2',
+  yellowHouse1: 'w4_ts_yellow_house1',
+  yellowHouse2: 'w4_ts_yellow_house2',
+  yellowHouse3: 'w4_ts_yellow_house3',
+  yellowArchery: 'w4_ts_yellow_archery',
+  yellowTower: 'w4_ts_yellow_tower',
+  redTower: 'w4_ts_red_tower',
+  redBarracks: 'w4_ts_red_barracks',
+  gateArchway: 'w4_gate_archway',
+  shrineAltar: 'w4_shrine_altar',
+  lanternPost: 'w4_lantern_post',
+  aetherCrystal: 'w4_aether_crystal',
+  sacredWorldTree: 'w4_sacred_world_tree',
+  arcaneObelisk: 'w4_arcane_obelisk',
+} as const;
+const CP = 'w1_cainos_props';
+const CS = 'w1_cainos_struct';
+const ST = 'w1_stealthix_spring';
+const CAMP_TENT = 'twt_camp_tent';
+const P = 'w1_cainos_plants';
+const A = 'hf_ansimuz_town';
+
+export const EDITOR_ASSET_CATEGORIES: ReadonlyArray<{ readonly id: EditorAssetCategory; readonly labelVi: string }> = [
+  { id: 'buildings', labelVi: '🏰 Công Trình' },
+  { id: 'fantasy', labelVi: '✨ Kỳ Quan' },
+  { id: 'nature', labelVi: '🌲 Thiên Nhiên' },
+  { id: 'props', labelVi: '🏮 Đạo Cụ' },
+  { id: 'poi', labelVi: '⚔ Gameplay' },
+];
+
+export const EDITOR_ASSET_CATALOG: readonly EditorAssetDef[] = [
+  // 1. BUILDINGS (Wave4 Medieval Villages & Castles)
+  { id: 'blue_castle', category: 'buildings', nameVi: 'Lâu Đài Hoàng Gia', textureKey: K.blueCastle, defaultScale: 0.72, originY: 0.88, solidFootprint: { w: 5, h: 3 } },
+  { id: 'blue_monastery', category: 'buildings', nameVi: 'Tu Viện Xanh', textureKey: K.blueMonastery, defaultScale: 0.7, originY: 0.88, solidFootprint: { w: 4, h: 3 } },
+  { id: 'blue_barracks', category: 'buildings', nameVi: 'Doanh Trại Xanh', textureKey: K.blueBarracks, defaultScale: 0.72, originY: 0.88, solidFootprint: { w: 3, h: 2 } },
+  { id: 'blue_tower', category: 'buildings', nameVi: 'Tháp Canh Xanh', textureKey: K.blueTower, defaultScale: 0.66, originY: 0.9, solidFootprint: { w: 2, h: 2 } },
+  { id: 'blue_house1', category: 'buildings', nameVi: 'Nhà Thành Thị 1', textureKey: K.blueHouse1, defaultScale: 0.72, originY: 0.88, solidFootprint: { w: 3, h: 2 } },
+  { id: 'blue_house2', category: 'buildings', nameVi: 'Nhà Thành Thị 2', textureKey: K.blueHouse2, defaultScale: 0.72, originY: 0.88, solidFootprint: { w: 3, h: 2 } },
+  { id: 'yellow_house1', category: 'buildings', nameVi: 'Nhà Mái Tranh 1', textureKey: K.yellowHouse1, defaultScale: 0.72, originY: 0.88, solidFootprint: { w: 3, h: 2 } },
+  { id: 'yellow_house2', category: 'buildings', nameVi: 'Nhà Mái Tranh 2', textureKey: K.yellowHouse2, defaultScale: 0.72, originY: 0.88, solidFootprint: { w: 3, h: 2 } },
+  { id: 'yellow_house3', category: 'buildings', nameVi: 'Nhà Nông Trại', textureKey: K.yellowHouse3, defaultScale: 0.72, originY: 0.88, solidFootprint: { w: 3, h: 2 } },
+  { id: 'yellow_archery', category: 'buildings', nameVi: 'Trại Cung Thủ', textureKey: K.yellowArchery, defaultScale: 0.68, originY: 0.88, solidFootprint: { w: 3, h: 2 } },
+  { id: 'yellow_tower', category: 'buildings', nameVi: 'Tháp Gỗ Biên Ải', textureKey: K.yellowTower, defaultScale: 0.66, originY: 0.9, solidFootprint: { w: 2, h: 2 } },
+  { id: 'red_barracks', category: 'buildings', nameVi: 'Pháo Đài Đỏ', textureKey: K.redBarracks, defaultScale: 0.74, originY: 0.88, solidFootprint: { w: 3, h: 2 } },
+  { id: 'red_tower', category: 'buildings', nameVi: 'Tháp Canh Đỏ', textureKey: K.redTower, defaultScale: 0.66, originY: 0.9, solidFootprint: { w: 2, h: 2 } },
+  { id: 'camp_tent', category: 'buildings', nameVi: 'Lều Thám Hiểm', textureKey: CAMP_TENT, defaultScale: 1.0, originY: 0.92, solidFootprint: { w: 2, h: 2 } },
+
+  // 2. HIGH-FANTASY WONDERS (SAO / Shangri-La / Overlord / Log Horizon)
+  { id: 'sacred_world_tree', category: 'fantasy', nameVi: 'Cổ Thụ Thế Giới', textureKey: K.sacredWorldTree, defaultScale: 1.35, originY: 0.82, solidFootprint: { w: 2, h: 2 } },
+  { id: 'aether_crystal', category: 'fantasy', nameVi: 'Pha Lê Aether', textureKey: K.aetherCrystal, defaultScale: 1.0, originY: 0.82, solidFootprint: { w: 2, h: 1 } },
+  { id: 'arcane_obelisk', category: 'fantasy', nameVi: 'Trụ Cổ Ngữ Bay', textureKey: K.arcaneObelisk, defaultScale: 0.95, originY: 0.8, solidFootprint: { w: 1, h: 1 } },
+  { id: 'gate_archway', category: 'fantasy', nameVi: 'Cổng Vòm Đá Cổ', textureKey: K.gateArchway, defaultScale: 1.1, originY: 0.75 },
+  { id: 'shrine_altar', category: 'fantasy', nameVi: 'Đền Thờ Cổ Đại', textureKey: K.shrineAltar, defaultScale: 1.0, originY: 0.72, solidFootprint: { w: 1, h: 1 } },
+  { id: 'magic_circle', category: 'fantasy', nameVi: 'Pháp Trận Xoay', textureKey: K.arcaneObelisk, defaultScale: 1.0, originY: 0.5, poiKind: 'magic_circle', accentColor: '#38bdf8' },
+  { id: 'goddess_statue', category: 'fantasy', nameVi: 'Tượng Nữ Thần', textureKey: CP, frame: 'goddess_statue', defaultScale: 1.0, originY: 0.95, solidFootprint: { w: 1, h: 1 } },
+  { id: 'arch_mossy', category: 'fantasy', nameVi: 'Vòm Đá Rêu', textureKey: CS, frame: 'arch_mossy', defaultScale: 1.0, originY: 0.95 },
+
+  // 3. NATURE & TREES
+  { id: 'oak_large_1', category: 'nature', nameVi: 'Cây Sồi Lớn 1', textureKey: P, frame: 'oak_large_1', defaultScale: 1.0, originY: 0.95, solidFootprint: { w: 1, h: 1 } },
+  { id: 'oak_large_2', category: 'nature', nameVi: 'Cây Sồi Lớn 2', textureKey: P, frame: 'oak_large_2', defaultScale: 1.0, originY: 0.95, solidFootprint: { w: 1, h: 1 } },
+  { id: 'oak_med_3', category: 'nature', nameVi: 'Cây Sồi Vừa', textureKey: P, frame: 'oak_med_3', defaultScale: 1.0, originY: 0.95, solidFootprint: { w: 1, h: 1 } },
+  { id: 'pine_single', category: 'nature', nameVi: 'Cây Thông Cao', textureKey: A, frame: 'pine_single', defaultScale: 2.0, originY: 0.95, solidFootprint: { w: 1, h: 1 } },
+  { id: 'bush_1', category: 'nature', nameVi: 'Bụi Hoa Xanh', textureKey: P, frame: 'bush_1', defaultScale: 1.0, originY: 0.95 },
+  { id: 'boulder_large', category: 'nature', nameVi: 'Tảng Đá Lớn', textureKey: CP, frame: 'boulder_large', defaultScale: 1.0, originY: 0.9, solidFootprint: { w: 2, h: 1 } },
+  { id: 'fallen_log', category: 'nature', nameVi: 'Khúc Gỗ Đổ', textureKey: ST, frame: 'fallen_log', defaultScale: 1.0, originY: 0.9 },
+  { id: 'bridge_stone', category: 'nature', nameVi: 'Cầu Đá Cổ', textureKey: CS, frame: 'bridge_stone', defaultScale: 1.0, originY: 0.9 },
+
+  // 4. PROPS & LIGHTS
+  { id: 'lantern_post', category: 'props', nameVi: 'Trụ Đèn Đường', textureKey: K.lanternPost, defaultScale: 1.0, originY: 0.88 },
+  { id: 'stone_bench', category: 'props', nameVi: 'Ghế Đá', textureKey: CP, frame: 'stone_bench', defaultScale: 1.0, originY: 0.9 },
+  { id: 'ruined_well', category: 'props', nameVi: 'Giếng Cổ', textureKey: CP, frame: 'ruined_well', defaultScale: 1.0, originY: 0.9, solidFootprint: { w: 1, h: 1 } },
+  { id: 'pillar_intact', category: 'props', nameVi: 'Cột Đá Nguyên', textureKey: CP, frame: 'pillar_intact', defaultScale: 1.0, originY: 0.95, solidFootprint: { w: 1, h: 1 } },
+  { id: 'pillar_ruined', category: 'props', nameVi: 'Cột Đá Vỡ', textureKey: CP, frame: 'pillar_ruined', defaultScale: 1.0, originY: 0.95, solidFootprint: { w: 1, h: 1 } },
+  { id: 'crate_tall', category: 'props', nameVi: 'Thùng Gỗ', textureKey: CP, frame: 'crate_tall', defaultScale: 1.0, originY: 0.95, solidFootprint: { w: 1, h: 1 } },
+  { id: 'barrel_wood', category: 'props', nameVi: 'Thùng Rượu', textureKey: CP, frame: 'barrel_wood', defaultScale: 1.0, originY: 0.95, solidFootprint: { w: 1, h: 1 } },
+  { id: 'sign_board', category: 'props', nameVi: 'Bảng Thông Báo', textureKey: ST, frame: 'sign_board', defaultScale: 1.0, originY: 0.95 },
+
+  // 5. GAMEPLAY POIs
+  { id: 'poi_shrine', category: 'poi', nameVi: 'Đền Buff [F]', textureKey: K.shrineAltar, defaultScale: 0.9, originY: 0.72, poiKind: 'shrine', accentColor: '#34d399' },
+  { id: 'poi_camp', category: 'poi', nameVi: 'Trại Quái Thường', textureKey: K.redTower, defaultScale: 0.45, originY: 0.8, poiKind: 'camp', accentColor: '#f87171' },
+  { id: 'poi_elite_camp', category: 'poi', nameVi: 'Trại Quái Tinh Anh', textureKey: K.redBarracks, defaultScale: 0.45, originY: 0.8, poiKind: 'elite_camp', accentColor: '#facc15' },
+  { id: 'poi_ore', category: 'poi', nameVi: 'Mạch Quặng', textureKey: K.aetherCrystal, defaultScale: 0.55, originY: 0.75, poiKind: 'ore', accentColor: '#60a5fa' },
+  { id: 'poi_herb', category: 'poi', nameVi: 'Thảo Dược', textureKey: P, frame: 'bush_1', defaultScale: 0.9, originY: 0.85, poiKind: 'herb', accentColor: '#4ade80' },
+  { id: 'poi_chest', category: 'poi', nameVi: 'Rương Báu', textureKey: CP, frame: 'chest_wood', defaultScale: 1.0, originY: 0.85, poiKind: 'chest', accentColor: '#fbbf24' },
+];
+
+export const EDITOR_ASSET_MAP: ReadonlyMap<string, EditorAssetDef> = new Map(
+  EDITOR_ASSET_CATALOG.map((item) => [item.id, item]),
+);

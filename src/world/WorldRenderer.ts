@@ -6,6 +6,7 @@ import { HAVENFALL_ATLAS_KEYS } from '../assets/Wave2HavenfallManifest';
 import { renderBossArenaTheme } from './BossArenaRenderer';
 import { renderEmeraldDeepwood } from './EmeraldDeepwoodRenderer';
 import { renderScenicOverworld } from './OverworldScenicRenderer';
+import { renderCustomMapProps } from './custom/CustomMapRenderer';
 import { renderGroundEdgeBlend } from './GroundEdgeBlender';
 import { tileHash } from './GroundEdgeMath';
 import { ensureLampGlowTexture, LAMP_GLOW_KEY, renderHavenfallDistricts } from './HavenfallRenderer';
@@ -300,12 +301,15 @@ export function renderWorld(scene: Phaser.Scene, map: WorldMapData): RenderedWor
   } else if (map.zone === 'FIELD') {
     const floorMatch = /_f(\d+)_/.exec(map.mapId);
     const parsedFloor = floorMatch ? Number(floorMatch[1]) : 1;
-    if (map.mapId.startsWith('overworld_scenic_')) {
+    if (map.mapId.startsWith('custom_map_')) {
+      renderCustomMapProps(scene, map, overlayProps);
+    } else if (map.mapId.startsWith('overworld_scenic_')) {
       renderScenicOverworld(scene, map, parsedFloor, overlayProps);
+      renderOverworldRouteLandmarks(scene, map, parsedFloor, overlayProps);
     } else {
       renderEmeraldDeepwood(scene, map, overlayProps);
+      renderOverworldRouteLandmarks(scene, map, parsedFloor, overlayProps);
     }
-    renderOverworldRouteLandmarks(scene, map, parsedFloor, overlayProps);
   } else if (map.zone === 'BOSS_ARENA') {
     const floorMatch = /_f(\d+)/.exec(map.mapId);
     const parsedFloor = floorMatch ? Number(floorMatch[1]) : 1;

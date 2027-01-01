@@ -72,7 +72,9 @@ export class GameScene extends Phaser.Scene {
     super(SCENE_KEYS.game);
   }
 
-  create(): void {
+  private playtestBtnEl?: HTMLButtonElement;
+
+  create(data?: { playtestCustomMap?: boolean }): void {
     this.input.mouse?.disableContextMenu();
     this.cameras.main.setBackgroundColor(BALANCE.colors.background);
     this.physics?.world?.resume();
@@ -263,7 +265,23 @@ export class GameScene extends Phaser.Scene {
       hasNearbyLoot: () => this.loot.hasNearbyGear(),
     });
 
-    this.zones.loadZone('TOWN', InventorySystem.currentFloor, 'center', false);
+    if (data?.playtestCustomMap) {
+      this.zones.loadZone('FIELD', 99, 'south', false, undefined, 'overworld');
+      const btn = document.createElement('button');
+      btn.className = 'as-btn gold as-playtest-back';
+      btn.textContent = '🛠 QUAY LẠI MAP EDITOR';
+      btn.onclick = () => {
+        this.ambientAudio?.stopAll();
+        BgmSynth.stop();
+        if (this.scene.isPaused()) this.scene.resume();
+        this.scene.stop(SCENE_KEYS.ui);
+        this.scene.start('MapEditorScene');
+      };
+      document.getElementById('ui-layer')?.appendChild(btn);
+      this.playtestBtnEl = btn;
+    } else {
+      this.zones.loadZone('TOWN', InventorySystem.currentFloor, 'center', false);
+    }
     this.cameras.main.startFollow(this.player, true, BALANCE.camera.lerp, BALANCE.camera.lerp);
 
     EventBus.on('world:travel', this.onTravel);
@@ -332,6 +350,8 @@ export class GameScene extends Phaser.Scene {
   private cleanup(): void {
     if (this.cleanedUp) return;
     this.cleanedUp = true;
+    this.playtestBtnEl?.remove();
+    this.playtestBtnEl = undefined;
     EventBus.off('world:travel', this.onTravel);
     EventBus.off('world:respawn_town', this.onRespawnTown);
     EventBus.off('world:save_and_title', this.onSaveAndTitle);

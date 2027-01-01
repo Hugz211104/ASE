@@ -128,6 +128,7 @@ export class TitleScene extends Phaser.Scene {
       <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;justify-content:center">
         <button class="as-btn" data-act="guide-deflect" style="font-size:12.5px">🛡 ${I18n.getLang() === 'vi' ? 'HƯỚNG DẪN ĐỠ & DEFLECT' : 'BLOCK & DEFLECT GUIDE'}</button>
         <button class="as-btn" data-act="guide-kbd" style="font-size:12.5px">⌨ ${I18n.getLang() === 'vi' ? 'BẢNG PHÍM TẮT' : 'KEYBOARD CONTROLS'}</button>
+        <button class="as-btn" data-act="open-editor" style="font-size:12.5px">🛠 ${I18n.getLang() === 'vi' ? 'TẠO MAP (KÉO-THẢ)' : 'MAP EDITOR'}</button>
       </div>
       <div class="as-card" style="margin-top:clamp(10px, 2.5vh, 22px);padding:4px 16px;font-size:clamp(12px, 2.2vw, 14px);font-weight:700;color:#fde68a;text-align:center">${escHtml(t('title.records', { floor: rec.bestFloor, kills: rec.bestKills }))}</div>
       <div style="position:absolute;bottom:10px;font-size:12.5px;color:#e0c389;text-align:center;padding:0 12px;text-shadow:1px 1px 0 #120a24">${escHtml(hasSave ? t('title.hint_save') : t('title.hint_new'))}</div>`;
@@ -153,6 +154,11 @@ export class TitleScene extends Phaser.Scene {
       AudioManager.unlock();
       AudioManager.playUiClick();
       this.guideOverlay?.show('keyboard');
+    });
+    bindClick(this.uiEl.querySelector('[data-act="open-editor"]'), () => {
+      AudioManager.unlock();
+      AudioManager.playUiClick();
+      this.scene.start('MapEditorScene');
     });
     bindClick(this.uiEl.querySelector('[data-act="start"]'), () => this.launchGame(false));
     bindClick(this.uiEl.querySelector('[data-act="new"]'), () => {
