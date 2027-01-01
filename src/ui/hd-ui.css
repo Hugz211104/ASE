@@ -2216,3 +2216,34 @@ body.as-touch-mode .as-wmap-minimap-btn { top: max(8px, env(safe-area-inset-top)
 .as-playtest-back {
   position: absolute; bottom: 14px; left: 14px; z-index: 42; pointer-events: auto; font-size: 12px;
 }
+.as-ed-author {
+  width: 126px; background: #1a1230; color: #fde68a; border: 1px solid #7c6238;
+  border-radius: 3px; padding: 3px 6px; font-size: 11.5px;
+}
+.as-ed-vault-backdrop {
+  position: absolute; inset: 0; background: rgba(6, 4, 14, 0.78);
+  display: flex; align-items: center; justify-content: center; pointer-events: auto; z-index: 55;
+}
+.as-ed-vault-modal {
+  width: min(760px, 92vw); max-height: 78vh; background: rgba(16, 11, 32, 0.96);
+  border: 2px solid #d97706; border-radius: 6px; padding: 12px;
+  display: flex; flex-direction: column; gap: 10px;
+}
+.as-ed-vault-hdr {
+  display: flex; align-items: center; justify-content: space-between;
+  font-weight: 800; color: #fef08a; border-bottom: 1px solid #4a3868; padding-bottom: 8px;
+}
+.as-ed-vault-list { overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
+.as-ed-vault-empty { padding: 24px 12px; text-align: center; color: #94a3b8; font-size: 12px; }
+.as-ed-vault-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+  background: rgba(28, 19, 52, 0.9); border: 1px solid #5a4678; border-radius: 4px; padding: 8px 10px;
+}
+.as-ed-vault-name { font-weight: 700; color: #f8eed8; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.as-ed-vault-sub { font-size: 11px; color: #94a3b8; margin-top: 2px; }
+.as-ed-vault-acts { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+.as-v-badge { font-size: 10px; padding: 1px 6px; border-radius: 3px; font-weight: 700; }
+.as-v-badge.wait { background: #422006; color: #fde68a; border: 1px solid #d97706; }
+.as-v-badge.ok { background: #14532d; color: #86efac; border: 1px solid #22c55e; }
+.as-v-badge.bad { background: #450a0a; color: #fca5a5; border: 1px solid #ef4444; }
+.as-v-floor { font-size: 10px; padding: 1px 6px; border-radius: 3px; background: #1e3a8a; color: #bae6fd; font-weight: 700; }

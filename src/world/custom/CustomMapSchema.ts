@@ -20,6 +20,7 @@ export interface CustomMapDocument {
   readonly version: 1;
   readonly id: string;
   readonly name: string;
+  readonly author?: string;
   readonly cols: number;
   readonly rows: number;
   readonly biomeId: BiomeId;
@@ -28,14 +29,36 @@ export interface CustomMapDocument {
   readonly props: PlacedProp[];
 }
 
+export type MapSubmissionStatus = 'pending' | 'approved' | 'rejected';
+
+export interface SubmittedMapEntry {
+  readonly id: string;
+  readonly name: string;
+  readonly author: string;
+  readonly submittedAt: string;
+  readonly status: MapSubmissionStatus;
+  readonly reviewedAt?: string;
+  readonly assignedFloor?: number;
+  readonly doc: CustomMapDocument;
+}
+
+export type VaultPublishResult =
+  | { readonly ok: true; readonly floor: number }
+  | { readonly ok: false; readonly error: string };
+
 export type CustomMapParseResult =
   | { readonly ok: true; readonly doc: CustomMapDocument }
   | { readonly ok: false; readonly error: string };
 
 const PLAYTEST_KEY = 'aether_spire_custom_playtest_v1';
 const OVERWORLD_SLOT_PREFIX = 'aether_spire_custom_overworld_f';
+const MAP_VAULT_KEY = 'aether_spire_map_vault_v1';
 
-export function createBlankCustomMap(id = 'custom_map_1', name = 'Bản Đồ Fantasy Mới'): CustomMapDocument {
+export function createBlankCustomMap(
+  id = 'custom_map_1',
+  name = 'Bản Đồ Fantasy Mới',
+  author = '',
+): CustomMapDocument {
   const cols = WORLD_CONFIG.field.cols;
   const rows = WORLD_CONFIG.field.rows;
   const tiles = makeGrid(cols, rows, WorldTileKind.Grass);
@@ -52,7 +75,7 @@ export function createBlankCustomMap(id = 'custom_map_1', name = 'Bản Đồ Fa
     tiles[r][32] = WorldTileKind.Dirt;
     tiles[r][33] = WorldTileKind.Dirt;
   }
-  return { version: 1, id, name, cols, rows, biomeId: 'emerald_forest', tiles, extraSolids: [], props: [] };
+  return { version: 1, id, name, author, cols, rows, biomeId: 'emerald_forest', tiles, extraSolids: [], props: [] };
 }
 
 export function worldMapToCustomDocument(map: WorldMapData, name: string): CustomMapDocument {
@@ -159,10 +182,11 @@ export function parseCustomMapJson(raw: string): CustomMapParseResult {
 
   const biomeId: BiomeId =
     typeof obj.biomeId === 'string' ? (obj.biomeId as BiomeId) : 'emerald_forest';
+  const author = typeof obj.author === 'string' ? obj.author.trim().slice(0, 48) : undefined;
 
   return {
     ok: true,
-    doc: { version: 1, id: obj.id, name: obj.name, cols, rows, biomeId, tiles, extraSolids, props },
+    doc: { version: 1, id: obj.id, name: obj.name, author, cols, rows, biomeId, tiles, extraSolids, props },
   };
 }
 
@@ -357,4 +381,114 @@ export function clearAssignedOverworldMap(
   } catch (err) {
     if (err) return;
   }
+}
+
+type VaultStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> | null;
+
+function saveMapVault(entries: readonly SubmittedMapEntry[], storage?: VaultStorage): boolean {
+  const s = getStorage(storage);
+  if (!s) return false;
+  try {
+    s.setItem(MAP_VAULT_KEY, JSON.stringify(entries));
+    return true;
+  } catch (err) {
+    return Boolean(err && false);
+  }
+}
+
+export function loadMapVault(storage?: VaultStorage): SubmittedMapEntry[] {
+  const s = getStorage(storage);
+  if (!s) return [];
+  try {
+    const raw = s.getItem(MAP_VAULT_KEY);
+    if (!raw) return [];
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    const out: SubmittedMapEntry[] = [];
+    for (const item of parsed) {
+      if (!item || typeof item !== 'object') continue;
+      const o = item as Record<string, unknown>;
+      if (typeof o.id !== 'string' || typeof o.name !== 'string' || typeof o.author !== 'string') continue;
+      if (typeof o.submittedAt !== 'string') continue;
+      const st = o.status;
+      if (st !== 'pending' && st !== 'approved' && st !== 'rejected') continue;
+      const docRes = parseCustomMapJson(JSON.stringify(o.doc));
+      if (!docRes.ok) continue;
+      out.push({
+        id: o.id,
+        name: o.name,
+        author: o.author,
+        submittedAt: o.submittedAt,
+        status: st,
+        reviewedAt: typeof o.reviewedAt === 'string' ? o.reviewedAt : undefined,
+        assignedFloor: typeof o.assignedFloor === 'number' ? Math.floor(o.assignedFloor) : undefined,
+        doc: docRes.doc,
+      });
+    }
+    return out;
+  } catch (err) {
+    return err ? [] : [];
+  }
+}
+
+export function submitMapToVault(
+  doc: CustomMapDocument,
+  authorInput: string,
+  storage?: VaultStorage,
+): SubmittedMapEntry | null {
+  const author = authorInput.trim().slice(0, 48) || doc.author?.trim() || 'Ẩn danh';
+  const cleanDoc: CustomMapDocument = { ...doc, author };
+  const entry: SubmittedMapEntry = {
+    id: `sub_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+    name: cleanDoc.name.trim() || 'Bản Đồ Không Tên',
+    author,
+    submittedAt: new Date().toISOString(),
+    status: 'pending',
+    doc: cleanDoc,
+  };
+  const next = [entry, ...loadMapVault(storage)];
+  return saveMapVault(next, storage) ? entry : null;
+}
+
+export function reviewVaultEntry(
+  entryId: string,
+  status: Extract<MapSubmissionStatus, 'approved' | 'rejected'>,
+  storage?: VaultStorage,
+): SubmittedMapEntry | null {
+  const list = loadMapVault(storage);
+  let updated: SubmittedMapEntry | null = null;
+  const next = list.map((e) => {
+    if (e.id !== entryId) return e;
+    updated = { ...e, status, reviewedAt: new Date().toISOString() };
+    return updated;
+  });
+  if (!updated) return null;
+  return saveMapVault(next, storage) ? updated : null;
+}
+
+export function publishApprovedMapToFloor(
+  entryId: string,
+  floor: number,
+  storage?: VaultStorage,
+): VaultPublishResult {
+  const list = loadMapVault(storage);
+  const entry = list.find((e) => e.id === entryId);
+  if (!entry) return { ok: false, error: 'Không tìm thấy bản đồ trong kho duyệt.' };
+  if (entry.status !== 'approved') {
+    return { ok: false, error: 'Bản đồ chưa được duyệt nên không thể bỏ vào game!' };
+  }
+  const f = Math.max(1, Math.min(7, Math.floor(floor)));
+  if (!assignMapToOverworldFloor(f, entry.doc, storage)) {
+    return { ok: false, error: 'Không thể ghi bản đồ vào tầng Overworld.' };
+  }
+  const next = list.map((e) => (e.id === entryId ? { ...e, assignedFloor: f } : e));
+  saveMapVault(next, storage);
+  return { ok: true, floor: f };
+}
+
+export function deleteVaultEntry(entryId: string, storage?: VaultStorage): boolean {
+  const list = loadMapVault(storage);
+  const next = list.filter((e) => e.id !== entryId);
+  if (next.length === list.length) return false;
+  return saveMapVault(next, storage);
 }

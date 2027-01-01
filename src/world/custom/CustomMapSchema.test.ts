@@ -6,9 +6,14 @@ import {
   clearAssignedOverworldMap,
   createBlankCustomMap,
   customMapToWorldMapData,
+  deleteVaultEntry,
   loadAssignedOverworldMap,
+  loadMapVault,
   parseCustomMapJson,
+  publishApprovedMapToFloor,
+  reviewVaultEntry,
   serializeCustomMap,
+  submitMapToVault,
 } from './CustomMapSchema';
 
 describe('CustomMapSchema', () => {
@@ -74,5 +79,35 @@ describe('CustomMapSchema', () => {
     expect(loadAssignedOverworldMap(2, store)?.name).toBe('Step 2');
     clearAssignedOverworldMap(2, store);
     expect(loadAssignedOverworldMap(2, store)).toBeNull();
+  });
+
+  it('stores creator maps in the review vault and blocks publishing until approved', () => {
+    const mem = new Map<string, string>();
+    const store = {
+      getItem: (k: string) => mem.get(k) ?? null,
+      setItem: (k: string, v: string) => { mem.set(k, v); },
+      removeItem: (k: string) => { mem.delete(k); },
+    };
+    const doc = createBlankCustomMap('v_map', 'Lâu Đài Mây', 'Hung');
+    const submitted = submitMapToVault(doc, 'Hung', store);
+    expect(submitted).not.toBeNull();
+    expect(submitted?.author).toBe('Hung');
+    expect(submitted?.status).toBe('pending');
+    expect(loadMapVault(store)).toHaveLength(1);
+
+    // Pending map MUST NOT publish to an Overworld floor
+    const blocked = publishApprovedMapToFloor(submitted!.id, 3, store);
+    expect(blocked.ok).toBe(false);
+    expect(loadAssignedOverworldMap(3, store)).toBeNull();
+
+    // Approve -> now publishing succeeds
+    expect(reviewVaultEntry(submitted!.id, 'approved', store)?.status).toBe('approved');
+    const published = publishApprovedMapToFloor(submitted!.id, 3, store);
+    expect(published).toEqual({ ok: true, floor: 3 });
+    expect(loadAssignedOverworldMap(3, store)?.author).toBe('Hung');
+
+    // Delete cleanly
+    expect(deleteVaultEntry(submitted!.id, store)).toBe(true);
+    expect(loadMapVault(store)).toHaveLength(0);
   });
 });

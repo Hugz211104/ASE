@@ -1,6 +1,12 @@
 import type Phaser from 'phaser';
 import { WorldTileKind } from '../config/constants';
-import type { CustomMapDocument, PlacedProp } from '../world/custom/CustomMapSchema';
+import type {
+  CustomMapDocument,
+  MapSubmissionStatus,
+  PlacedProp,
+  SubmittedMapEntry,
+  VaultPublishResult,
+} from '../world/custom/CustomMapSchema';
 import {
   EDITOR_ASSET_CATALOG,
   EDITOR_ASSET_CATEGORIES,
@@ -33,6 +39,7 @@ export interface MapEditorCallbacks {
   setTile: (tile: WorldTileKind) => void;
   setBrushSize: (size: 1 | 3 | 5) => void;
   setMapName: (name: string) => void;
+  setAuthorName: (author: string) => void;
   toggleGrid: () => void;
   toggleSolids: () => void;
   toggleSnap: () => void;
@@ -44,8 +51,12 @@ export interface MapEditorCallbacks {
   loadPreset: (preset: 'blank' | 'overworld2' | 'deepwood') => void;
   exportJson: () => string;
   importJson: (raw: string) => string | null;
-  assignOverworldFloor: (floor: number) => boolean;
-  clearOverworldFloor: (floor: number) => void;
+  getVaultEntries: () => SubmittedMapEntry[];
+  submitToVault: (author: string) => SubmittedMapEntry | null;
+  reviewVaultEntry: (id: string, status: Extract<MapSubmissionStatus, 'approved' | 'rejected'>) => SubmittedMapEntry | null;
+  publishVaultEntry: (id: string, floor: number) => VaultPublishResult;
+  deleteVaultEntry: (id: string) => boolean;
+  loadDocFromVault: (doc: CustomMapDocument) => void;
   playtest: () => void;
   exitToTitle: () => void;
 }
@@ -64,7 +75,8 @@ export class MapEditorOverlay {
   private activeCategory: EditorAssetCategory = 'buildings';
   private searchQuery = '';
   private assignFloor = 2;
-  private statusMsg = 'Kéo thả công trình từ kho bên trái ra bản đồ • Chuột phải/Giữ Space để Pan • Cuộn để Zoom';
+  private vaultOpen = false;
+  private statusMsg = 'Ghi tên người tạo → gửi vào Kho Duyệt → sau khi được duyệt mới bỏ vào map game!';
 
   constructor(
     _scene: Phaser.Scene,
@@ -146,10 +158,62 @@ export class MapEditorOverlay {
         </aside>`
       : '';
 
+    const vaultEntries = this.cb.getVaultEntries();
+    const pendingCount = vaultEntries.filter((e) => e.status === 'pending').length;
+    const vaultHtml = this.vaultOpen
+      ? `<div class="as-ed-vault-backdrop" data-vault-close="bg">
+          <div class="as-ed-vault-modal" role="dialog" aria-label="Kho lưu và duyệt bản đồ">
+            <div class="as-ed-vault-hdr">
+              <span>📦 KHO LƯU & DUYỆT BẢN ĐỒ (${vaultEntries.length})</span>
+              <button class="as-ed-chip danger" data-act="close-vault">✕ Đóng</button>
+            </div>
+            <div class="as-ed-vault-list">
+              ${
+                vaultEntries.length === 0
+                  ? `<div class="as-ed-vault-empty">Chưa có bản đồ nào được gửi. Hãy ghi tên người tạo và bấm "📤 Gửi Kho Duyệt"!</div>`
+                  : vaultEntries
+                      .map((e) => {
+                        const badge =
+                          e.status === 'approved'
+                            ? '<span class="as-v-badge ok">✅ Đã duyệt</span>'
+                            : e.status === 'rejected'
+                              ? '<span class="as-v-badge bad">❌ Từ chối</span>'
+                              : '<span class="as-v-badge wait">⏳ Chờ duyệt</span>';
+                        const dt = e.submittedAt.slice(0, 16).replace('T', ' ');
+                        const floorTag = e.assignedFloor ? `<span class="as-v-floor">T${e.assignedFloor}</span>` : '';
+                        return `<div class="as-ed-vault-row">
+                          <div class="as-ed-vault-meta">
+                            <div class="as-ed-vault-name">${escHtml(e.name)} ${badge} ${floorTag}</div>
+                            <div class="as-ed-vault-sub">Người tạo: <b>${escHtml(e.author)}</b> • ${e.doc.props.length} vật thể • ${escHtml(dt)}</div>
+                          </div>
+                          <div class="as-ed-vault-acts">
+                            <button class="as-ed-chip" data-v-load="${e.id}">✏ Sửa</button>
+                            ${e.status !== 'approved' ? `<button class="as-ed-chip play" data-v-approve="${e.id}">✅ Duyệt</button>` : ''}
+                            ${e.status !== 'rejected' ? `<button class="as-ed-chip danger" data-v-reject="${e.id}">❌ Từ chối</button>` : ''}
+                            ${
+                              e.status === 'approved'
+                                ? `<select class="as-ed-select" data-v-floor="${e.id}">${[1, 2, 3, 4, 5, 6, 7]
+                                    .map((f) => `<option value="${f}" ${f === (e.assignedFloor ?? this.assignFloor) ? 'selected' : ''}>T${f}</option>`)
+                                    .join('')}</select>
+                                   <button class="as-ed-chip active" data-v-pub="${e.id}">🗺 Bỏ vào Map</button>`
+                                : ''
+                            }
+                            <button class="as-ed-chip danger" data-v-del="${e.id}">🗑</button>
+                          </div>
+                        </div>`;
+                      })
+                      .join('')
+              }
+            </div>
+          </div>
+        </div>`
+      : '';
+
     this.root.innerHTML = `
       <header class="as-ed-topbar">
         <div class="as-ed-brand">🛠 MAP EDITOR</div>
         <input class="as-ed-name" type="text" value="${escHtml(st.doc.name)}" data-ed="name" placeholder="Tên bản đồ..." />
+        <input class="as-ed-author" type="text" value="${escHtml(st.doc.author ?? '')}" data-ed="author" placeholder="Tên người tạo..." />
         <div class="as-ed-group">
           <button class="as-ed-chip${st.tool === 'place' ? ' active' : ''}" data-tool="place">🏗 Kéo-Thả</button>
           <button class="as-ed-chip${st.tool === 'select' ? ' active' : ''}" data-tool="select">✋ Chọn/Dời</button>
@@ -170,10 +234,8 @@ export class MapEditorOverlay {
             <option value="overworld2">Mẫu Overworld Fantasy</option>
             <option value="deepwood">Mẫu Rừng Lục Bảo</option>
           </select>
-          <select class="as-ed-select" data-ed="slot">
-            ${[1, 2, 3, 4, 5, 6, 7].map((f) => `<option value="${f}" ${f === this.assignFloor ? 'selected' : ''}>Gán Tầng T${f}</option>`).join('')}
-          </select>
-          <button class="as-ed-chip" data-act="assign">💾 Lưu vào T${this.assignFloor}</button>
+          <button class="as-ed-chip active" data-act="submit">📤 Gửi Kho Duyệt</button>
+          <button class="as-ed-chip" data-act="vault">📦 Kho (${vaultEntries.length}${pendingCount > 0 ? ` • ${pendingCount} chờ` : ''})</button>
           <button class="as-ed-chip" data-act="export">⬇ JSON</button>
           <button class="as-ed-chip" data-act="import">⬆ Nhập</button>
           <button class="as-ed-chip play" data-act="playtest">▶ CHƠI THỬ</button>
@@ -203,6 +265,7 @@ export class MapEditorOverlay {
         </div>
       </aside>
       ${inspectorHtml}
+      ${vaultHtml}
       <footer class="as-ed-status">${escHtml(this.statusMsg)}</footer>
     `;
     this.root.appendChild(this.fileInput);
@@ -212,6 +275,8 @@ export class MapEditorOverlay {
   private bindEvents(): void {
     const nameInput = this.root.querySelector<HTMLInputElement>('[data-ed="name"]');
     nameInput?.addEventListener('change', () => this.cb.setMapName(nameInput.value.trim() || 'Bản Đồ Tùy Chỉnh'));
+    const authorInput = this.root.querySelector<HTMLInputElement>('[data-ed="author"]');
+    authorInput?.addEventListener('input', () => this.cb.setAuthorName(authorInput.value));
 
     const searchInput = this.root.querySelector<HTMLInputElement>('[data-ed="search"]');
     searchInput?.addEventListener('input', () => {
@@ -262,9 +327,56 @@ export class MapEditorOverlay {
     bindClick(this.root.querySelector('[data-act="snap"]'), () => { this.cb.toggleSnap(); this.render(); });
     bindClick(this.root.querySelector('[data-act="undo"]'), () => this.cb.undo());
     bindClick(this.root.querySelector('[data-act="redo"]'), () => this.cb.redo());
-    bindClick(this.root.querySelector('[data-act="assign"]'), () => {
-      const ok = this.cb.assignOverworldFloor(this.assignFloor);
-      this.setStatus(ok ? `★ Đã gán bản đồ này làm Overworld Tầng ${this.assignFloor}!` : '⚠ Không thể lưu vào trình duyệt.');
+    bindClick(this.root.querySelector('[data-act="submit"]'), () => {
+      const authorVal = this.root.querySelector<HTMLInputElement>('[data-ed="author"]')?.value ?? '';
+      const entry = this.cb.submitToVault(authorVal);
+      if (entry) {
+        this.vaultOpen = true;
+        this.setStatus(`📤 Đã gửi "${entry.name}" của ${entry.author} vào Kho Chờ Duyệt!`);
+      } else {
+        this.setStatus('⚠ Không thể gửi bản đồ vào kho.');
+      }
+    });
+    bindClick(this.root.querySelector('[data-act="vault"]'), () => { this.vaultOpen = !this.vaultOpen; this.render(); });
+    bindClick(this.root.querySelector('[data-act="close-vault"]'), () => { this.vaultOpen = false; this.render(); });
+    const vBg = this.root.querySelector<HTMLElement>('[data-vault-close="bg"]');
+    vBg?.addEventListener('click', (e) => { if (e.target === vBg) { this.vaultOpen = false; this.render(); } });
+
+    this.root.querySelectorAll<HTMLElement>('[data-v-load]').forEach((btn) => {
+      bindClick(btn, () => {
+        const e = this.cb.getVaultEntries().find((x) => x.id === btn.dataset.vLoad);
+        if (!e) return;
+        this.vaultOpen = false;
+        this.cb.loadDocFromVault(e.doc);
+        this.setStatus(`✏ Đang sửa "${e.name}" (Người tạo: ${e.author})`);
+      });
+    });
+    this.root.querySelectorAll<HTMLElement>('[data-v-approve]').forEach((btn) => {
+      bindClick(btn, () => {
+        const u = this.cb.reviewVaultEntry(btn.dataset.vApprove!, 'approved');
+        this.setStatus(u ? `✅ Đã duyệt "${u.name}" của ${u.author}!` : '⚠ Không tìm thấy bản đồ.');
+      });
+    });
+    this.root.querySelectorAll<HTMLElement>('[data-v-reject]').forEach((btn) => {
+      bindClick(btn, () => {
+        const u = this.cb.reviewVaultEntry(btn.dataset.vReject!, 'rejected');
+        this.setStatus(u ? `❌ Đã từ chối "${u.name}".` : '⚠ Không tìm thấy bản đồ.');
+      });
+    });
+    this.root.querySelectorAll<HTMLElement>('[data-v-pub]').forEach((btn) => {
+      bindClick(btn, () => {
+        const id = btn.dataset.vPub!;
+        const sel = this.root.querySelector<HTMLSelectElement>(`[data-v-floor="${id}"]`);
+        const f = Number(sel?.value) || this.assignFloor;
+        const res = this.cb.publishVaultEntry(id, f);
+        this.setStatus(res.ok ? `★ Đã bỏ bản đồ đã duyệt vào Overworld Tầng T${res.floor}!` : `⚠ ${res.error}`);
+      });
+    });
+    this.root.querySelectorAll<HTMLElement>('[data-v-del]').forEach((btn) => {
+      bindClick(btn, () => {
+        this.cb.deleteVaultEntry(btn.dataset.vDel!);
+        this.setStatus('🗑 Đã xóa bản đồ khỏi kho lưu.');
+      });
     });
     bindClick(this.root.querySelector('[data-act="export"]'), () => {
       const json = this.cb.exportJson();

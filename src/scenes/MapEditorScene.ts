@@ -9,14 +9,17 @@ import { renderWorld, type RenderedWorld } from '../world/WorldRenderer';
 import { renderPlacedProp } from '../world/custom/CustomMapRenderer';
 import {
   CustomMapHistory,
-  assignMapToOverworldFloor,
-  clearAssignedOverworldMap,
   createBlankCustomMap,
   customMapToWorldMapData,
+  deleteVaultEntry,
+  loadMapVault,
   loadPlaytestMap,
   parseCustomMapJson,
+  publishApprovedMapToFloor,
+  reviewVaultEntry,
   savePlaytestMap,
   serializeCustomMap,
+  submitMapToVault,
   worldMapToCustomDocument,
   type CustomMapDocument,
   type PlacedProp,
@@ -133,6 +136,7 @@ export class MapEditorScene extends Phaser.Scene {
       setTile: (t) => { this.activeTile = t; this.tool = 'terrain'; },
       setBrushSize: (s) => { this.brushSize = s; },
       setMapName: (name) => { this.doc = { ...this.doc, name }; },
+      setAuthorName: (author) => { this.doc = { ...this.doc, author }; },
       toggleGrid: () => { this.showGrid = !this.showGrid; this.redrawOverlays(); },
       toggleSolids: () => { this.showSolids = !this.showSolids; this.redrawOverlays(); },
       toggleSnap: () => { this.snapEnabled = !this.snapEnabled; },
@@ -144,8 +148,18 @@ export class MapEditorScene extends Phaser.Scene {
       loadPreset: (preset) => this.loadPreset(preset),
       exportJson: () => serializeCustomMap(this.doc),
       importJson: (raw) => this.importJson(raw),
-      assignOverworldFloor: (floor) => assignMapToOverworldFloor(floor, this.doc),
-      clearOverworldFloor: (floor) => clearAssignedOverworldMap(floor),
+      getVaultEntries: () => loadMapVault(),
+      submitToVault: (author) => submitMapToVault(this.doc, author),
+      reviewVaultEntry: (id, status) => reviewVaultEntry(id, status),
+      publishVaultEntry: (id, floor) => publishApprovedMapToFloor(id, floor),
+      deleteVaultEntry: (id) => deleteVaultEntry(id),
+      loadDocFromVault: (doc) => {
+        this.history.pushSnapshot(this.doc);
+        this.doc = doc;
+        this.selectedUid = null;
+        this.rebuildWorld();
+        this.overlay?.syncState();
+      },
       playtest: () => this.launchPlaytest(),
       exitToTitle: () => { this.scene.start(SCENE_KEYS.title); },
     });
