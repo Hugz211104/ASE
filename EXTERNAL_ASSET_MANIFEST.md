@@ -22,3 +22,20 @@ All bitmap assets integrated into AS-ART-007 come from the repository's **alread
 | MILLSTEAD — Free Medieval Farm Mini Pack | mmorwynn | Free (verify page terms) | Goldenwind Plains | Candidate |
 | Cozy Village Tileset - 16x16 | cookomn | CC0 (Public Domain) | Goldenwind Plains | Candidate |
 | The Lost Tomb - 24x24 Dungeon Asset Pack | FlyingSausage | Free / check page | Hội Mạo Hiểm Giả | Candidate |
+
+## Verified Live Itch.io Free Download List (Scrolled 252 Packs on 2027-01-02)
+1. **Ninja Adventure - Asset Pack** — https://pixel-boy.itch.io/ninja-adventure-asset-pack (`90 MB`, Sakura/Japanese/Winter/Fantasy)
+2. **Sunnyside World** — https://danieldiggle.itch.io/sunnyside (`10 MB`, Farm/Town/Fantasy)
+3. **Pixel Art Top Down - Basic** — https://cainos.itch.io/pixel-art-top-down-basic (`2.5 MB`, already integrated)
+4. **Serene Village - revamped** — https://limezu.itch.io/serenevillagerevamped (`622 kB`, Fantasy Village)
+5. **World Building 32x32** — https://anokolisa.itch.io/world-build-pack (`4 MB`, Farm/World)
+6. **Pixel Crawler - Free Pack** — https://anokolisa.itch.io/free-pixel-art-asset-pack-topdown-tileset-rpg-16x16-sprites (`2.5 MB`, Fantasy RPG)
+7. **Free Topdown Fantasy - Forest** — https://aamatniekss.itch.io/topdown-fantasy-forest (`77 kB`, Magic Forest)
+8. **Raven Fantasy - Green Forest** — https://clockworkraven.itch.io/raven-fantasy-pixel-art-tileset-green-forest (`217 kB`, Magic Forest)
+9. **HAS Christmas Special Pack** — https://iknowkingrabbit.itch.io/has-christmas (`192 kB`, Winter/Snow)
+10. **World Seed - Free Edition** — https://iknowkingrabbit.itch.io/world-seed (`392 kB`, Fantasy/Forests)
+11. **Free Sky Backgrounds** — https://free-game-assets.itch.io/free-sky-with-clouds-background-pixel-art-set (`187 kB`, Aetherfall Sky Parallax)
+12. **Tiny Swords (Free Base)** — https://pixelfrog-assets.itch.io/tiny-swords (`3.3 MB`, already integrated)
+13. **Sprout Lands (Basic)** — https://cupnooble.itch.io/sprout-lands-asset-pack (`299 kB`, Farm)
+14. **Mystic Woods (Free)** — https://game-endeavor.itch.io/mystic-woods (`795 kB`, Magic Forest)
+15. **Gentle Forest 3.0a ($0)** — https://seliel-the-shaper.itch.io/gentle-forest (`2.2 MB`, Magic Forest)
