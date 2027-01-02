@@ -289,46 +289,4 @@ export function preloadItemIcons(scene: Phaser.Scene): void {
   scene.load.image('ico_scroll', 'assets/icons/raven/scroll.png');
 }
 
-/**
- * Generates Kael's in-hand horizontal Phaser canvas texture directly from the item's
- * EXACT evolved 40x40 pixel sprite rotated to face right (+x).
- * Guarantees 1:1 visual parity between Blacksmith Upgrade Preview, Bag, HUD, Ground Drop, and Kael's hand!
- */
-export function ensureWeaponTexture(scene: Phaser.Scene, item: GearItem | null | undefined): string {
-  if (!item) return 'sword_blade';
-  const iconId = getWeaponIconId(item);
-  const srcKey = `ico_wpn_${iconId}`;
-  const wt = getItemWeaponType(item);
-  const stage = getWeaponEvoStage(item.upgradeLevel);
-  const { aura, outer } = getEvoPalette(item);
-  const outKey = `hand_${iconId}_${wt}_${item.rarity}_s${stage}_${aura.replace('#', '')}`;
 
-  if (scene.textures.exists(outKey)) return outKey;
-  if (!scene.textures.exists(srcKey)) return 'sword_blade';
-
-  const sourceImg = scene.textures.get(srcKey).getSourceImage() as HTMLImageElement | HTMLCanvasElement | null;
-  if (!sourceImg) return 'sword_blade';
-
-  const evolved = stage > 0 ? buildEvolvedSpriteCanvas(sourceImg, stage, aura, outer, 40) : sourceImg;
-
-  const cw = 52;
-  const ch = 40;
-  const canvas = document.createElement('canvas');
-  canvas.width = cw;
-  canvas.height = ch;
-  const ctx = canvas.getContext('2d')!;
-  ctx.imageSmoothingEnabled = false;
-
-  // Rotate the '/' diagonal sprite into a crisp horizontal right-facing held weapon!
-  const rotRad = wt === 'bow' ? (3 * Math.PI) / 4 : Math.PI / 4;
-  ctx.save();
-  ctx.translate(cw * 0.5, ch * 0.5);
-  ctx.rotate(rotRad);
-  const baseDraw = wt === 'greatsword' || wt === 'spear' || wt === 'scythe' ? 38 : 34;
-  const drawSize = stage > 0 ? baseDraw : baseDraw - 4;
-  ctx.drawImage(evolved, -drawSize / 2, -drawSize / 2, drawSize, drawSize);
-  ctx.restore();
-
-  scene.textures.addCanvas(outKey, canvas);
-  return outKey;
-}

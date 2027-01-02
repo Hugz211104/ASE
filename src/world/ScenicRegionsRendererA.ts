@@ -30,31 +30,6 @@ export interface ScenicRenderResult {
   readonly glowObjects: Phaser.GameObjects.GameObject[];
 }
 
-export function addScenicGlow(
-  scene: Phaser.Scene,
-  x: number,
-  y: number,
-  size: number,
-  tint: number,
-  dayAlpha: number,
-  nightAlpha: number,
-  objects: Phaser.GameObjects.GameObject[],
-  glows: Phaser.GameObjects.GameObject[],
-): void {
-  addUnifiedGlow(scene, x, y, size, tint, dayAlpha, nightAlpha, objects, glows);
-}
-
-export function addSoftSunbeams(
-  scene: Phaser.Scene,
-  spots: ReadonlyArray<readonly [number, number]>,
-  tint: number,
-  objects: Phaser.GameObjects.GameObject[],
-  glows?: Phaser.GameObjects.GameObject[],
-): void {
-  const sink = glows ?? [];
-  addMoodSunbeams(scene, spots, tint, objects, sink, 0.15);
-}
-
 export function spawnSoaringBirds(
   scene: Phaser.Scene,
   count: number,

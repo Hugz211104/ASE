@@ -329,16 +329,6 @@ export function loadPlaytestMap(storage?: Pick<Storage, 'getItem' | 'setItem' | 
   }
 }
 
-export function clearPlaytestMap(storage?: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> | null): void {
-  const s = getStorage(storage);
-  if (!s) return;
-  try {
-    s.removeItem(PLAYTEST_KEY);
-  } catch (err) {
-    if (err) return;
-  }
-}
-
 export function assignMapToOverworldFloor(
   floor: number,
   doc: CustomMapDocument,

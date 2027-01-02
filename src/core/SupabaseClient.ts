@@ -123,7 +123,3 @@ export function getSupabaseClient(): SupabaseClient | null {
   }
   return cachedClient;
 }
-
-export function isCloudAuthAvailable(): boolean {
-  return getSupabaseClient() !== null;
-}
