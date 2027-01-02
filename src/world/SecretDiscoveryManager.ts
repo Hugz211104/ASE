@@ -34,10 +34,11 @@ export class SecretDiscoveryManager {
   constructor(
     private readonly scene: Phaser.Scene,
     private readonly floor: number,
+    solidGrid?: readonly (readonly boolean[])[],
   ) {
     const regionId = WorldManager.currentRegionId;
     const regionState = WorldManager.store.isInitialized ? WorldManager.store.getRegionState(regionId) : null;
-    const specs = buildFloorSecretNodes(floor);
+    const specs = buildFloorSecretNodes(floor, Math.random, solidGrid);
 
     for (const spec of specs) {
       const x = (spec.tx + 0.5) * TILE_SIZE;

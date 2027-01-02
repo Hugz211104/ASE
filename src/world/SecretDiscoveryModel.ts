@@ -1,4 +1,5 @@
 import type { TileCoord } from '../config/constants';
+import { isScenicRiverTile } from './OverworldScenicGenerator';
 import type { DayPhase } from './WorldClock';
 
 export type SecretNodeKind =
@@ -26,68 +27,136 @@ export function isTimeSanctuaryOpen(spec: SecretNodeSpec, phase: DayPhase): bool
   return spec.activePhases.includes(phase);
 }
 
+function pickRandomDryTile(
+  floor: number,
+  rng: () => number,
+  used: readonly TileCoord[],
+  minX: number,
+  maxX: number,
+  minY: number,
+  maxY: number,
+  solidGrid?: readonly (readonly boolean[])[],
+): TileCoord {
+  for (let attempt = 0; attempt < 60; attempt += 1) {
+    const x = minX + Math.floor(rng() * (maxX - minX + 1));
+    const y = minY + Math.floor(rng() * (maxY - minY + 1));
+    if (isScenicRiverTile(x, y, floor)) continue;
+    if (solidGrid && solidGrid[y]?.[x]) continue;
+    if (used.some((u) => Math.hypot(u.x - x, u.y - y) < 6)) continue;
+    return { x, y };
+  }
+  // Safe fallback scanning dry perimeter tiles
+  for (let y = minY; y <= maxY; y += 2) {
+    for (let x = minX; x <= maxX; x += 2) {
+      if (isScenicRiverTile(x, y, floor)) continue;
+      if (solidGrid && solidGrid[y]?.[x]) continue;
+      if (used.some((u) => Math.hypot(u.x - x, u.y - y) < 4)) continue;
+      return { x, y };
+    }
+  }
+  return { x: minX, y: minY };
+}
+
 /**
- * Generates deterministic, dry-land Exploration & Secret Discovery sites for each Overworld map:
- * - 2 Hidden Treasures tucked away in outer alcoves
- * - 1 Secret Cave Entrance shrouded in mist
- * - 1 Ancient Map relic that reveals the exact hint & glowing beacons for hidden secrets
- * - 1 One-time Shortcut Rune Gate linking South Approach <-> North Sanctuary
- * - 1 Time-Limited Sanctuary (Night-only on odd floors, Dawn/Sunset-only on even floors)
+ * Generates randomized Exploration & Secret Discovery sites per Overworld map visit:
+ * each secret has a real spawn chance (present or absent!) and a randomized dry-land
+ * non-overlapping coordinate. Ancient Maps dynamically report the real spawned hints.
  */
-export function buildFloorSecretNodes(floor: number): readonly SecretNodeSpec[] {
-  const isNightSanctuary = floor % 2 === 1;
-  return [
-    {
-      id: `secret_treasure_nw_f${floor}`,
+export function buildFloorSecretNodes(
+  floor: number,
+  rng: () => number = Math.random,
+  solidGrid?: readonly (readonly boolean[])[],
+): readonly SecretNodeSpec[] {
+  const nodes: SecretNodeSpec[] = [];
+  const used: TileCoord[] = [];
+  const reserve = (minX: number, maxX: number, minY: number, maxY: number): TileCoord => {
+    const p = pickRandomDryTile(floor, rng, used, minX, maxX, minY, maxY, solidGrid);
+    used.push(p);
+    return p;
+  };
+
+  // Hidden Treasures: 75% first, 50% second
+  if (rng() < 0.75) {
+    const p = reserve(7, 26, 8, 24);
+    nodes.push({
+      id: `secret_treasure_1_f${floor}_${p.x}_${p.y}`,
       kind: 'hidden_treasure',
-      tx: 11,
-      ty: 13,
-      nameVi: 'Kho Báu Ẩn Tây Bắc',
-      hintVi: 'Một chiếc rương phủ rêu lấp lánh ẩn sâu sau tán cây Tây Bắc!',
-    },
-    {
-      id: `secret_treasure_se_f${floor}`,
+      tx: p.x,
+      ty: p.y,
+      nameVi: 'Kho Báu Ẩn',
+      hintVi: `Rương cổ lấp lánh ẩn tại tọa độ (${p.x}, ${p.y})!`,
+    });
+  }
+  if (rng() < 0.5) {
+    const p = reserve(38, 56, 40, 56);
+    nodes.push({
+      id: `secret_treasure_2_f${floor}_${p.x}_${p.y}`,
       kind: 'hidden_treasure',
-      tx: 52,
-      ty: 50,
-      nameVi: 'Kho Báu Ẩn Đông Nam',
-      hintVi: 'Ánh vàng le lói phát ra từ góc khuất ven rừng Đông Nam!',
-    },
-    {
-      id: `secret_cave_f${floor}`,
+      tx: p.x,
+      ty: p.y,
+      nameVi: 'Kho Báu Ẩn',
+      hintVi: `Ánh vàng le lói tại tọa độ (${p.x}, ${p.y})!`,
+    });
+  }
+
+  // Secret Cave: 45% chance
+  if (rng() < 0.45) {
+    const p = reserve(7, 24, 38, 56);
+    nodes.push({
+      id: `secret_cave_f${floor}_${p.x}_${p.y}`,
       kind: 'secret_cave',
-      tx: 10,
-      ty: 46,
+      tx: p.x,
+      ty: p.y,
       nameVi: 'Hang Động Bí Mật',
-      hintVi: 'Hơi sương lạnh thổi ra từ khe đá cổ phía Tây Nam — hãy tiến lại nhấn [F]!',
-    },
-    {
-      id: `ancient_map_f${floor}`,
+      hintVi: `Khe đá cổ phủ sương ở (${p.x}, ${p.y})!`,
+    });
+  }
+
+  // Ancient Map: 55% chance (only when at least one hidden treasure or secret cave exists!)
+  const secretsForMap = nodes.filter((n) => n.kind === 'hidden_treasure' || n.kind === 'secret_cave');
+  if (secretsForMap.length > 0 && rng() < 0.55) {
+    const p = reserve(18, 46, 38, 54);
+    const clues = secretsForMap.map((s) => `${s.nameVi} (${s.tx},${s.ty})`).join(' • ');
+    nodes.push({
+      id: `ancient_map_f${floor}_${p.x}_${p.y}`,
       kind: 'ancient_map',
-      tx: 27,
-      ty: 45,
+      tx: p.x,
+      ty: p.y,
       nameVi: 'Bản Đồ Cổ Đại',
-      hintVi: 'Bản Đồ Cổ tiết lộ: Kho Báu Ẩn ở Tây Bắc (11,13) & Đông Nam (52,50), Hang Bí Mật ở Tây Nam (10,46)!',
-    },
-    {
-      id: `shortcut_gate_f${floor}`,
+      hintVi: `Bản Đồ Cổ tiết lộ: ${clues}!`,
+    });
+  }
+
+  // One-time Shortcut Rune Gate: 50% chance
+  if (rng() < 0.5) {
+    const p = reserve(18, 46, 42, 55);
+    nodes.push({
+      id: `shortcut_gate_f${floor}_${p.x}_${p.y}`,
       kind: 'shortcut',
-      tx: 26,
-      ty: 49,
+      tx: p.x,
+      ty: p.y,
       nameVi: 'Cổng Tắt Cổ Ngữ',
       hintVi: 'Mở khóa 1 lần để dịch chuyển tắt thẳng lên Pháp Trận Bắc!',
       shortcutDest: { x: 32, y: 20 },
-    },
-    {
-      id: `time_sanctuary_f${floor}`,
+    });
+  }
+
+  // Time-Limited Sanctuary: 60% chance
+  if (rng() < 0.6) {
+    const p = reserve(38, 56, 8, 24);
+    const isNightSanctuary = floor % 2 === 1;
+    nodes.push({
+      id: `time_sanctuary_f${floor}_${p.x}_${p.y}`,
       kind: 'time_sanctuary',
-      tx: 50,
-      ty: 16,
+      tx: p.x,
+      ty: p.y,
       nameVi: isNightSanctuary ? 'Thánh Địa Ánh Trăng' : 'Đền Hoàng Hôn Vàng',
       hintVi: isNightSanctuary
         ? 'Chỉ mở cửa vào BAN ĐÊM (19:00 – 05:00)!'
         : 'Chỉ mở cửa lúc BÌNH MINH (05:00 – 07:00) hoặc HOÀNG HÔN (17:00 – 19:00)!',
       activePhases: isNightSanctuary ? ['night'] : ['dawn', 'sunset'],
-    },
-  ];
+    });
+  }
+
+  return nodes;
 }

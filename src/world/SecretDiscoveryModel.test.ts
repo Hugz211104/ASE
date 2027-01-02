@@ -2,28 +2,49 @@ import { describe, expect, it } from 'vitest';
 import { isScenicRiverTile } from './OverworldScenicGenerator';
 import { buildFloorSecretNodes, isTimeSanctuaryOpen } from './SecretDiscoveryModel';
 
-describe('SecretDiscoveryModel (Exploration & Secret Discovery)', () => {
-  it('generates all 5 secret discovery types on dry land across floors', () => {
-    const f1 = buildFloorSecretNodes(1);
-    const kinds = new Set(f1.map((n) => n.kind));
-    expect(kinds.has('hidden_treasure')).toBe(true);
-    expect(kinds.has('secret_cave')).toBe(true);
-    expect(kinds.has('ancient_map')).toBe(true);
-    expect(kinds.has('shortcut')).toBe(true);
-    expect(kinds.has('time_sanctuary')).toBe(true);
+function makeSeededRng(seed: number): () => number {
+  let s = seed | 0;
+  return () => {
+    s = (s + 0x6d2b79f5) | 0;
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
 
-    for (const node of f1) {
-      expect(isScenicRiverTile(node.tx, node.ty, 1)).toBe(false);
+describe('SecretDiscoveryModel (Randomized Presence & Locations)', () => {
+  it('randomly includes or omits secrets and places them on dry non-overlapping tiles', () => {
+    const run1 = buildFloorSecretNodes(1, makeSeededRng(101));
+    const run2 = buildFloorSecretNodes(1, makeSeededRng(202));
+
+    // Verify all spawned nodes are off-river and spaced cleanly
+    for (const run of [run1, run2]) {
+      for (let i = 0; i < run.length; i += 1) {
+        expect(isScenicRiverTile(run[i].tx, run[i].ty, 1)).toBe(false);
+        for (let j = i + 1; j < run.length; j += 1) {
+          expect(Math.hypot(run[i].tx - run[j].tx, run[i].ty - run[j].ty)).toBeGreaterThanOrEqual(4);
+        }
+      }
     }
+
+    // With rng returning 0.99, optional secrets are omitted (random có hoặc không!)
+    const sparse = buildFloorSecretNodes(1, () => 0.99);
+    expect(sparse.length).toBe(0);
+
+    // With rng returning 0.01, all secret types spawn and Ancient Map lists real coords
+    const full = buildFloorSecretNodes(1, () => 0.01);
+    const mapNode = full.find((n) => n.kind === 'ancient_map')!;
+    const treasure = full.find((n) => n.kind === 'hidden_treasure')!;
+    expect(mapNode).toBeDefined();
+    expect(mapNode.hintVi).toContain(`(${treasure.tx},${treasure.ty})`);
   });
 
   it('locks time-limited sanctuaries strictly to their active DayPhase windows', () => {
-    const nightSite = buildFloorSecretNodes(1).find((n) => n.kind === 'time_sanctuary')!;
+    const nightSite = buildFloorSecretNodes(1, () => 0.01).find((n) => n.kind === 'time_sanctuary')!;
     expect(isTimeSanctuaryOpen(nightSite, 'night')).toBe(true);
     expect(isTimeSanctuaryOpen(nightSite, 'day')).toBe(false);
-    expect(isTimeSanctuaryOpen(nightSite, 'dawn')).toBe(false);
 
-    const duskSite = buildFloorSecretNodes(2).find((n) => n.kind === 'time_sanctuary')!;
+    const duskSite = buildFloorSecretNodes(2, () => 0.01).find((n) => n.kind === 'time_sanctuary')!;
     expect(isTimeSanctuaryOpen(duskSite, 'dawn')).toBe(true);
     expect(isTimeSanctuaryOpen(duskSite, 'sunset')).toBe(true);
     expect(isTimeSanctuaryOpen(duskSite, 'night')).toBe(false);

@@ -308,7 +308,7 @@ export class ZoneManager {
       if (isOverworldZone(this.zone, this.floor, this.activeLayer)) {
         biomeName = getOverworldZoneTitle('FIELD', this.floor);
         this.fieldEvents = new FieldEventsManager(this.scene, this.floor, (gob) => { this.totalKills += 1; this.callbacks?.onGoblinKilled?.(gob); }, this.map.shrineSpots, this.map.solidGrid, this.map.pathCoords);
-        if (this.activeLayer === 'overworld') this.secrets = new SecretDiscoveryManager(this.scene, this.floor);
+        if (this.activeLayer === 'overworld') this.secrets = new SecretDiscoveryManager(this.scene, this.floor, this.map.solidGrid);
         if (regionCtx) {
           this.worldEventEncounter = new WorldEventEncounterManager(this.scene, regionCtx.definition.id, this.floor, this.map, this.vfx, this.player?.getAttackDamage() ?? 0, (dead) => { this.totalKills += 1; this.callbacks?.onBossKilled(dead, this.floor); });
         }
