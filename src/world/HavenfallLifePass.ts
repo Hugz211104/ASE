@@ -349,8 +349,8 @@ export function renderHavenfallLifePass(
   ensureLifeTextures(scene);
   // Cozy chimney smoke from Adventurer Inn (SW), West Cottage & East Artisan Manor
   spawnCozyChimneySmoke(scene, 7.6 * TILE_SIZE, 33.4 * TILE_SIZE - 104, out);
-  spawnCozyChimneySmoke(scene, 17.0 * TILE_SIZE, 36.2 * TILE_SIZE - 88, out);
-  spawnCozyChimneySmoke(scene, 40.8 * TILE_SIZE, 35.3 * TILE_SIZE - 102, out);
+  spawnCozyChimneySmoke(scene, 17.0 * TILE_SIZE, 33.4 * TILE_SIZE - 88, out);
+  spawnCozyChimneySmoke(scene, 40.8 * TILE_SIZE, 34.4 * TILE_SIZE - 102, out);
   spawnCozyGardenPond(scene, out);
   spawnSwayingTufts(scene, out);
   spawnWaterSparkles(scene, out);

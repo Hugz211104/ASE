@@ -44,28 +44,31 @@ function generateTown(): WorldMapData {
   carveRect(tiles, 0, 0, 0, cfg.rows - 1, WorldTileKind.Wall);
   carveRect(tiles, cfg.cols - 1, 0, cfg.cols - 1, cfg.rows - 1, WorldTileKind.Wall);
 
-  // Grand North-South Royal Avenue (North Gate -> Central Plaza -> Market Boulevard)
+  // Grand North-South Royal Stone Avenue (North Gate -> Central Plaza -> Market Boulevard)
   carveRect(tiles, cfg.northExit.x1, 0, cfg.northExit.x2, cfg.plaza.y1, WorldTileKind.Stone);
   carveRect(tiles, cfg.plaza.x1, cfg.plaza.y1, cfg.plaza.x2, cfg.plaza.y2, WorldTileKind.Stone);
-  carveRect(tiles, 24, cfg.plaza.y2 + 1, 32, cfg.rows - 3, WorldTileKind.Dirt);
+
+  // Market Boulevard: clean uniform gravel market aprons (x=21..35) flanking central stone cobble avenue (x=26..30)
+  // Every single one of the 6 stalls (x=22..23 & x=32..33, y=29..35) stands 100% on gravel, never half on grass!
+  carveRect(tiles, 21, cfg.plaza.y2 + 1, 35, 37, WorldTileKind.Dirt);
   carveRect(tiles, 26, cfg.plaza.y2 + 1, 30, cfg.rows - 2, WorldTileKind.Stone);
 
-  // Upper Ward Boulevard: Fallen Sky-Cathedral (NW) <-> Central Avenue <-> Adventurer Guild (NE)
-  carveRect(tiles, 8, 9, 48, 11, WorldTileKind.Dirt);
-  carveRect(tiles, 9, 8, 17, 9, WorldTileKind.Stone); // Cathedral forecourt
-  carveRect(tiles, 39, 9, 48, 11, WorldTileKind.Stone); // Adventurer Guild forecourt
+  // Upper Ward Boulevard: Fallen Sky-Cathedral Stone Court (NW) <-> Central Avenue <-> Guild Stone Court (NE)
+  carveRect(tiles, 7, 9, 48, 11, WorldTileKind.Dirt);
+  carveRect(tiles, 7, 3, 18, 9, WorldTileKind.Stone);   // Full stone foundation under Cathedral & Ruins
+  carveRect(tiles, 39, 5, 48, 11, WorldTileKind.Stone); // Full stone foundation under Guild Hall
 
-  // Mid East-West Grand Boulevard: West Scenic Gate -> Blacksmith Ward -> Plaza -> East Waystone Spire
-  carveRect(tiles, 3, 19, 48, 22, WorldTileKind.Dirt);
-  carveRect(tiles, cfg.blacksmith.tx - 2, cfg.blacksmith.ty - 1, cfg.blacksmith.tx + 2, cfg.blacksmith.ty + 2, WorldTileKind.Stone);
+  // Mid East-West Grand Boulevard: West Scenic Gate -> Blacksmith Stone Apron -> Plaza -> East Waystone Spire
+  carveRect(tiles, 3, 20, 48, 22, WorldTileKind.Dirt);
+  carveRect(tiles, 5, 17, 15, 22, WorldTileKind.Stone); // Full stone courtyard under Forge & Anvil
   carveRect(tiles, cfg.teleportGate.tx - 2, cfg.teleportGate.ty - 1, cfg.teleportGate.tx + 2, cfg.teleportGate.ty + 2, WorldTileKind.Stone);
-  // Connector lane from East Waystone down to East Lotus Pond & SE Residential Ward
-  carveRect(tiles, 44, 22, 47, 30, WorldTileKind.Dirt);
+  // Connector lane from East Waystone down to East Lotus Pond & SE Residential Street
+  carveRect(tiles, 44, 22, 46, 30, WorldTileKind.Dirt);
 
-  // South Residential Boulevards: Adventurer Inn (SW) <-> Market Street <-> Artisan Manor (SE)
-  carveRect(tiles, 6, 33, 24, 36, WorldTileKind.Dirt);
-  carveRect(tiles, 12, 22, 14, 33, WorldTileKind.Dirt); // West artisan-to-inn avenue
-  carveRect(tiles, 32, 35, 51, 37, WorldTileKind.Dirt);
+  // South Residential Streets — strictly IN FRONT OF houses (y=34..36), NEVER cutting underneath house footprints!
+  carveRect(tiles, 6, 34, 21, 36, WorldTileKind.Dirt);  // SW Street in front of Inn (29..32) & Cottage (30..32)
+  carveRect(tiles, 12, 22, 13, 34, WorldTileKind.Dirt); // West artisan-to-inn connector lane (clear of houses)
+  carveRect(tiles, 35, 35, 51, 37, WorldTileKind.Dirt); // SE Street in front of Manor (30..33) & Garden Cottage (31..33)
 
   // Perimeter & park trees aligned 1-to-1 with real oak & pine sprites placed by HavenfallRenderer
   const decoTrees: TileCoord[] = [

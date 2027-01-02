@@ -102,7 +102,7 @@ export const HAVENFALL_BUILDINGS: readonly HavenfallBuildingSpec[] = [
     hasChimney: true,
     signText: 'FORGE',
   },
-  // 4. Adventurer Inn (SW Residential Quarter — Chủ Quán Trọ Mira)
+  // 4. Adventurer Inn (SW Residential Quarter — faces south onto y=34..35 street)
   {
     id: 'inn_hall',
     district: 'adventurer_inn',
@@ -118,13 +118,13 @@ export const HAVENFALL_BUILDINGS: readonly HavenfallBuildingSpec[] = [
     hasChimney: true,
     signText: 'INN',
   },
-  // 5. West Residential Cottage (SW Quarter)
+  // 5. West Residential Cottage (aligned with Inn, faces south onto y=34..35 street!)
   {
     id: 'cottage_sw',
     district: 'residential_district',
     label: 'WEST COTTAGE',
     tx: 14,
-    ty: 33,
+    ty: 30,
     w: 4,
     h: 3,
     roofColor: 0x9a3412,
@@ -133,13 +133,13 @@ export const HAVENFALL_BUILDINGS: readonly HavenfallBuildingSpec[] = [
     accentColor: 0x86efac,
     hasChimney: true,
   },
-  // 6. East Artisan Manor (SE Quarter)
+  // 6. East Artisan Manor (SE Quarter — faces south onto y=35..36 street)
   {
     id: 'cottage_se',
     district: 'residential_district',
     label: 'EAST ARTISAN MANOR',
     tx: 39,
-    ty: 31,
+    ty: 30,
     w: 5,
     h: 4,
     roofColor: 0x374151,
@@ -147,13 +147,13 @@ export const HAVENFALL_BUILDINGS: readonly HavenfallBuildingSpec[] = [
     wallColor: 0xd9d2c5,
     accentColor: 0x60a5fa,
   },
-  // 7. South-East Timber House (SE Quarter)
+  // 7. South-East Timber House (SE Quarter — faces south onto y=35..36 street)
   {
     id: 'cottage_se_2',
     district: 'residential_district',
     label: 'GARDEN COTTAGE',
     tx: 47,
-    ty: 32,
+    ty: 31,
     w: 4,
     h: 3,
     roofColor: 0xb45309,

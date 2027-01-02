@@ -272,20 +272,20 @@ function renderDistrictBuildings(scene: Phaser.Scene, out: Phaser.GameObjects.Ga
   }
   registerGlow(scene, 10.8 * TILE_SIZE, 20.0 * TILE_SIZE, 42, 0xf97316, 0.28, out);
 
-  // 4. SW RESIDENTIAL QUARTER: Adventurer Inn (Chủ Quán Trọ Mira) & West Cottage
+  // 4. SW RESIDENTIAL QUARTER: Adventurer Inn & West Cottage (aligned cleanly facing y=34..35 street!)
   const innY = 33.4 * TILE_SIZE;
   addContactShadow(scene, 9.0 * TILE_SIZE, innY - 4, 156, 22, out);
   placeBuilding(scene, 9.0 * TILE_SIZE, innY, K.hhInnDay, K.hhInnNight, computeYDepth(innY, TOWN_WORLD_H), out);
-  const swY = 36.2 * TILE_SIZE;
+  const swY = 33.4 * TILE_SIZE;
   addContactShadow(scene, 16.0 * TILE_SIZE, swY - 4, 124, 20, out);
   placeBuilding(scene, 16.0 * TILE_SIZE, swY, K.hhCottageRedDay, K.hhCottageRedNight, computeYDepth(swY, TOWN_WORLD_H), out);
 
-  // 5. SE RESIDENTIAL QUARTER: East Artisan Manor & Garden Cottage
-  const seY = 35.3 * TILE_SIZE;
+  // 5. SE RESIDENTIAL QUARTER: East Artisan Manor & Garden Cottage (facing y=35..36 street!)
+  const seY = 34.4 * TILE_SIZE;
   addContactShadow(scene, 41.5 * TILE_SIZE, seY - 4, 168, 22, out);
   placeBuilding(scene, 41.5 * TILE_SIZE, seY, K.hhCottageBlueDay, K.hhCottageBlueNight, computeYDepth(seY, TOWN_WORLD_H), out);
   if (scene.textures.exists(W4.yellowHouse1)) {
-    const gcY = 35.2 * TILE_SIZE;
+    const gcY = 34.4 * TILE_SIZE;
     addContactShadow(scene, 49.0 * TILE_SIZE, gcY - 4, 130, 20, out);
     out.push(
       scene.add
