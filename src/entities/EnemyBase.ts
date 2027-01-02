@@ -45,6 +45,10 @@ export abstract class EnemyBase extends Phaser.GameObjects.Container {
   protected knockbackVx = 0;
   protected knockbackVy = 0;
   protected staggerRemainingMs = 0;
+  private armorBreakMs = 0;
+  private burnSlowMs = 0;
+  private burnTickMs = 0;
+  private weakenMs = 0;
   protected restingTint?: number;
   protected readonly animator: EntityAnimator;
 
@@ -135,6 +139,15 @@ export abstract class EnemyBase extends Phaser.GameObjects.Container {
     this.animator.setBaseTint(0xf4c542);
   }
 
+  applyDebuff(kind: 'armor_break' | 'burn_slow' | 'stun_weaken', durationMs: number): void {
+    if (!this.isAlive || this.campState === 'LEASH_RETURN') return;
+    if (kind === 'armor_break') this.armorBreakMs = Math.max(this.armorBreakMs, durationMs);
+    else if (kind === 'burn_slow') this.burnSlowMs = Math.max(this.burnSlowMs, durationMs);
+    else { this.weakenMs = Math.max(this.weakenMs, durationMs); this.applyStagger(1000); }
+  }
+
+  get isWeakened(): boolean { return this.weakenMs > 0; }
+
   takeHit(
     amount: number,
     kbX: number,
@@ -153,7 +166,8 @@ export abstract class EnemyBase extends Phaser.GameObjects.Container {
     if (!this.isAlive || this.campState === 'LEASH_RETURN') return 0;
     if (this.campState === 'PATROL') this.forceAggro();
 
-    const raw = this.isStaggered ? amount * BALANCE.parry.staggerDamageMult : amount;
+    const baseRaw = this.isStaggered ? amount * BALANCE.parry.staggerDamageMult : amount;
+    const raw = this.armorBreakMs > 0 ? baseRaw * 1.25 : baseRaw;
     const tier = this.isBoss ? 'boss' : this.isElite ? 'elite' : 'normal';
     const finalDmg = capEnemyHitDamage(raw, this.maxHp, tier);
     this.hp = Math.max(0, this.hp - finalDmg);
@@ -188,6 +202,18 @@ export abstract class EnemyBase extends Phaser.GameObjects.Container {
   update(deltaMs: number, player: Player, combat: CombatSystem, vfx: VfxManager): void {
     if (!this.isAlive) return;
     this.animator.tickFlash(deltaMs);
+    if (this.armorBreakMs > 0) this.armorBreakMs = Math.max(0, this.armorBreakMs - deltaMs);
+    if (this.weakenMs > 0) this.weakenMs = Math.max(0, this.weakenMs - deltaMs);
+    if (this.burnSlowMs > 0) {
+      this.burnSlowMs = Math.max(0, this.burnSlowMs - deltaMs);
+      this.body.setVelocity(this.body.velocity.x * 0.6, this.body.velocity.y * 0.6);
+      if ((this.burnTickMs -= deltaMs) <= 0) {
+        this.burnTickMs = 700;
+        const burnDmg = Math.max(4, Math.round(this.maxHp * 0.03));
+        const dealt = this.takeDamage(burnDmg, 0, 0);
+        if (dealt > 0) vfx.spawnDamagePopup(this.hitboxCenterX, this.y - 12, dealt, '#fb923c', '9px', false);
+      }
+    }
 
     if (this.eliteAura) {
       this.auraClock += deltaMs * 0.007;

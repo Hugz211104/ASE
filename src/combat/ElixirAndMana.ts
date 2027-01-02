@@ -1,10 +1,28 @@
 import type { Rarity } from '../items/ItemTypes';
 
 export const SKILL_MANA_COST = {
-  q: 18,
-  e: 24,
-  r: 35,
+  q: 22,
+  e: 30,
+  r: 45,
 } as const;
+
+export const MANA_REGEN_PER_SEC = 10;
+export const MANA_REGEN_DELAY_MS = 1200;
+export const MANA_PER_BASIC_ATTACK = 3;
+export const MANA_PER_DEFLECT = 16;
+
+export type SkillDebuffKind = 'armor_break' | 'burn_slow' | 'stun_weaken';
+
+export const SKILL_DEBUFF_BY_SLOT: Record<keyof typeof SKILL_MANA_COST, {
+  readonly kind: SkillDebuffKind;
+  readonly durationMs: number;
+  readonly labelVi: string;
+  readonly color: string;
+}> = {
+  q: { kind: 'armor_break', durationMs: 4000, labelVi: 'PHÁ GIÁP +25%!', color: '#facc15' },
+  e: { kind: 'burn_slow', durationMs: 4000, labelVi: 'CHẬM & ĐỐT!', color: '#fb923c' },
+  r: { kind: 'stun_weaken', durationMs: 5000, labelVi: 'CHOÁNG & SUY YẾU!', color: '#c084fc' },
+};
 
 export const ELIXIR_BUFF_DURATION_MS = 15_000;
 export const ATK_ELIXIR_MULT = 1.3;

@@ -1,3 +1,4 @@
+import { MANA_PER_DEFLECT, MANA_REGEN_DELAY_MS, MANA_REGEN_PER_SEC } from '../combat/ElixirAndMana';
 import { AudioManager } from '../audio/AudioManager';
 import type { VfxManager } from '../combat/VfxManager';
 import { BALANCE } from '../config/balance';
@@ -37,7 +38,7 @@ export class PlayerDefense {
   spendMana(cost: number): boolean {
     if (this.guard < cost) return false;
     this.guard = Math.max(0, this.guard - cost);
-    this.regenDelayMs = Math.max(this.regenDelayMs, 450);
+    this.regenDelayMs = Math.max(this.regenDelayMs, MANA_REGEN_DELAY_MS);
     return true;
   }
 
@@ -49,7 +50,7 @@ export class PlayerDefense {
     this.lockMs = Math.max(0, this.lockMs - deltaMs);
     this.regenDelayMs = Math.max(0, this.regenDelayMs - deltaMs);
     if (!blockHeld && this.regenDelayMs <= 0 && this.guard < this.maxGuard) {
-      this.guard = Math.min(this.maxGuard, this.guard + (32 * regenMult * deltaMs) / 1000);
+      this.guard = Math.min(this.maxGuard, this.guard + (MANA_REGEN_PER_SEC * regenMult * deltaMs) / 1000);
     }
   }
 
@@ -62,7 +63,7 @@ export class PlayerDefense {
     attacker?: EnemyBase,
   ): void {
     AudioManager.playParrySuccess();
-    this.restoreMana(12);
+    this.restoreMana(MANA_PER_DEFLECT);
     vfx.triggerHitstop(BALANCE.parry.hitstopMs + 20);
     vfx.spawnParryBurst(hitX, hitY);
     vfx.spawnTextPopup(playerCenterX, playerY - 22, t('combat.parry'), '#f4c542');

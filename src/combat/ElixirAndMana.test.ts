@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
+  MANA_PER_BASIC_ATTACK,
+  MANA_PER_DEFLECT,
+  MANA_REGEN_DELAY_MS,
+  MANA_REGEN_PER_SEC,
+  SKILL_DEBUFF_BY_SLOT,
   SKILL_MANA_COST,
   canSpendManaForSkill,
   getElixirRemainingSec,
@@ -24,5 +29,11 @@ describe('ElixirAndMana & Floor 20+ Boss Loot', () => {
     expect(canSpendManaForSkill(SKILL_MANA_COST.r, 'r')).toBe(true);
     expect(getElixirRemainingSec(0)).toBe(0);
     expect(getElixirRemainingSec(2300)).toBe(3);
+    expect(MANA_REGEN_PER_SEC).toBe(10);
+    expect(MANA_REGEN_DELAY_MS).toBeGreaterThanOrEqual(1000);
+    expect(MANA_PER_DEFLECT).toBeGreaterThan(MANA_PER_BASIC_ATTACK * 3);
+    expect(SKILL_DEBUFF_BY_SLOT.q.kind).toBe('armor_break');
+    expect(SKILL_DEBUFF_BY_SLOT.e.kind).toBe('burn_slow');
+    expect(SKILL_DEBUFF_BY_SLOT.r.kind).toBe('stun_weaken');
   });
 });

@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { ATK_ELIXIR_MULT, DEF_ELIXIR_DMG_TAKEN_MULT, ELIXIR_BUFF_DURATION_MS, SKILL_MANA_COST, canSpendManaForSkill, getElixirRemainingSec } from '../combat/ElixirAndMana';
+import { ATK_ELIXIR_MULT, DEF_ELIXIR_DMG_TAKEN_MULT, ELIXIR_BUFF_DURATION_MS, MANA_PER_BASIC_ATTACK, SKILL_DEBUFF_BY_SLOT, SKILL_MANA_COST, canSpendManaForSkill, getElixirRemainingSec } from '../combat/ElixirAndMana';
 import { AudioManager } from '../audio/AudioManager';
 import { getHeroAnimKey, getHeroSheetKey, type HeroAnimKind } from '../assets/Wave4ClassManifest';
 import { PlayerActionController, type PlayerActionHost } from '../combat/PlayerActions';
@@ -347,20 +347,14 @@ export class Player extends Phaser.GameObjects.Container implements PlayerAction
     }
 
     // Live weapon evolution aura particles for Stage 2 (+6..8) and Stage 3 (+9..10)!
-    if (this.mainEvoStage >= 2) {
-      this.auraMoteTimerMs -= deltaMs;
-      if (this.auraMoteTimerMs <= 0) {
-        this.auraMoteTimerMs = this.mainEvoStage >= 3 ? 75 : 155;
-        const ang = this.sword.rotation;
-        const dist = Phaser.Math.FloatBetween(12, 28) * this.mainBaseScale;
-        const mx = this.x + this.sword.x + Math.cos(ang) * dist;
-        const my = this.y + this.sword.y + Math.sin(ang) * dist;
-        this.vfx.spawnBladeAuraMote(mx, my, WEAPON_ARCHETYPES[this.mainWeaponType].colors.slash, this.mainEvoStage >= 3);
-      }
+    if (this.mainEvoStage >= 2 && (this.auraMoteTimerMs -= deltaMs) <= 0) {
+      this.auraMoteTimerMs = this.mainEvoStage >= 3 ? 75 : 155;
+      const ang = this.sword.rotation; const dist = Phaser.Math.FloatBetween(12, 28) * this.mainBaseScale;
+      this.vfx.spawnBladeAuraMote(this.x + this.sword.x + Math.cos(ang) * dist, this.y + this.sword.y + Math.sin(ang) * dist, WEAPON_ARCHETYPES[this.mainWeaponType].colors.slash, this.mainEvoStage >= 3);
     }
 
     const blockHeld = (this.mouse4Down || !!this.keys?.c?.isDown || MobileInput.blockHeld) && this.defense.canBlock();
-    this.defense.tick(deltaMs, blockHeld, this.defElixirMs > 0 ? 1.4 : 1);
+    this.defense.tick(deltaMs, blockHeld, this.defElixirMs > 0 ? 1.35 : 1);
     const blink = this.invulnMs > 0 && !['DASH', 'SWORD_SKILL', 'SKILL2', 'ULTIMATE'].includes(this.fsm.state ?? '');
     this.visual.setAlpha(blink ? (Math.floor(this.invulnMs / 60) % 2 === 0 ? 0.45 : 1) : this.fsm.state === 'DASH' ? 0.75 : 1);
 
@@ -422,7 +416,7 @@ export class Player extends Phaser.GameObjects.Container implements PlayerAction
     if (this.fsm.state === 'ATTACK') { this.actions.tryBufferAttack(); return; }
     if (this.attackCooldownMs > 0 || this.rangedCharge.isCharging) return;
     if (this.rangedCharge.begin(this)) return;
-    this.defense.restoreMana(6);
+    this.defense.restoreMana(MANA_PER_BASIC_ATTACK);
     this.actions.prepareNextComboStep(this); this.fsm.transition('ATTACK', true);
   }
   private tryStartDash(): void { if (!this.busy() && this.dashCooldownMs <= 0) { this.rangedCharge.cancel(); this.fsm.transition('DASH', true); } }
@@ -435,9 +429,15 @@ export class Player extends Phaser.GameObjects.Container implements PlayerAction
     this.offSword.setScale(this.offBaseScale).clearTint();
     this.fsm.transition('PARRY', true);
   }
-  private tryStartSkill1(): void { if (!this.busy() && this.skillCooldownMs <= 0) { if (!canSpendManaForSkill(this.defense.guard, 'q')) { this.vfx.spawnTextPopup(this.hitboxCenterX, this.y - 20, 'Thiếu Mana (18)', '#60a5fa'); return; } this.defense.spendMana(SKILL_MANA_COST.q); this.rangedCharge.cancel(); this.fsm.transition('SWORD_SKILL', true); } }
-  private tryStartSkill2(): void { if (!this.busy() && this.skill2CooldownMs <= 0) { if (!canSpendManaForSkill(this.defense.guard, 'e')) { this.vfx.spawnTextPopup(this.hitboxCenterX, this.y - 20, 'Thiếu Mana (24)', '#60a5fa'); return; } this.defense.spendMana(SKILL_MANA_COST.e); this.rangedCharge.cancel(); this.fsm.transition('SKILL2', true); } }
-  private tryStartUlt(): void { if (!this.busy() && this.ultCooldownMs <= 0) { if (!canSpendManaForSkill(this.defense.guard, 'r')) { this.vfx.spawnTextPopup(this.hitboxCenterX, this.y - 20, 'Thiếu Mana (35)', '#60a5fa'); return; } this.defense.spendMana(SKILL_MANA_COST.r); this.rangedCharge.cancel(); this.fsm.transition('ULTIMATE', true); } }
+  private tagSkillDebuff(slot: 'q' | 'e' | 'r', radius: number): void {
+    const cfg = SKILL_DEBUFF_BY_SLOT[slot];
+    for (const e of this.getEnemies()) {
+      if (e.alive && Math.hypot(e.hitboxCenterX - this.hitboxCenterX, e.hitboxCenterY - this.hitboxCenterY) <= radius) { e.applyDebuff(cfg.kind, cfg.durationMs); this.vfx.spawnTextPopup(e.hitboxCenterX, e.y - 26, cfg.labelVi, cfg.color); }
+    }
+  }
+  private tryStartSkill1(): void { if (!this.busy() && this.skillCooldownMs <= 0) { if (!canSpendManaForSkill(this.defense.guard, 'q')) { this.vfx.spawnTextPopup(this.hitboxCenterX, this.y - 20, `Thiếu Mana (${SKILL_MANA_COST.q})`, '#60a5fa'); return; } this.defense.spendMana(SKILL_MANA_COST.q); this.tagSkillDebuff('q', 135); this.rangedCharge.cancel(); this.fsm.transition('SWORD_SKILL', true); } }
+  private tryStartSkill2(): void { if (!this.busy() && this.skill2CooldownMs <= 0) { if (!canSpendManaForSkill(this.defense.guard, 'e')) { this.vfx.spawnTextPopup(this.hitboxCenterX, this.y - 20, `Thiếu Mana (${SKILL_MANA_COST.e})`, '#60a5fa'); return; } this.defense.spendMana(SKILL_MANA_COST.e); this.tagSkillDebuff('e', 165); this.rangedCharge.cancel(); this.fsm.transition('SKILL2', true); } }
+  private tryStartUlt(): void { if (!this.busy() && this.ultCooldownMs <= 0) { if (!canSpendManaForSkill(this.defense.guard, 'r')) { this.vfx.spawnTextPopup(this.hitboxCenterX, this.y - 20, `Thiếu Mana (${SKILL_MANA_COST.r})`, '#60a5fa'); return; } this.defense.spendMana(SKILL_MANA_COST.r); this.tagSkillDebuff('r', 195); this.rangedCharge.cancel(); this.fsm.transition('ULTIMATE', true); } }
 
   private tryDrinkPotion(): void {
     if (this.potionCooldownMs > 0 || this.hp >= this.maxHp || this.potions <= 0) return;
@@ -480,7 +480,8 @@ export class Player extends Phaser.GameObjects.Container implements PlayerAction
       this.vfx.flashScreen(0xfacc15, 0.24, 160);
     }
     if (this.invulnMs > 0) return false;
-    const effAmount = Math.max(1, Math.round(amount * (this.activeShrine === 'aegis' ? 0.55 : 1) * (this.defElixirMs > 0 ? DEF_ELIXIR_DMG_TAKEN_MULT : 1)));
+    const weakMult = attacker?.isWeakened ? 0.7 : 1;
+    const effAmount = Math.max(1, Math.round(amount * weakMult * (this.activeShrine === 'aegis' ? 0.55 : 1) * (this.defElixirMs > 0 ? DEF_ELIXIR_DMG_TAKEN_MULT : 1)));
     if (this.fsm.state === 'ULTIMATE' && this.dualBlades) {
       const chip = Math.max(1, Math.round(effAmount * BALANCE.ultimate.starburst.superArmorDamageMult));
       this.hp = Math.max(0, this.hp - chip); this.animator.triggerFlash(60, 0xff4d6d); this.vfx.spawnDamagePopup(this.hitboxCenterX, this.y, chip, '#90e0ef');
