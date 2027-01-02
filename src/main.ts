@@ -9,6 +9,7 @@ import { AssetPreviewScene } from './scenes/AssetPreviewScene';
 import { BootScene } from './scenes/BootScene';
 import { EmeraldDeepwoodPreviewScene } from './scenes/EmeraldDeepwoodPreviewScene';
 import { GameScene } from './scenes/GameScene';
+import { GuildHallPreviewScene } from './scenes/GuildHallPreviewScene';
 import { HavenfallPreviewScene } from './scenes/HavenfallPreviewScene';
 import { HavenfallV2PreviewScene } from './scenes/HavenfallV2PreviewScene';
 import { MapEditorScene } from './scenes/MapEditorScene';
@@ -81,6 +82,7 @@ const config: Phaser.Types.Core.GameConfig = {
     HavenfallPreviewScene,
     HavenfallV2PreviewScene,
     EmeraldDeepwoodPreviewScene,
+    GuildHallPreviewScene,
     ThemedMapsPreviewScene,
     MapEditorScene,
   ],

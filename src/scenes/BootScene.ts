@@ -131,6 +131,10 @@ export class BootScene extends Phaser.Scene {
         this.scene.start('MapEditorScene');
         return;
       }
+      if (window.location.search.includes('preview=guild-hall')) {
+        this.scene.start('GuildHallPreviewScene');
+        return;
+      }
       if (window.location.search.includes('preview=themed-maps')) {
         this.scene.start('ThemedMapsPreviewScene');
         return;

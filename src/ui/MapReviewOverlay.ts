@@ -91,6 +91,15 @@ export class MapReviewOverlay {
             accent: '#60a5fa',
             launch: () => start('HavenfallV2PreviewScene', { floor: 8 }),
           },
+          {
+            id: 'guild_hall',
+            nameVi: 'Hội Mạo Hiểm Giả',
+            nameEn: "Adventurer's Guild Hall",
+            descVi: 'Nội thất hầm ngục đá ấm • Quầy lễ tân, bảng nhiệm vụ & cổng tháp',
+            descEn: 'Torchlit stone hall • Reception, quest board & spire portal',
+            accent: '#dc2626',
+            launch: () => start('GuildHallPreviewScene'),
+          },
         ],
       },
       {
