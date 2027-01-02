@@ -7,6 +7,7 @@ import { EventBus } from '../core/EventBus';
 import type { EnemyBase } from '../entities/EnemyBase';
 import type { Player } from '../entities/Player';
 import type { HarvestManager } from '../world/HarvestManager';
+import { computeReflectedProjectileDamage } from './ElixirAndMana';
 import { DamageResolver, type HitStyleOpts } from './DamageResolver';
 import type { VfxManager } from './VfxManager';
 
@@ -23,6 +24,7 @@ interface BulletData {
   breaksShield?: boolean;
   knockback?: number;
   isMagicBolt?: boolean;
+  isReflected?: boolean;
 }
 
 export interface PlayerProjectileOpts {
@@ -90,14 +92,20 @@ export class CombatSystem {
     this.bulletMeta.set(bullet, { damage, timer });
   }
 
-  spawnReflectedBullet(x: number, y: number, angleRad: number): void {
+  spawnReflectedBullet(x: number, y: number, angleRad: number, damage: number = BALANCE.parry.reflectDamage): void {
     const bullet = this.playerBullets.create(x, y, TEXTURE_KEYS.reflectedBullet) as Phaser.Physics.Arcade.Image | null;
     if (!bullet) return;
     bullet.setDepth(DEPTH.projectile).setCircle(4, 1, 1);
     const speed = BALANCE.parry.reflectSpeed;
     (bullet.body as Phaser.Physics.Arcade.Body).setVelocity(Math.cos(angleRad) * speed, Math.sin(angleRad) * speed);
     const timer = this.scene.time.delayedCall(2200, () => this.destroyBullet(bullet));
-    this.bulletMeta.set(bullet, { damage: BALANCE.parry.reflectDamage, timer, piercesShield: true });
+    this.bulletMeta.set(bullet, {
+      damage: Math.max(1, Math.round(damage)),
+      timer,
+      piercesShield: true,
+      isReflected: true,
+      style: { isHeavy: true, impactColor: 0xfacc15, impactCss: '#facc15', skipCritAndCounter: true },
+    });
   }
 
   spawnPlayerProjectile(opts: PlayerProjectileOpts): void {
@@ -268,6 +276,7 @@ export class CombatSystem {
     const bullet = bulletObj as Phaser.Physics.Arcade.Image;
     if (!bullet.active) return;
 
+    const incomingDamage = this.bulletMeta.get(bullet)?.damage ?? ENEMY_BALANCE.ranged.damage;
     if (player.tryParryProjectile(bullet.x, bullet.y)) {
       const body = bullet.body as Phaser.Physics.Arcade.Body;
       let reflectAngle = Math.atan2(-body.velocity.y, -body.velocity.x);
@@ -280,12 +289,13 @@ export class CombatSystem {
           reflectAngle = Math.atan2(e.hitboxCenterY - bullet.y, e.hitboxCenterX - bullet.x);
         }
       }
-      this.spawnReflectedBullet(bullet.x, bullet.y, reflectAngle);
+      const reflectDmg = computeReflectedProjectileDamage(player.getAttackDamage(), incomingDamage);
+      this.spawnReflectedBullet(bullet.x, bullet.y, reflectAngle, reflectDmg);
       this.destroyBullet(bullet);
       return;
     }
 
-    const damage = this.bulletMeta.get(bullet)?.damage ?? ENEMY_BALANCE.ranged.damage;
+    const damage = incomingDamage;
     if (player.tryBlockProjectile(bullet.x, bullet.y, damage)) {
       this.vfx.spawnDeflectSparks(bullet.x, bullet.y);
       this.destroyBullet(bullet);

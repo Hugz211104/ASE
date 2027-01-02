@@ -1,3 +1,4 @@
+import { BALANCE } from '../config/balance';
 import type { ActiveSkillId } from '../config/skillsConfig';
 import type { Rarity } from '../items/ItemTypes';
 
@@ -103,4 +104,18 @@ export function getElixirRemainingSec(timerMs: number): number {
 
 export function computeEffectiveAttackDamage(baseAtk: number, atkElixirActive: boolean): number {
   return Math.max(1, Math.round(baseAtk * (atkElixirActive ? ATK_ELIXIR_MULT : 1)));
+}
+
+/**
+ * Scales reflected projectile damage with player ATK (including active buffs) and incoming bullet
+ * damage so projectile parries stay rewarding across Floors 1–100 without overpowering Bosses.
+ */
+export function computeReflectedProjectileDamage(playerAtk: number, incomingBulletDamage: number): number {
+  const safeAtk = Number.isFinite(playerAtk) ? Math.max(0, playerAtk) : 0;
+  const safeIncoming = Number.isFinite(incomingBulletDamage) ? Math.max(0, incomingBulletDamage) : 0;
+  const raw =
+    BALANCE.parry.reflectBaseDamage +
+    safeAtk * BALANCE.parry.reflectAtkScale +
+    safeIncoming * BALANCE.parry.reflectIncomingScale;
+  return Math.max(1, Math.round(raw));
 }

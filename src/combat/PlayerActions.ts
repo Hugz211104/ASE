@@ -302,6 +302,7 @@ export class PlayerActionController {
       hitstopMs: arch.heavyImpact && isFinisher ? 72 : undefined,
       element: atkElem,
       damageCategory: arch.damageCategory,
+      hitCadenceMs: totalDur,
     };
 
     if (!this.slashFired && this.stateElapsedMs >= activeStart) {

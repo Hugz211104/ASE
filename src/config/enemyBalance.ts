@@ -8,6 +8,17 @@ export const ENEMY_BALANCE = {
     elite: 0.14,
     boss: 0.06,
   },
+  bossHybridCap: {
+    baselineCadenceMs: 280,
+    minCadenceMs: 100,
+    maxCadenceMs: 2000,
+    minCadenceFactor: 0.85,
+    maxCadenceFactor: 1.65,
+    cadenceExponent: 0.55,
+    kneeMult: 1.1,
+    hardCapMult: 1.45,
+    maxHardCapRatio: 0.125,
+  },
   melee: {
     maxHp: 115,
     speed: 80,
@@ -156,8 +167,48 @@ export function getEnemyAtkScale(floor: number): number {
   return Number((1 + (f - 1) * 0.22).toFixed(3));
 }
 
-/** Pure helper enforcing the anti-1-shot / anti-2-shot cap per single hit/tick. */
-export function capEnemyHitDamage(rawDamage: number, maxHp: number, tier: 'normal' | 'elite' | 'boss'): number {
-  const cap = Math.max(1, Math.floor(maxHp * ENEMY_BALANCE.damageCapRatio[tier]));
-  return Math.max(1, Math.min(Math.round(rawDamage), cap));
+export interface DamageCapContext {
+  /** Time window (ms) invested in this hit (swing duration, charge+cd, or skill cast). Defaults to 280ms. */
+  readonly hitCadenceMs?: number;
+}
+
+/**
+ * Enforces anti-1-shot / anti-2-shot caps per hit.
+ * - Normal (30%) and Elite (14%) use strict flat ceilings to preserve existing field balance.
+ * - Boss uses Hybrid Cap (Approach C): cadence-aware soft threshold + smooth hyperbolic diminishing
+ *   returns up to a cadence-bounded hard ceiling (max 12.5% HP), preventing slow heavy weapons and
+ *   burst skills from losing crits/counters while blocking fast multi-hit burst inflation.
+ */
+export function capEnemyHitDamage(
+  rawDamage: number,
+  maxHp: number,
+  tier: 'normal' | 'elite' | 'boss',
+  ctx?: DamageCapContext,
+): number {
+  if (!Number.isFinite(rawDamage) || rawDamage <= 0 || !Number.isFinite(maxHp) || maxHp <= 0) {
+    return 0;
+  }
+  if (tier !== 'boss') {
+    const cap = Math.max(1, Math.floor(maxHp * ENEMY_BALANCE.damageCapRatio[tier]));
+    return Math.max(1, Math.min(Math.round(rawDamage), cap));
+  }
+
+  const cfg = ENEMY_BALANCE.bossHybridCap;
+  const baseRatio = ENEMY_BALANCE.damageCapRatio.boss;
+  const cadenceMs = Math.max(cfg.minCadenceMs, Math.min(cfg.maxCadenceMs, ctx?.hitCadenceMs ?? cfg.baselineCadenceMs));
+  const cadenceFactor = Math.max(
+    cfg.minCadenceFactor,
+    Math.min(cfg.maxCadenceFactor, Math.pow(cadenceMs / cfg.baselineCadenceMs, cfg.cadenceExponent)),
+  );
+  const softThresh = Math.max(1, maxHp * baseRatio * cadenceFactor);
+  const hardCapRatio = Math.min(cfg.maxHardCapRatio, Math.max(baseRatio, baseRatio * cadenceFactor * cfg.hardCapMult));
+  const hardCap = Math.max(1, Math.floor(maxHp * hardCapRatio));
+
+  if (rawDamage <= softThresh) {
+    return Math.max(1, Math.min(hardCap, Math.round(rawDamage)));
+  }
+  const excess = rawDamage - softThresh;
+  const knee = softThresh * cfg.kneeMult;
+  const compressed = softThresh + (hardCap - softThresh) * (excess / (excess + knee));
+  return Math.max(1, Math.min(hardCap, Math.round(compressed)));
 }

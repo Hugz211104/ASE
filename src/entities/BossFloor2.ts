@@ -320,8 +320,8 @@ export class BossFloor2 extends EnemyBase {
     this.blastTimers.push(timer);
   }
 
-  takeDamage(amount: number, kbX: number, kbY: number): number {
-    const applied = super.takeDamage(amount, kbX * 0.15, kbY * 0.15);
+  takeDamage(amount: number, kbX: number, kbY: number, hitCadenceMs?: number): number {
+    const applied = super.takeDamage(amount, kbX * 0.15, kbY * 0.15, hitCadenceMs);
     if (!this.phase2 && this.isAlive && this.hp / this.maxHp <= ENEMY_BALANCE.bossFloor2.phase2Threshold) {
       this.phase2 = true;
       this.restingTint = this.theme.phase2Tint;

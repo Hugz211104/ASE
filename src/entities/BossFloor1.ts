@@ -347,9 +347,9 @@ export class BossFloor1 extends EnemyBase {
     }
   }
 
-  takeDamage(amount: number, kbX: number, kbY: number): number {
+  takeDamage(amount: number, kbX: number, kbY: number, hitCadenceMs?: number): number {
     // Boss resists most knockback
-    const applied = super.takeDamage(amount, kbX * 0.2, kbY * 0.2);
+    const applied = super.takeDamage(amount, kbX * 0.2, kbY * 0.2, hitCadenceMs);
     if (!this.phase2 && this.isAlive && this.hp / this.maxHp <= ENEMY_BALANCE.bossFloor1.phase2Threshold) {
       this.phase2 = true;
       this.restingTint = this.theme.phase2Tint;

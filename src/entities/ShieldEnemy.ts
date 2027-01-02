@@ -60,6 +60,7 @@ export class ShieldEnemy extends EnemyBase {
     fromY: number,
     piercesShield: boolean,
     breaksShield = false,
+    hitCadenceMs?: number,
   ): { appliedDamage: number; blocked: boolean } {
     if (this.isLeashing) return { appliedDamage: 0, blocked: true };
 
@@ -82,12 +83,12 @@ export class ShieldEnemy extends EnemyBase {
           this.hitboxCenterY + Math.sin(this.facingAngle) * 10,
         );
         this.vfxRef?.spawnTextPopup(this.hitboxCenterX, this.y - 22, t('combat.blocked'), '#94a3b8');
-        this.takeDamage(reduced, 0, 0);
+        this.takeDamage(reduced, 0, 0, hitCadenceMs);
         return { appliedDamage: reduced, blocked: true };
       }
     }
 
-    return super.takeHit(amount, kbX, kbY, fromX, fromY, piercesShield, breaksShield);
+    return super.takeHit(amount, kbX, kbY, fromX, fromY, piercesShield, breaksShield, hitCadenceMs);
   }
 
   protected updateAI(

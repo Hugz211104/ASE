@@ -114,6 +114,9 @@ export const BALANCE = {
     staggerDamageMult: 1.5,
     reflectSpeed: 280,
     reflectDamage: 32,
+    reflectBaseDamage: 12,
+    reflectAtkScale: 0.85,
+    reflectIncomingScale: 0.5,
   },
   block: {
     maxGuard: 100,

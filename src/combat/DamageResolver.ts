@@ -17,6 +17,8 @@ export interface HitStyleOpts {
   hitstopMs?: number;
   element?: ElementType;
   damageCategory?: DamageCategory;
+  hitCadenceMs?: number;
+  skipCritAndCounter?: boolean;
 }
 
 export class DamageResolver {
@@ -115,15 +117,18 @@ export class DamageResolver {
   ): { landed: boolean; crit: boolean } {
     const player = this.getPlayer();
     const dist = Math.hypot(dx, dy) || 1;
+    const skipCritAndCounter = Boolean(style?.skipCritAndCounter);
     const critChance = this.getCritChance();
     const critMult = player ? player.getCritDamageMult() : BALANCE.player.critDamageMult;
-    const isCrit = Math.random() < critChance;
+    const isCrit = !skipCritAndCounter && Math.random() < critChance;
 
-    const isExecute = Boolean(player?.hasAspect('executioner') && enemy.hpRatio < 0.35);
+    const isExecute = !skipCritAndCounter && Boolean(player?.hasAspect('executioner') && enemy.hpRatio < 0.35);
     const atkElem: ElementType = style?.element ?? player?.getMainElement() ?? 'physical';
     const atkCat: DamageCategory =
       style?.damageCategory ?? WEAPON_ARCHETYPES[player?.getMainWeaponType() ?? 'longsword'].damageCategory;
-    const counter = computeCounterMultiplier(atkElem, atkCat, enemy.monsterTag, player?.getCounterBonusPct() ?? 0);
+    const counter = skipCritAndCounter
+      ? { mult: 1.0, verdict: 'neutral' as const, matchedReasons: 0 }
+      : computeCounterMultiplier(atkElem, atkCat, enemy.monsterTag, player?.getCounterBonusPct() ?? 0);
 
     let rawAmount = (isCrit ? baseDamage * critMult : baseDamage) * counter.mult;
     if (isExecute) rawAmount *= 1.28;
@@ -141,6 +146,7 @@ export class DamageResolver {
       fromY,
       piercesShield,
       breaksShield,
+      style?.hitCadenceMs,
     );
 
     if (res.blocked || res.appliedDamage <= 0) return { landed: false, crit: false };

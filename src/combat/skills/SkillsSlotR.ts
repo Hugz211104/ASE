@@ -329,7 +329,13 @@ function updateVorpal(ctx: SkillContext, host: PlayerActionHost, dt: number): vo
     ctx.combat.performCircleHit(
       host.body.center.x, host.body.center.y, cfg.hitboxRadius + 6,
       host.getAttackDamage() * cfg.damageMult * ctx.activeRankMult, cfg.knockback, true, ctx.hitIds, host.getEnemies(), true, true,
-      withSkillAffinity(ctx, { isHeavy: true, impactColor: 0xff4d6d, impactCss: '#ff4d6d', hitstopMs: 85 }),
+      withSkillAffinity(ctx, {
+        isHeavy: true,
+        impactColor: 0xff4d6d,
+        impactCss: '#ff4d6d',
+        hitstopMs: 85,
+        hitCadenceMs: cfg.windupMs + cfg.dashMs + cfg.recoverMs,
+      }),
     );
     if (ctx.stateTimerMs <= 0) {
       ctx.vfx.spawnCrimsonBeam(ctx.startX, ctx.startY, host.body.center.x, host.body.center.y);

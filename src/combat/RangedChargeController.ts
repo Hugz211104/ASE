@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { AudioManager } from '../audio/AudioManager';
+import { BALANCE } from '../config/balance';
 import { DEPTH } from '../config/constants';
 import { ELEMENT_META } from '../config/elementConfig';
 import { WEAPON_ARCHETYPES } from '../config/weaponsConfig';
@@ -127,12 +128,14 @@ export class RangedChargeController {
     const dmg = host.getAttackDamage() * arch.damageMult * spec.damageMult;
     const kb = 120 * arch.knockbackMult * (1 + tier * 0.25);
 
+    const recoveryMs = BALANCE.combo.attackCooldownMs / Math.max(0.6, host.getAttackSpeedMult());
     const hitStyle = {
       impactColor: color,
       impactCss: elem !== 'physical' ? ELEMENT_META[elem].color : arch.colors.css,
       hitstopMs: tier >= 3 ? 65 : undefined,
       element: elem,
       damageCategory: arch.damageCategory,
+      hitCadenceMs: this.heldMs + recoveryMs,
     };
 
     for (const off of spec.spreadsRad) {

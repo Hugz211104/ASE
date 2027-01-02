@@ -404,8 +404,10 @@ describe('InventorySystem & Economy Logic', () => {
     expect(capEnemyHitDamage(99999, 450, 'elite')).toBe(Math.floor(450 * ENEMY_BALANCE.damageCapRatio.elite));
     expect(capEnemyHitDamage(99999, 450, 'elite') * 7).toBeLessThan(450);
 
-    expect(capEnemyHitDamage(99999, 980, 'boss')).toBe(Math.floor(980 * ENEMY_BALANCE.damageCapRatio.boss));
-    expect(capEnemyHitDamage(99999, 980, 'boss') * 16).toBeLessThan(980);
+    expect(capEnemyHitDamage(99999, 980, 'boss')).toBeLessThanOrEqual(
+      Math.floor(980 * ENEMY_BALANCE.bossHybridCap.maxHardCapRatio),
+    );
+    expect(capEnemyHitDamage(99999, 980, 'boss') * 11).toBeLessThan(980);
 
     // Dynamic HP scale lifts HP smoothly per floor & against overgeared players
     expect(getEnemyHpScale(1, 20)).toBe(1);

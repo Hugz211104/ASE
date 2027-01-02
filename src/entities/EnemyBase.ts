@@ -156,20 +156,21 @@ export abstract class EnemyBase extends Phaser.GameObjects.Container {
     _fromY: number,
     _piercesShield: boolean,
     _breaksShield = false,
+    hitCadenceMs?: number,
   ): { appliedDamage: number; blocked: boolean } {
     if (this.campState === 'LEASH_RETURN') return { appliedDamage: 0, blocked: true };
-    const applied = this.takeDamage(amount, kbX, kbY);
+    const applied = this.takeDamage(amount, kbX, kbY, hitCadenceMs);
     return { appliedDamage: applied, blocked: false };
   }
 
-  takeDamage(amount: number, kbX: number, kbY: number): number {
+  takeDamage(amount: number, kbX: number, kbY: number, hitCadenceMs?: number): number {
     if (!this.isAlive || this.campState === 'LEASH_RETURN') return 0;
     if (this.campState === 'PATROL') this.forceAggro();
 
     const baseRaw = this.isStaggered ? amount * BALANCE.parry.staggerDamageMult : amount;
     const raw = this.armorBreakMs > 0 ? baseRaw * 1.25 : baseRaw;
     const tier = this.isBoss ? 'boss' : this.isElite ? 'elite' : 'normal';
-    const finalDmg = capEnemyHitDamage(raw, this.maxHp, tier);
+    const finalDmg = capEnemyHitDamage(raw, this.maxHp, tier, hitCadenceMs !== undefined ? { hitCadenceMs } : undefined);
     this.hp = Math.max(0, this.hp - finalDmg);
     this.knockbackVx = kbX;
     this.knockbackVy = kbY;
