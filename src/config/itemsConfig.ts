@@ -64,7 +64,7 @@ export const ITEMS_CONFIG = {
   maxBagSize: 30,
   maxUpgradeLevel: 10,
   upgradeStatBonusPerLevel: 0.08,
-  floorScalePerFloor: 0.14,
+  floorScalePerFloor: 0.22,
   baseSwordAtk: 8,
   baseArmorHp: 24,
   baseHelmHp: 16,

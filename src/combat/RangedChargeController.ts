@@ -151,8 +151,12 @@ export class RangedChargeController {
         piercesShield: true,
         breaksShield: spec.breaksShield,
         isMagicBolt: wt === 'staff',
+        scale: spec.scale,
         style: hitStyle,
       });
+    }
+    if (tier >= 2) {
+      this.vfx.spawnShockwave(muzzleX, muzzleY, 1.5 + tier * 0.55, color, 220, 10);
     }
 
     EventBus.emit('combat:weapon_strike', { hand: 'main', isFinisher: tier >= 2 });

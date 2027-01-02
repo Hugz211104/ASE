@@ -40,6 +40,7 @@ export interface PlayerProjectileOpts {
   piercesShield?: boolean;
   breaksShield?: boolean;
   isMagicBolt?: boolean;
+  scale?: number;
   style?: HitStyleOpts;
 }
 
@@ -109,9 +110,9 @@ export class CombatSystem {
       .setTint(opts.tint)
       .setBlendMode(opts.isMagicBolt ? Phaser.BlendModes.ADD : Phaser.BlendModes.NORMAL);
     if (opts.isMagicBolt) {
-      bullet.setCircle(5, 1, 1).setScale(1.15);
+      bullet.setCircle(5, 1, 1).setScale(opts.scale ?? 1.15);
     } else {
-      bullet.setSize(12, 6);
+      bullet.setSize(16, 10).setScale(opts.scale ?? 1.0);
     }
     (bullet.body as Phaser.Physics.Arcade.Body).setVelocity(
       Math.cos(opts.angleRad) * opts.speed,
@@ -312,8 +313,9 @@ export class CombatSystem {
 
     if (meta?.aoeRadius && allEnemies) {
       const col = style.impactColor ?? 0xc084fc;
-      this.vfx.playSprite({ key: 'vfx_crit_star', x: bullet.x, y: bullet.y, scale: Math.min(1.4, Math.max(0.8, meta.aoeRadius / 62)), tint: col, additive: true });
-      this.vfx.spawnShockwave(bullet.x, bullet.y, meta.aoeRadius / 20, col, 220, 11);
+      const blastKey = meta.aoeRadius >= 70 && this.scene.textures.exists('vfx_boss_explosion') ? 'vfx_boss_explosion' : 'vfx_crit_star';
+      this.vfx.playSprite({ key: blastKey, x: bullet.x, y: bullet.y, scale: Math.min(1.5, Math.max(0.85, meta.aoeRadius / 62)), tint: col, additive: true });
+      this.vfx.spawnShockwave(bullet.x, bullet.y, meta.aoeRadius / 19, col, 240, 12);
       const aoeIds = new Set<number>();
       this.performCircleHit(
         bullet.x, bullet.y, meta.aoeRadius,

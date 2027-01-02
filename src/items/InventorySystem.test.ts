@@ -411,6 +411,8 @@ describe('InventorySystem & Economy Logic', () => {
     expect(getEnemyHpScale(1, 20)).toBe(1);
     expect(getEnemyHpScale(5, 20)).toBeGreaterThan(4);
     expect(getEnemyHpScale(1, 140)).toBeGreaterThan(4);
+    // Floor 24 stays challenging without the old 2,235x exponential wall
+    expect(getEnemyHpScale(24, 300)).toBeLessThan(60);
 
     // Anti-inflation loot table: normal & shield mobs cannot drop Legendaries; elite <= 50% gear chance
     expect(ITEMS_CONFIG.dropRates.melee.weights.legendary).toBe(0);

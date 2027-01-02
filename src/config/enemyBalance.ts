@@ -140,14 +140,14 @@ export const ENEMY_BALANCE = {
 } as const;
 
 /**
- * Exponential + dynamic anti-overgear HP scaling so mobs & bosses remain challenging
- * from Floor 1 through endless endgame (never 1-2 hit trivialized!).
+ * Smooth ARPG HP scaling aligned with gear progression from Floor 1 through Floor 100
+ * (prevents the old 2,235x exponential wall at Floor 24 while still blocking Floor 1 twinking).
  */
 export function getEnemyHpScale(floor: number, playerAtk = 0): number {
   const f = Math.max(1, floor);
-  const floorMult = Math.pow(1.32, f - 1) * (1 + (f - 1) * 0.12);
-  const expectedAtk = 22 * Math.pow(1.22, f - 1);
-  const overgearMult = playerAtk > expectedAtk * 1.15 ? Math.max(1, (playerAtk / expectedAtk) * 0.8) : 1;
+  const floorMult = 1 + (f - 1) * 0.68 + Math.pow(f - 1, 1.32) * 0.14;
+  const expectedAtk = 22 * (1 + (f - 1) * 0.24);
+  const overgearMult = playerAtk > expectedAtk * 1.35 ? Math.max(1, (playerAtk / expectedAtk) * 0.72) : 1;
   return Number((floorMult * overgearMult).toFixed(3));
 }
 

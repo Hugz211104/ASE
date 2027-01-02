@@ -33,18 +33,18 @@ export function computeChargeTier(heldMs: number): ChargeTier {
 export function getChargedShotSpec(weapon: 'bow' | 'staff', tier: ChargeTier): ChargedShotSpec {
   if (weapon === 'bow') {
     if (tier === 0) {
-      return { tier, damageMult: 1.0, projectileCount: 1, spreadsRad: [0], speed: 430, lifetimeMs: 850, pierceCount: 0, aoeRadius: 0, breaksShield: false, scale: 1.0 };
+      return { tier, damageMult: 1.05, projectileCount: 1, spreadsRad: [0], speed: 465, lifetimeMs: 920, pierceCount: 0, aoeRadius: 0, breaksShield: false, scale: 1.08 };
     }
     if (tier === 1) {
-      // Tier 1 Bow: empowered damage
-      return { tier, damageMult: 1.48, projectileCount: 1, spreadsRad: [0], speed: 495, lifetimeMs: 960, pierceCount: 1, aoeRadius: 0, breaksShield: false, scale: 1.15 };
+      // Tier 1 Bow: empowered damage + pierce
+      return { tier, damageMult: 1.72, projectileCount: 1, spreadsRad: [0], speed: 525, lifetimeMs: 1020, pierceCount: 1, aoeRadius: 0, breaksShield: false, scale: 1.24 };
     }
     if (tier === 2) {
-      // Tier 2 Bow: 3-arrow fan volley
-      return { tier, damageMult: 1.18, projectileCount: 3, spreadsRad: [-0.17, 0, 0.17], speed: 530, lifetimeMs: 1050, pierceCount: 1, aoeRadius: 0, breaksShield: false, scale: 1.18 };
+      // Tier 2 Bow: 3-arrow piercing fan volley
+      return { tier, damageMult: 1.38, projectileCount: 3, spreadsRad: [-0.15, 0, 0.15], speed: 560, lifetimeMs: 1120, pierceCount: 2, aoeRadius: 0, breaksShield: false, scale: 1.32 };
     }
-    // Tier 3 Bow: keeps Tier 2's 3-arrow volley + adds piercing & explosive blasts on every arrow
-    return { tier, damageMult: 1.55, projectileCount: 3, spreadsRad: [-0.16, 0, 0.16], speed: 620, lifetimeMs: 1380, pierceCount: 5, aoeRadius: 76, breaksShield: true, scale: 1.42 };
+    // Tier 3 Bow: keeps Tier 2's 3-arrow volley + adds heavy piercing & explosive blasts on every arrow
+    return { tier, damageMult: 1.92, projectileCount: 3, spreadsRad: [-0.14, 0, 0.14], speed: 650, lifetimeMs: 1450, pierceCount: 6, aoeRadius: 92, breaksShield: true, scale: 1.5 };
   }
 
   // Staff: all 3 tiers progressively scale damage, flight range/lifetime, and explosion radius
