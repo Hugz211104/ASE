@@ -24,6 +24,7 @@ import { computeSharedXpForMember, PartySystem } from '../net/PartySystem';
 import { RemotePlayerManager } from '../net/RemotePlayerManager';
 import { PerformanceManager } from '../performance/PerformanceManager';
 import { MultiplayerHud } from '../ui/MultiplayerHud';
+import { WorldTextDomOverlay } from '../ui/WorldTextDomOverlay';
 import { startLazyScene } from './LazySceneLoader';
 import { AmbientVfxManager } from '../world/AmbientVfxManager';
 import { WeatherSystem } from '../world/WeatherSystem';
@@ -44,6 +45,7 @@ export class GameScene extends Phaser.Scene {
   private ambientAudio!: AmbientAudioController;
   private remotePlayers?: RemotePlayerManager;
   private mpHud?: MultiplayerHud;
+  private worldTextOverlay?: WorldTextDomOverlay;
   private hitstopPaused = false;
   private cleanedUp = false;
   private leavingToTitle = false;
@@ -121,6 +123,7 @@ export class GameScene extends Phaser.Scene {
     );
     this.remotePlayers = new RemotePlayerManager(this);
     this.mpHud = new MultiplayerHud();
+    this.worldTextOverlay = new WorldTextDomOverlay(this);
     this.combat.setHarvestProvider(() => this.zones.currentHarvest);
     this.combat.setCritChanceProvider(() => this.player.getCritChance());
     this.combat.setPlayerProvider(() => this.player);
@@ -419,5 +422,7 @@ export class GameScene extends Phaser.Scene {
     this.remotePlayers = undefined;
     this.mpHud?.destroy();
     this.mpHud = undefined;
+    this.worldTextOverlay?.destroy();
+    this.worldTextOverlay = undefined;
   }
 }
