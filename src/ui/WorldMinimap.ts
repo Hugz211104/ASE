@@ -110,8 +110,10 @@ export class WorldMinimap {
       for (const s of HAVENFALL_STALLS) {
         this.staticG.fillRect(px(s.tx), py(s.ty), s.w * sx, Math.max(2, sy));
       }
-      // Key landmarks
+      // Key landmarks (including West Branch marker pointing toward the 6 Scenic Regions)
       this.staticG.fillStyle(0x38bdf8, 1).fillRect(px(cfg.northExit.x1), py(0), 3 * sx, 3);
+      this.staticG.fillStyle(0xf472b6, 1).fillCircle(px(7.5), py(13.5), 3.4);
+      this.staticG.fillStyle(0xf472b6, 0.95).fillRect(px(1), py(13.2), 5.5 * sx, 2);
       this.staticG.fillStyle(0xfacc15, 1).fillCircle(px(cfg.blacksmith.tx + 0.5), py(cfg.blacksmith.ty + 0.5), 3.4);
       this.staticG.fillStyle(0x22c55e, 1).fillCircle(px(cfg.fountain.tx + 0.5), py(cfg.fountain.ty + 0.5), 3.6);
       this.staticG.fillStyle(0x38bdf8, 1).fillCircle(px(cfg.teleportGate.tx + 0.5), py(cfg.teleportGate.ty + 0.5), 3.4);
