@@ -1,4 +1,5 @@
 import type Phaser from 'phaser';
+import { BIOME_CONFIGS, type BiomeId } from '../config/environmentConfig';
 import { EventBus } from '../core/EventBus';
 import { InventorySystem } from '../items/InventorySystem';
 import { RegionRegistry } from '../world/RegionRegistry';
@@ -443,7 +444,8 @@ export class WorldMapOverlay {
       row.append(sk, sv);
       sb.append(row);
     };
-    addStat('Quần xã', node.biome.replaceAll('_', ' '));
+    const biomeCfg = BIOME_CONFIGS[node.biome as BiomeId];
+    addStat('Quần xã', biomeCfg ? biomeCfg.nameVi : node.biome.replaceAll('_', ' '));
     addStat('Cấp khuyến nghị', `Lv. ${node.recommendedLevel}`);
     addStat('Tiến độ khám phá', `${node.discoveryPct}%`);
 

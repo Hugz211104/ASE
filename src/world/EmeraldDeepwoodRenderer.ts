@@ -5,6 +5,8 @@ import { HAVENFALL_ATLAS_KEYS } from '../assets/Wave2HavenfallManifest';
 import { WAVE4_ASSET_KEYS } from '../assets/Wave4SettlementManifest';
 import { computeYDepth, DEPTH, TILE_SIZE } from '../config/constants';
 import { DEEPWOOD_CREEK_BOUNDS } from '../config/emeraldDeepwoodLayout';
+import { ensureCreekBasinTexture, ensureUnifiedBridgeTexture } from './CrystalCreekTextures';
+import { ensureSoftSunbeamTexture, SOFT_SUNBEAM_KEY } from './SoftLightTextures';
 import type { WorldMapData } from './WorldMapGenerator';
 
 const CP = DEEPWOOD_ATLAS_KEYS.cainosProps;
@@ -100,13 +102,11 @@ function renderGreenMeadow(scene: Phaser.Scene, out: Phaser.GameObjects.GameObje
 }
 
 function renderAncientWoods(scene: Phaser.Scene, out: Phaser.GameObjects.GameObject[]): void {
-  // Giant Ancient Oak + dense canopy + red mushrooms + ancient rune monoliths
-  addShadow(scene, 14, 18.2, 74, 22, out);
+  // Ancient oak perimeter framing the colossal Sacred World-Tree (center left open for silhouette clarity!)
   addShadow(scene, 10, 21.2, 72, 20, out);
   addShadow(scene, 18, 15.2, 64, 18, out);
   addShadow(scene, 11, 16, 28, 10, out);
   addShadow(scene, 19, 24, 28, 10, out);
-  placeSprite(scene, 14, 18.2, P, 'oak_large_1', yDepth(19.2 * TILE_SIZE, 0.3), 1, out);
   placeSprite(scene, 10, 21.2, P, 'oak_large_2', yDepth(22.2 * TILE_SIZE, 0.3), 1, out);
   placeSprite(scene, 18, 15.2, P, 'oak_med_3', yDepth(16.2 * TILE_SIZE, 0.3), 1, out);
   placeSprite(scene, 11, 16, A, 'pine_single', yDepth(17 * TILE_SIZE, 0.2), 2, out);
@@ -146,47 +146,54 @@ function renderAncientWoods(scene: Phaser.Scene, out: Phaser.GameObjects.GameObj
 
 function renderCrystalCreek(scene: Phaser.Scene, out: Phaser.GameObjects.GameObject[]): void {
   const ck = DEEPWOOD_CREEK_BOUNDS;
+  const centerX = Math.round(((ck.x1 + ck.x2 + 1) / 2) * TILE_SIZE);
+  const centerY = Math.round(((ck.y1 + ck.y2 + 1) / 2) * TILE_SIZE);
 
-  // Solid south-facing stone cliff wall anchoring the waterfall (NO floating waterfall on flat grass!)
+  // Solid south-facing stone cliff wall anchoring the waterfall
   placeSprite(scene, ck.x1 - 1, ck.waterfallTy, CW, 'cliff_l', DEPTH.wall + 1, 1, out);
   placeSprite(scene, ck.x1, ck.waterfallTy, CW, 'cliff_m', DEPTH.wall + 1, 1, out);
   placeSprite(scene, ck.x1 + 1, ck.waterfallTy, CW, 'cliff_m2', DEPTH.wall + 1, 1, out);
   placeSprite(scene, ck.x1 + 2, ck.waterfallTy, CW, 'cliff_m', DEPTH.wall + 1, 1, out);
   placeSprite(scene, ck.x2, ck.waterfallTy, CW, 'cliff_r', DEPTH.wall + 1, 1, out);
 
-  // Real water tiles with Stealthix grass-to-water shoreline banks along every edge (zero sharp 90° cuts!)
-  for (let y: number = ck.y1; y <= ck.y2; y += 1) {
-    const atTop = y === ck.y1;
-    const atBottom = y === ck.y2;
-    for (let x: number = ck.x1; x <= ck.x2; x += 1) {
-      const atLeft = x === ck.x1;
-      const atRight = x === ck.x2;
-      let frame = 'water_tile';
-      if (atBottom && atLeft) frame = 'bank_bl';
-      else if (atBottom && atRight) frame = 'bank_br';
-      else if (atBottom) frame = 'bank_bottom';
-      else if (atTop && atLeft) frame = 'bank_tl';
-      else if (atTop && atRight) frame = 'bank_tr';
-      else if (atLeft) frame = 'bank_left';
-      else if (atRight) frame = 'bank_right';
-      placeSprite(scene, x, y, ST, frame, DEPTH.floor + 2, 1, out);
-    }
-  }
+  // Multi-tone organic pixel-art creek basin canvas (replaces flat cornflower rectangle!)
+  const basinKey = ensureCreekBasinTexture(scene);
+  const basin = scene.add.image(centerX, centerY, basinKey).setDepth(DEPTH.floor + 2);
+  out.push(basin);
 
-  // Real Hyptosis Waterfall cascading down the stone cliff face into Crystal Creek + animated splash
-  placeSprite(scene, ck.waterfallTx, ck.waterfallTy + 1.8, H, 'waterfall_tall', DEPTH.landmark + 3, 1, out);
-  placeSprite(scene, ck.waterfallTx + 1, ck.waterfallTy + 1.8, H, 'waterfall_tall', DEPTH.landmark + 3, 1, out);
+  // Real Hyptosis Waterfall cascading down the cliff face into the white foaming plunge pool
+  placeSprite(scene, ck.waterfallTx, ck.waterfallTy + 1.8, H, 'waterfall_tall', DEPTH.landmark + 2.4, 1, out);
+  placeSprite(scene, ck.waterfallTx + 1, ck.waterfallTy + 1.8, H, 'waterfall_tall', DEPTH.landmark + 2.4, 1, out);
+  // Soft additive mist halo fully covering the bottom corners where water meets the plunge pool
+  const mistFoam = scene.add
+    .ellipse(centerX, Math.round((ck.waterfallTy + 2.65) * TILE_SIZE), 98, 28, 0xe0f2fe, 0.78)
+    .setDepth(DEPTH.landmark + 3.2);
+  scene.tweens.add({
+    targets: mistFoam,
+    scaleX: 1.08,
+    alpha: 0.54,
+    duration: 900,
+    yoyo: true,
+    repeat: -1,
+    ease: 'Sine.InOut',
+  });
+  out.push(mistFoam);
   if (scene.textures.exists('w1_env_ripples') && scene.anims.exists('w1_env_ripples')) {
     const splash = scene.add
-      .sprite(Math.round((ck.waterfallTx + 1) * TILE_SIZE), Math.round((ck.waterfallTy + 2.2) * TILE_SIZE), 'w1_env_ripples')
+      .sprite(Math.round((ck.waterfallTx + 1) * TILE_SIZE), Math.round((ck.waterfallTy + 2.15) * TILE_SIZE), 'w1_env_ripples')
+      .setAlpha(0.55)
+      .setTint(0xe0f2fe)
+      .setBlendMode(Phaser.BlendModes.ADD)
       .setDepth(DEPTH.landmark + 4);
     splash.play('w1_env_ripples');
     out.push(splash);
   }
 
-  // Stone bridge spanning Crystal Creek cleanly across the east/west dirt trail at y: 35..37
-  placeSprite(scene, ck.x1 + 0.5, ck.bridgeY2 + 0.2, CS, 'bridge_stone', DEPTH.landmark + 1, 1, out);
-  placeSprite(scene, ck.x1 + 2.5, ck.bridgeY2 + 0.2, CS, 'bridge_stone', DEPTH.landmark + 1, 1, out);
+  // Unified single-span arched timber-and-stone bridge (replaces side-by-side double-railing bridges!)
+  const bridgeKey = ensureUnifiedBridgeTexture(scene);
+  const bridgeCenterY = Math.round(((ck.bridgeY1 + ck.bridgeY2 + 1) / 2) * TILE_SIZE);
+  const bridge = scene.add.image(centerX, bridgeCenterY, bridgeKey).setDepth(DEPTH.landmark + 1.5);
+  out.push(bridge);
 
   // Riverbank boulders & lush bushes
   placeSprite(scene, ck.x1 - 1.2, ck.y1 + 2, CP, 'boulder_large', yDepth((ck.y1 + 3) * TILE_SIZE), 1, out);
@@ -348,18 +355,21 @@ function renderDeepwoodFantasyMagic(scene: Phaser.Scene, out: Phaser.GameObjects
     }
   }
 
-  // 5. Diagonal Anime Sunbeams (God-Rays) & Drifting Mana Wisps
+  // 5. Soft feathered diagonal sunbeams (zero hard rectangular edges!) & Drifting Mana Wisps
+  ensureSoftSunbeamTexture(scene);
   const rays: ReadonlyArray<readonly [number, number]> = [[32, 16], [15, 20], [32, 42], [48, 36]];
   for (let i = 0; i < rays.length; i += 1) {
     const [rx, ry] = rays[i];
     const ray = scene.add
-      .rectangle((rx + 0.5) * TILE_SIZE, (ry + 0.5) * TILE_SIZE - 30, 44, 210, 0xfef9c3, 0.06)
+      .image((rx + 0.5) * TILE_SIZE, (ry + 0.5) * TILE_SIZE - 30, SOFT_SUNBEAM_KEY)
+      .setDisplaySize(118, 260)
       .setAngle(24)
+      .setAlpha(0.18)
       .setDepth(DEPTH.vfx + 0.6)
       .setBlendMode(Phaser.BlendModes.ADD);
     scene.tweens.add({
       targets: ray,
-      alpha: { from: 0.03, to: 0.085 },
+      alpha: { from: 0.1, to: 0.24 },
       duration: 2800 + i * 350,
       yoyo: true,
       repeat: -1,

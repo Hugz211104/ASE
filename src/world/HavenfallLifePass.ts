@@ -1,10 +1,12 @@
 import Phaser from 'phaser';
 import { computeYDepth, DEPTH, TILE_SIZE } from '../config/constants';
 import { WORLD_CONFIG } from '../config/worldConfig';
+import { ensureSoftSunbeamTexture, SOFT_SUNBEAM_KEY } from './SoftLightTextures';
 
 const TOWN_WORLD_H = WORLD_CONFIG.town.rows * TILE_SIZE;
 const SWAY_TUFT_KEY = '__hf_sway_tuft';
 const SUN_SPARKLE_KEY = '__hf_water_sparkle';
+const GARDEN_POND_KEY = '__hf_garden_pond';
 
 function ensureLifeTextures(scene: Phaser.Scene): void {
   if (!scene.textures.exists(SWAY_TUFT_KEY)) {
@@ -181,23 +183,26 @@ function spawnDaytimeSunbeams(
   scene: Phaser.Scene,
   out: Phaser.GameObjects.GameObject[],
 ): void {
-  const beamPositions: ReadonlyArray<[number, number, number]> = [
-    [10.5 * TILE_SIZE, 9.5 * TILE_SIZE, 42],
-    [16.2 * TILE_SIZE, 12.0 * TILE_SIZE, 52],
-    [22.5 * TILE_SIZE, 14.5 * TILE_SIZE, 38],
+  ensureSoftSunbeamTexture(scene);
+  const beamPositions: ReadonlyArray<[number, number, number, number]> = [
+    [10.5 * TILE_SIZE, 9.5 * TILE_SIZE, 96, 220],
+    [16.2 * TILE_SIZE, 12.0 * TILE_SIZE, 118, 250],
+    [22.5 * TILE_SIZE, 14.5 * TILE_SIZE, 88, 210],
   ];
-  beamPositions.forEach(([x, y, width], idx) => {
+  beamPositions.forEach(([x, y, w, h], idx) => {
     const beam = scene.add
-      .rectangle(Math.round(x), Math.round(y), width, 165, 0xfff3c4, 0.07)
-      .setAngle(28)
+      .image(Math.round(x), Math.round(y), SOFT_SUNBEAM_KEY)
+      .setDisplaySize(w, h)
+      .setAngle(26)
+      .setAlpha(0.22)
       .setBlendMode(Phaser.BlendModes.ADD)
       .setDepth(DEPTH.vfx + 4);
-    beam.setData('hfGlowDayAlpha', 0.08);
+    beam.setData('hfGlowDayAlpha', 0.24);
     beam.setData('hfGlowNightAlpha', 0);
     scene.tweens.add({
       targets: beam,
-      x: x + 16,
-      duration: 6200 + idx * 800,
+      x: x + 14,
+      duration: 6400 + idx * 800,
       yoyo: true,
       repeat: -1,
       ease: 'Sine.InOut',
@@ -206,44 +211,104 @@ function spawnDaytimeSunbeams(
   });
 }
 
+function ensureGardenPondTexture(scene: Phaser.Scene): void {
+  if (scene.textures.exists(GARDEN_POND_KEY)) return;
+  const w = 112;
+  const h = 68;
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const ctx = c.getContext('2d');
+  if (!ctx) return;
+  ctx.imageSmoothingEnabled = false;
+  const cx = Math.floor(w / 2);
+  const cy = Math.floor(h / 2) + 2;
+
+  const paintBlob = (rx: number, ry: number, color: string, ox = 0, oy = 0): void => {
+    ctx.fillStyle = color;
+    for (let y = -ry; y <= ry; y += 2) {
+      for (let x = -rx; x <= rx; x += 2) {
+        const wave = Math.sin(x * 0.14 + y * 0.11) * 0.08 + Math.cos(x * 0.21 - y * 0.17) * 0.06;
+        const d = (x * x) / (rx * rx) + (y * y) / (ry * ry) + wave;
+        if (d <= 1) ctx.fillRect(cx + ox + x, cy + oy + y, 2, 2);
+      }
+    }
+  };
+
+  // Soft grass bank shadow -> mossy rim -> shallow teal -> mid cerulean -> deep core
+  paintBlob(48, 26, 'rgba(22, 46, 26, 0.45)', 0, 2);
+  paintBlob(45, 24, '#345e36', 0, 0);
+  paintBlob(42, 21, '#2a5a6e', 0, 1);
+  paintBlob(38, 18, '#3b8fb0', 0, 2);
+  paintBlob(30, 13, '#256c8f', -2, 3);
+  paintBlob(20, 8, '#1b4f6e', -3, 4);
+
+  // Crisp pixel shoreline pebbles & mossy rim boulders
+  const stones: ReadonlyArray<[number, number, number, number]> = [
+    [-40, -6, 10, 6], [-28, -20, 12, 6], [24, -19, 12, 6], [38, -5, 10, 6],
+    [-34, 15, 12, 6], [22, 18, 14, 6], [0, -23, 14, 6],
+  ];
+  for (const [ox, oy, sw, sh] of stones) {
+    ctx.fillStyle = '#334155';
+    ctx.fillRect(cx + ox - sw / 2, cy + oy - sh / 2, sw, sh);
+    ctx.fillStyle = '#64748b';
+    ctx.fillRect(cx + ox - sw / 2, cy + oy - sh / 2, sw - 2, sh - 2);
+    ctx.fillStyle = '#94a3b8';
+    ctx.fillRect(cx + ox - sw / 2 + 2, cy + oy - sh / 2, Math.max(2, sw - 6), 2);
+  }
+
+  // Subtle horizontal pixel shimmer ripples
+  ctx.fillStyle = 'rgba(186, 230, 253, 0.55)';
+  ctx.fillRect(cx - 18, cy - 6, 12, 2);
+  ctx.fillRect(cx + 6, cy + 4, 14, 2);
+  ctx.fillRect(cx - 6, cy + 9, 10, 2);
+
+  // Floating emerald lily pads + pink lotus
+  const drawPad = (px: number, py: number, r: number): void => {
+    ctx.fillStyle = '#1b542b';
+    ctx.fillRect(cx + px - r, cy + py - r + 2, r * 2, r * 2 - 2);
+    ctx.fillStyle = '#479e4c';
+    ctx.fillRect(cx + px - r + 2, cy + py - r, r * 2 - 4, r * 2 - 4);
+    ctx.fillStyle = '#2a5a6e';
+    ctx.fillRect(cx + px + 1, cy + py, r, 2);
+  };
+  drawPad(-16, -2, 6);
+  drawPad(14, 4, 6);
+  drawPad(2, -9, 5);
+  // Lotus blossom
+  ctx.fillStyle = '#f472b6';
+  ctx.fillRect(cx - 19, cy - 6, 6, 4);
+  ctx.fillStyle = '#fce7f3';
+  ctx.fillRect(cx - 18, cy - 7, 4, 3);
+  ctx.fillStyle = '#fde047';
+  ctx.fillRect(cx - 17, cy - 5, 2, 2);
+
+  // Tiny cattail reeds tucked on NW & NE banks
+  const drawReed = (rx: number, ry: number): void => {
+    ctx.fillStyle = '#24522a';
+    ctx.fillRect(rx, ry - 12, 2, 14);
+    ctx.fillStyle = '#78350f';
+    ctx.fillRect(rx, ry - 11, 2, 5);
+    ctx.fillStyle = '#4f9a4b';
+    ctx.fillRect(rx - 2, ry - 8, 2, 8);
+  };
+  drawReed(cx - 38, cy - 12);
+  drawReed(cx - 34, cy - 16);
+  drawReed(cx + 34, cy - 12);
+
+  const tex = scene.textures.addCanvas(GARDEN_POND_KEY, c);
+  tex?.setFilter(Phaser.Textures.FilterMode.NEAREST);
+}
+
 function spawnCozyGardenPond(
   scene: Phaser.Scene,
   out: Phaser.GameObjects.GameObject[],
 ): void {
-  // Tucked cleanly into the open SE green meadow (south of teleport gate, clear of cottages & oak at 28,14)
+  ensureGardenPondTexture(scene);
   const cx = Math.round(25.2 * TILE_SIZE);
   const cy = Math.round(14.5 * TILE_SIZE);
-  const pond = scene.add.graphics().setDepth(DEPTH.floor + 1.2);
-  // Soft grassy depression shadow
-  pond.fillStyle(0x1f3b22, 0.42).fillEllipse(cx, cy + 2, 92, 52);
-  // Beveled cobblestone & moss rim around pond
-  pond.fillStyle(0x5b6472, 1).fillEllipse(cx, cy, 86, 46);
-  pond.fillStyle(0x2c5e7a, 1).fillEllipse(cx, cy + 1, 78, 38);
-  pond.fillStyle(0x3a82a3, 1).fillEllipse(cx, cy + 3, 72, 32);
-  pond.fillStyle(0x56a4c2, 0.65).fillEllipse(cx - 8, cy + 2, 40, 16);
-  // Mossy rim stones
-  const stones: ReadonlyArray<[number, number, number, number]> = [
-    [-38, -6, 10, 7], [-28, -19, 12, 7], [26, -18, 11, 7], [37, -4, 9, 8],
-    [-34, 14, 11, 6], [24, 17, 13, 7], [0, -22, 14, 6],
-  ];
-  for (const [ox, oy, w, h] of stones) {
-    pond.fillStyle(0x475569, 1).fillRect(cx + ox - w / 2, cy + oy - h / 2, w, h);
-    pond.fillStyle(0x94a3b8, 1).fillRect(cx + ox - w / 2 + 1, cy + oy - h / 2 + 1, w - 3, Math.max(2, h - 4));
-  }
-  // Floating emerald lily pads + tiny pink lotus blossom
-  const pads: ReadonlyArray<[number, number, number]> = [
-    [-16, -2, 8], [14, 4, 7], [2, -7, 6],
-  ];
-  for (const [px, py, r] of pads) {
-    pond.fillStyle(0x1f5c30, 0.95).fillCircle(cx + px, cy + py, r);
-    pond.fillStyle(0x4ea352, 0.95).fillCircle(cx + px - 1, cy + py - 1, r - 2);
-    pond.fillStyle(0x2c5e7a, 1).fillRect(cx + px + 1, cy + py, r - 1, 2);
-  }
-  // Pink lotus flower on center-left lily pad
-  pond.fillStyle(0xf9a8d4, 1).fillRect(cx - 19, cy - 5, 6, 4);
-  pond.fillStyle(0xfce7f3, 1).fillRect(cx - 18, cy - 6, 4, 4);
-  pond.fillStyle(0xfde047, 1).fillRect(cx - 17, cy - 4, 2, 2);
-  out.push(pond);
+  const pondImg = scene.add.image(cx, cy, GARDEN_POND_KEY).setDepth(DEPTH.floor + 1.2);
+  out.push(pondImg);
 
   // Shimmering water sparkles dancing on the pond surface
   const pondGlints: ReadonlyArray<[number, number]> = [

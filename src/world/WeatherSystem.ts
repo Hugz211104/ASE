@@ -430,8 +430,8 @@ export class WeatherSystem {
       this.vfx.playSprite({ key: 'vfx_lava_pillar', x: px, y: py, scale: 0.78, alpha: 0.78, additive: true });
     } else if (this.env.biomeId === 'frost_sanctum') {
       this.vfx.playSprite({ key: 'vfx_frost_vortex', x: px, y: py, scale: 0.68, alpha: 0.6, additive: true });
-    } else if (this.env.weather === 'clear_sun' && (this.env.timeOfDay === 'dawn' || this.env.timeOfDay === 'day')) {
-      this.vfx.playSprite({ key: 'vfx_sun_pillar', x: px, y: py, scale: 0.8, alpha: 0.42, additive: true });
+    } else if (this.zone !== 'TOWN' && this.env.weather === 'clear_sun' && (this.env.timeOfDay === 'dawn' || this.env.timeOfDay === 'day')) {
+      this.vfx.playSprite({ key: 'vfx_sun_pillar', x: px, y: py, scale: 0.8, alpha: 0.32, additive: true });
     }
   }
 

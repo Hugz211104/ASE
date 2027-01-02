@@ -135,7 +135,11 @@ export class BootScene extends Phaser.Scene {
         this.scene.start('EmeraldDeepwoodPreviewScene');
         return;
       }
-      if (window.location.search.includes('preview=havenfall-v2')) {
+      if (
+        window.location.search.includes('preview=havenfall-v2') ||
+        window.location.search.includes('preview=timberbrook') ||
+        window.location.search.includes('preview=ironhaven')
+      ) {
         this.scene.start('HavenfallV2PreviewScene');
         return;
       }

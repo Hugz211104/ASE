@@ -135,17 +135,13 @@ function spawnCrystalGlow(scene: Phaser.Scene, tx: number, ty: number, color: nu
 
 function spawnMedievalProps(scene: Phaser.Scene, map: WorldMapData, out: Phaser.GameObjects.GameObject[]): void {
   if (map.zone === 'TOWN') {
-    // Military fire braziers strictly flank the fortified north town gate;
-    // civic central plaza & market avenue use iron street lamps (no duplicated light sources).
+    if (map.mapId.startsWith('timberbrook_') || map.mapId.startsWith('ironhaven_citadel_')) return;
+    // Military fire braziers strictly flank Havenfall's fortified north town gate;
+    // royal banners are rendered by HavenfallRenderer on the gate towers (avoid duplicate generated banners).
     const braziers: Array<[number, number]> = [
       [13, 2], [17, 2],
     ];
     for (const [bx, by] of braziers) spawnBrazier(scene, bx, by, out);
-    // Royal banners symmetrically frame the north gate entrance sightline
-    const banners: Array<[number, number]> = [
-      [13, 7], [17, 7],
-    ];
-    for (const [x, y] of banners) spawnBanner(scene, x, y, out);
   } else if (map.zone === 'FIELD') {
     const sg = WORLD_CONFIG.field.southGate;
     const ng = WORLD_CONFIG.field.northBossGate;
@@ -255,8 +251,11 @@ export function renderWorld(scene: Phaser.Scene, map: WorldMapData): RenderedWor
         if (map.zone === 'FIELD') {
           if (isOuterBorder && biome.id === 'azure_coast') continue; // ocean water border!
           if (biome.id === 'emerald_forest' && scene.textures.exists(HAVENFALL_ATLAS_KEYS.cainosPlants)) {
-            // Break up rigid 32px grid using mixed real hand-shaded oaks, pines & forest bushes
+            // Break up rigid 32px grid using mixed real hand-shaded oaks, pines & bushes with subtle foliage hue variety
             const h = tileHash(col, row, 307);
+            const tintRoll = tileHash(col, row, 331);
+            const foliageTint =
+              tintRoll < 0.25 ? 0xd8f0d8 : tintRoll < 0.5 ? 0xffffff : tintRoll < 0.78 ? 0xe6f2cc : 0xc4e0c8;
             const jx = Math.round((tileHash(col, row, 311) - 0.5) * 10);
             const jy = Math.round((tileHash(col, row, 313) - 0.5) * 8);
             const plantsKey = HAVENFALL_ATLAS_KEYS.cainosPlants;
@@ -264,16 +263,16 @@ export function renderWorld(scene: Phaser.Scene, map: WorldMapData): RenderedWor
             if (isOuterBorder || h < 0.45) {
               const oakFrame = h < 0.22 ? 'oak_large_1' : h < 0.44 ? 'oak_large_2' : 'oak_med_3';
               if ((row + col) % 2 === 0 && scene.textures.get(plantsKey).has(oakFrame)) {
-                propsRt.batchDrawFrame(plantsKey, oakFrame, col * TILE_SIZE + jx - 24, py + jy - 52);
+                propsRt.batchDrawFrame(plantsKey, oakFrame, col * TILE_SIZE + jx - 24, py + jy - 52, 1, foliageTint);
               } else {
                 const bushFrame = h < 0.3 ? 'bush_1' : h < 0.65 ? 'bush_2' : 'bush_3';
-                propsRt.batchDrawFrame(plantsKey, bushFrame, col * TILE_SIZE + jx, py + jy);
+                propsRt.batchDrawFrame(plantsKey, bushFrame, col * TILE_SIZE + jx, py + jy, 1, foliageTint);
               }
             } else if (h < 0.78 && scene.textures.exists(ansimuzKey) && scene.textures.get(ansimuzKey).has('pine_single')) {
-              propsRt.batchDrawFrame(ansimuzKey, 'pine_single', col * TILE_SIZE + jx + 6, py + jy - 24);
+              propsRt.batchDrawFrame(ansimuzKey, 'pine_single', col * TILE_SIZE + jx + 6, py + jy - 24, 1, foliageTint);
             } else {
               const bushFrame = h < 0.88 ? 'bush_2' : 'bush_3';
-              propsRt.batchDrawFrame(plantsKey, bushFrame, col * TILE_SIZE + jx, py + jy);
+              propsRt.batchDrawFrame(plantsKey, bushFrame, col * TILE_SIZE + jx, py + jy, 1, foliageTint);
             }
           } else {
             propsRt.batchDrawFrame(isOuterBorder ? biome.borderKey : biome.treeKey, undefined, col * TILE_SIZE, py);

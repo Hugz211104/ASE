@@ -43,12 +43,14 @@ export class HavenfallV2PreviewScene extends Phaser.Scene {
   }
 
   create(): void {
-    this.map = generateWorldMap('TOWN', 1);
+    const search = typeof window !== 'undefined' ? window.location.search : '';
+    const floor = search.includes('preview=ironhaven') ? 8 : search.includes('preview=timberbrook') ? 4 : 1;
+    this.map = generateWorldMap('TOWN', floor);
     const worldW = this.map.cols * TILE_SIZE;
     const worldH = this.map.rows * TILE_SIZE;
 
     this.rendered = renderWorld(this, this.map);
-    this.spawnNpcAndPortalVisuals();
+    if (floor === 1) this.spawnNpcAndPortalVisuals();
 
     this.ambientVfx = new AmbientVfxManager(this);
     this.timeOverlay = this.add
@@ -56,7 +58,9 @@ export class HavenfallV2PreviewScene extends Phaser.Scene {
       .setDepth(DEPTH.vfx + 4);
 
     this.buildCollisionOverlay();
-    this.buildDistrictLabels();
+    if (!this.map.mapId.startsWith('timberbrook_') && !this.map.mapId.startsWith('ironhaven_citadel_')) {
+      this.buildDistrictLabels();
+    }
     this.buildSpriteGallery();
     this.applyModeVisibility();
     this.applyEnvironment();
@@ -241,7 +245,11 @@ export class HavenfallV2PreviewScene extends Phaser.Scene {
     };
 
     const title = document.createElement('span');
-    title.textContent = 'HAVENFALL V2 (REAL PIXEL ART)';
+    title.textContent = this.map.mapId.startsWith('ironhaven_citadel_')
+      ? 'IRONHAVEN CITADEL PREVIEW'
+      : this.map.mapId.startsWith('timberbrook_')
+        ? 'TIMBERBROOK VILLAGE PREVIEW'
+        : 'HAVENFALL V2 (REAL PIXEL ART)';
     title.style.cssText = 'color:#facc15;font-weight:bold;align-self:center;margin-right:4px;';
     bar.appendChild(title);
 

@@ -151,7 +151,7 @@ export class HealingFountain implements WorldInteractable {
     });
 
     const label = scene.add
-      .text(this.x, this.y + 26, t('npc.fountain'), {
+      .text(this.x, this.y - 36, t('npc.fountain'), {
         fontFamily: UI_FONT,
         fontSize: '8px',
         fontStyle: 'bold',

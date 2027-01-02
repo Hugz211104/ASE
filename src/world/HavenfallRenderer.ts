@@ -260,12 +260,91 @@ function renderDistrictBuildings(scene: Phaser.Scene, out: Phaser.GameObjects.Ga
   placePixelSprite(scene, 8.5 * TILE_SIZE, 19.0 * TILE_SIZE, H, 'stone_well', computeYDepth(19.0 * TILE_SIZE, TOWN_WORLD_H), 1, out);
 }
 
+function ensurePlazaMedallionTexture(scene: Phaser.Scene): string {
+  const key = '__hf_plaza_medallion';
+  if (scene.textures.exists(key)) return key;
+  const size = 192;
+  const c = document.createElement('canvas');
+  c.width = size;
+  c.height = size;
+  const ctx = c.getContext('2d');
+  if (!ctx) return key;
+  ctx.imageSmoothingEnabled = false;
+  const cx = size / 2;
+  const cy = size / 2;
+
+  // Outer carved slate mosaic ring + subtle moss flecks
+  ctx.fillStyle = '#334155';
+  ctx.beginPath();
+  ctx.arc(cx, cy, 86, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#526072';
+  ctx.beginPath();
+  ctx.arc(cx, cy, 80, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Warm sandstone compass band
+  ctx.fillStyle = '#7c6a52';
+  ctx.beginPath();
+  ctx.arc(cx, cy, 68, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#475569';
+  ctx.beginPath();
+  ctx.arc(cx, cy, 60, 0, Math.PI * 2);
+  ctx.fill();
+
+  // 8-point radial brass/sandstone inlay lines
+  ctx.strokeStyle = '#a8906e';
+  ctx.lineWidth = 4;
+  for (let i = 0; i < 8; i += 1) {
+    const a = (i * Math.PI) / 4;
+    ctx.beginPath();
+    ctx.moveTo(cx + Math.cos(a) * 32, cy + Math.sin(a) * 32);
+    ctx.lineTo(cx + Math.cos(a) * 78, cy + Math.sin(a) * 78);
+    ctx.stroke();
+  }
+
+  // Inner bright stone court framing the healing fountain
+  ctx.fillStyle = '#64748b';
+  ctx.beginPath();
+  ctx.arc(cx, cy, 46, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#8291a3';
+  ctx.beginPath();
+  ctx.arc(cx, cy, 40, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(203, 213, 225, 0.35)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 64, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Tiny moss specks nestled into outer mosaic ring
+  ctx.fillStyle = 'rgba(71, 138, 70, 0.55)';
+  for (const [mx, my] of [[-58, -54], [62, -48], [-64, 46], [56, 58]]) {
+    ctx.fillRect(cx + mx, cy + my, 6, 4);
+    ctx.fillRect(cx + mx + 4, cy + my + 2, 4, 4);
+  }
+
+  const tex = scene.textures.addCanvas(key, c);
+  tex?.setFilter(Phaser.Textures.FilterMode.NEAREST);
+  return key;
+}
+
 function renderMarketStallsAndPlaza(scene: Phaser.Scene, out: Phaser.GameObjects.GameObject[]): void {
-  // A. Central Plaza — real Hyptosis stone fountain & flanking statue with shadows
+  // A. Central Plaza — handcrafted compass mosaic medallion + Hyptosis stone fountain & flanking statue
   const f = WORLD_CONFIG.town.fountain;
+  const fx = Math.round((f.tx + 0.5) * TILE_SIZE);
   const fy = (f.ty + 1.0) * TILE_SIZE;
-  addContactShadow(scene, (f.tx + 0.5) * TILE_SIZE, fy - 4, 58, 18, out);
-  placePixelSprite(scene, (f.tx + 0.5) * TILE_SIZE, fy, H, 'fountain', computeYDepth(fy, TOWN_WORLD_H), 1, out);
+  const medKey = ensurePlazaMedallionTexture(scene);
+  const medallion = scene.add
+    .image(fx, Math.round((f.ty + 0.5) * TILE_SIZE), medKey)
+    .setDisplaySize(144, 144)
+    .setAlpha(0.56)
+    .setDepth(DEPTH.floor + 0.72);
+  out.push(medallion);
+  addContactShadow(scene, fx, fy - 4, 58, 18, out);
+  placePixelSprite(scene, fx, fy, H, 'fountain', computeYDepth(fy, TOWN_WORLD_H), 1, out);
   addContactShadow(scene, 17.5 * TILE_SIZE, 9.0 * TILE_SIZE - 2, 26, 10, out);
   placePixelSprite(scene, 17.5 * TILE_SIZE, 9.0 * TILE_SIZE, H, 'statue', computeYDepth(9.0 * TILE_SIZE, TOWN_WORLD_H), 1, out);
 

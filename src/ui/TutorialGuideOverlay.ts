@@ -70,7 +70,7 @@ export class TutorialGuideOverlay {
               ⌨ ${isVi ? 'BẢNG PHÍM TẮT' : 'KEYBOARD'}
             </button>
           </div>
-          <button class="as-close-btn" data-act="close" title="ESC"></button>
+          <button class="as-close-x" data-act="close" title="ESC" aria-label="Close"></button>
         </div>
         ${bodyHtml}
       </div>

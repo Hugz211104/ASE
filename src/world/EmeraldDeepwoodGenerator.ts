@@ -55,7 +55,22 @@ export function generateEmeraldDeepwoodMap(floor = 1, customSeed = 6001): WorldM
     carveCircle(tiles, cx, cy, 2.5, WorldTileKind.Grass, borderTiles);
   }
 
-  // 3. Carve all 3 Reconnecting Exploration Routes (wide 4-5 tile grassy corridors + continuous dirt trail)
+  // 3. Carve all 3 Reconnecting Exploration Routes in TWO passes so Grass never erases earlier Dirt trails!
+  // Pass A: wide grassy corridors (4-5 tiles) for open sightlines & room to maneuver
+  for (const route of DEEPWOOD_ROUTES) {
+    for (let i = 0; i < route.waypoints.length - 1; i += 1) {
+      const a = route.waypoints[i];
+      const b = route.waypoints[i + 1];
+      carveLine(tiles, a.x, a.y, b.x, b.y, 2, WorldTileKind.Grass, borderTiles);
+    }
+  }
+  carveLine(tiles, 18, 43, 28, 43, 2, WorldTileKind.Grass, borderTiles);
+
+  // Crystal Creek open valley + Stone Bridge grass apron (before dirt pass so road connects seamlessly!)
+  const ck = DEEPWOOD_CREEK_BOUNDS;
+  carveRect(tiles, ck.x1 - 3, ck.y1 - 2, ck.x2 + 4, ck.y2 + 2, WorldTileKind.Grass);
+
+  // Pass B: continuous organic dirt trails carved strictly AFTER all grass clearings
   let seed = (customSeed || 6001) >>> 0;
   const nextRand = (): number => {
     seed = (seed * 1664525 + 1013904223) >>> 0;
@@ -64,24 +79,21 @@ export function generateEmeraldDeepwoodMap(floor = 1, customSeed = 6001): WorldM
   const jitter = (): number => Math.floor(nextRand() * 3) - 1;
 
   for (const route of DEEPWOOD_ROUTES) {
+    const hw = 1;
     for (let i = 0; i < route.waypoints.length - 1; i += 1) {
       const a = route.waypoints[i];
       const b = route.waypoints[i + 1];
-      carveLine(tiles, a.x, a.y, b.x, b.y, 2, WorldTileKind.Grass, borderTiles);
       const midX = Math.max(borderTiles + 1, Math.min(cols - borderTiles - 2, Math.round((a.x + b.x) / 2) + jitter()));
       const midY = Math.max(borderTiles + 1, Math.min(rows - borderTiles - 2, Math.round((a.y + b.y) / 2) + jitter()));
-      carveLine(tiles, a.x, a.y, midX, midY, 0, WorldTileKind.Dirt, borderTiles);
-      carveLine(tiles, midX, midY, b.x, b.y, 0, WorldTileKind.Dirt, borderTiles);
+      carveLine(tiles, a.x, a.y, midX, midY, hw, WorldTileKind.Dirt, borderTiles);
+      carveLine(tiles, midX, midY, b.x, b.y, hw, WorldTileKind.Dirt, borderTiles);
     }
   }
 
   // Extra cross-connection between Abandoned Camp & Green Meadow for open exploration
-  carveLine(tiles, 18, 43, 28, 43, 2, WorldTileKind.Grass, borderTiles);
-  carveLine(tiles, 18, 43, 28, 43, 0, WorldTileKind.Dirt, borderTiles);
+  carveLine(tiles, 18, 43, 28, 43, 1, WorldTileKind.Dirt, borderTiles);
 
-  // Crystal Creek open valley + Stone Bridge walkway + flush east/west dirt approaches (y: 35..37)
-  const ck = DEEPWOOD_CREEK_BOUNDS;
-  carveRect(tiles, ck.x1 - 3, ck.y1 - 2, ck.x2 + 4, ck.y2 + 2, WorldTileKind.Grass);
+  // Flush east/west dirt approaches connecting cleanly into the Crystal Creek stone bridge (y: 35..37)
   carveLine(tiles, ck.x1 - 6, ck.bridgeY1 + 1, ck.x1, ck.bridgeY1 + 1, 1, WorldTileKind.Dirt, borderTiles);
   carveLine(tiles, ck.x2, ck.bridgeY1 + 1, ck.x2 + 6, ck.bridgeY1 + 1, 1, WorldTileKind.Dirt, borderTiles);
   carveRect(tiles, ck.x1 - 1, ck.bridgeY1, ck.x2 + 1, ck.bridgeY2, WorldTileKind.Stone);

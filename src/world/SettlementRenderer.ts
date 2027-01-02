@@ -3,9 +3,14 @@ import { WAVE4_ASSET_KEYS } from '../assets/Wave4SettlementManifest';
 import { HAVENFALL_ATLAS_KEYS } from '../assets/Wave2HavenfallManifest';
 import { computeYDepth, DEPTH, TILE_SIZE, WorldTileKind } from '../config/constants';
 import { renderHavenfallLifePass } from './HavenfallLifePass';
-import { updateHavenfallLighting } from './HavenfallRenderer';
+import { ensureLampGlowTexture, LAMP_GLOW_KEY, updateHavenfallLighting } from './HavenfallRenderer';
 import { isScenicRiverTile } from './OverworldScenicGenerator';
+import { ensureSettlementTextures, SETTLEMENT_TEX_KEYS } from './SettlementTextures';
 import type { WorldMapData } from './WorldMapGenerator';
+
+const H = HAVENFALL_ATLAS_KEYS.hyptosis;
+const P = HAVENFALL_ATLAS_KEYS.cainosPlants;
+const A = HAVENFALL_ATLAS_KEYS.ansimuz;
 
 function placeScaledBuilding(
   scene: Phaser.Scene,
@@ -28,30 +33,71 @@ function placeScaledBuilding(
   out.push(shadow, img);
 }
 
+function placeAtlasProp(
+  scene: Phaser.Scene,
+  tx: number,
+  ty: number,
+  key: string,
+  frame: string,
+  worldH: number,
+  scale: 1 | 2,
+  out: Phaser.GameObjects.GameObject[],
+  bias = 0,
+): void {
+  if (!scene.textures.exists(key) || !scene.textures.get(key).has(frame)) return;
+  const y = Math.round((ty + 1) * TILE_SIZE);
+  const img = scene.add
+    .image(Math.round((tx + 0.5) * TILE_SIZE), y, key, frame)
+    .setOrigin(0.5, 1)
+    .setScale(scale)
+    .setDepth(computeYDepth(y, worldH, bias));
+  out.push(img);
+}
+
+function addWarmGlow(
+  scene: Phaser.Scene,
+  x: number,
+  y: number,
+  size: number,
+  color: number,
+  nightAlpha: number,
+  dayAlpha: number,
+  out: Phaser.GameObjects.GameObject[],
+): void {
+  ensureLampGlowTexture(scene);
+  const glow = scene.add
+    .image(Math.round(x), Math.round(y), LAMP_GLOW_KEY)
+    .setDisplaySize(size, size)
+    .setTint(color)
+    .setAlpha(dayAlpha)
+    .setBlendMode(Phaser.BlendModes.ADD)
+    .setDepth(DEPTH.vfx + 6);
+  glow.setData('hfGlowNightAlpha', nightAlpha);
+  glow.setData('hfGlowDayAlpha', dayAlpha);
+  out.push(glow);
+}
+
 /**
- * Village 2: Timberbrook — Rustic Wooden-Palisade Woodland Village (completely distinct from Havenfall!).
- * Features log palisade fence perimeter, Tiny Swords warm yellow timber cottages, ranger lodge,
- * wooden watchtower, plowed garden beds, and a central campfire square.
+ * Village 2: Timberbrook — Rustic Wooden-Palisade Woodland Village (distinct from Havenfall!).
+ * Features pixel-art sharpened log palisades, glowing entrance gate lanterns, warm yellow
+ * timber cottages, ranger lodge, plowed crop beds, perimeter oaks/pines, and central campfire.
  */
 export function renderTimberbrookVillage(
   scene: Phaser.Scene,
   map: WorldMapData,
   out: Phaser.GameObjects.GameObject[],
 ): void {
+  ensureSettlementTextures(scene);
   const worldH = map.rows * TILE_SIZE;
   const K = WAVE4_ASSET_KEYS;
 
-  // Wooden log palisade perimeter (clear of North & South road gates x=14..16)
-  const fence = scene.add.graphics().setDepth(DEPTH.wall + 0.4);
+  // Crisp pixel-art log palisade perimeter (clear of North & South road gates x=13..17)
   const drawPalisade = (tx: number, ty: number): void => {
-    const px = tx * TILE_SIZE;
-    const py = ty * TILE_SIZE;
-    fence.fillStyle(0x451a03, 1).fillRect(px + 2, py + 4, 28, 24);
-    for (let i = 3; i < 28; i += 7) {
-      fence.fillStyle(0x78350f, 1).fillRect(px + i, py + 2, 5, 26);
-      fence.fillStyle(0xb45309, 1).fillRect(px + i + 1, py + 3, 2, 22);
-    }
-    fence.fillStyle(0x92400e, 1).fillRect(px + 1, py + 12, 30, 4);
+    const img = scene.add
+      .image(tx * TILE_SIZE, ty * TILE_SIZE, SETTLEMENT_TEX_KEYS.palisade)
+      .setOrigin(0, 0)
+      .setDepth(DEPTH.wall + 0.4);
+    out.push(img);
   };
   for (let x = 0; x < map.cols; x += 1) {
     if (x >= 13 && x <= 17) continue;
@@ -62,7 +108,12 @@ export function renderTimberbrookVillage(
     drawPalisade(0, y);
     drawPalisade(map.cols - 1, y);
   }
-  out.push(fence);
+
+  // Timber gate entrance lanterns tucked cleanly INSIDE North & South roads
+  for (const [lx, ly] of [[12.6, 2.8], [17.4, 2.8], [12.6, map.rows - 1.6], [17.4, map.rows - 1.6]]) {
+    placeAtlasProp(scene, lx, ly, H, 'street_lamp', worldH, 1, out);
+    addWarmGlow(scene, (lx + 0.5) * TILE_SIZE, (ly - 1.0) * TILE_SIZE, 74, 0xfbbf24, 0.46, 0.08, out);
+  }
 
   // Rustic Tiny Swords Yellow Timber Buildings
   placeScaledBuilding(scene, 5.5 * TILE_SIZE, 6.2 * TILE_SIZE, K.yellowHouse1, 0.72, worldH, out);
@@ -73,23 +124,35 @@ export function renderTimberbrookVillage(
   placeScaledBuilding(scene, 11.8 * TILE_SIZE, 4.5 * TILE_SIZE, K.yellowTower, 0.56, worldH, out);
   placeScaledBuilding(scene, 18.2 * TILE_SIZE, 4.5 * TILE_SIZE, K.yellowTower, 0.56, worldH, out);
 
-  // Plowed wooden farm garden plots in SW & SE yards
-  const farm = scene.add.graphics().setDepth(DEPTH.floor + 1.1);
+  // Crisp pixel-art plowed farm garden plots with wheat & green sprouts
   for (const [fx, fy] of [[8, 17], [19, 17]]) {
-    const px = fx * TILE_SIZE;
-    const py = fy * TILE_SIZE;
-    farm.fillStyle(0x5c3a21, 0.95).fillRect(px, py, 96, 64);
-    farm.lineStyle(2, 0x78350f, 1).strokeRect(px, py, 96, 64);
-    for (let r = 8; r < 58; r += 12) {
-      farm.fillStyle(0x3f2412, 1).fillRect(px + 6, py + r, 84, 5);
-      for (let c = 12; c < 84; c += 14) {
-        farm.fillStyle(0x4ade80, 1).fillCircle(px + c, py + r, 3);
-      }
-    }
+    const plot = scene.add
+      .image(fx * TILE_SIZE, fy * TILE_SIZE, SETTLEMENT_TEX_KEYS.farmBed)
+      .setOrigin(0, 0)
+      .setDepth(DEPTH.floor + 1.1);
+    out.push(plot);
   }
-  out.push(farm);
 
-  // Central crackling village campfire ring
+  // Woodland perimeter oaks, pines & bushes breaking up open grass edges
+  for (const [ox, oy, fr] of [[1.5, 4.2, 'oak_large_1'], [28.0, 4.5, 'oak_large_2'], [1.8, 21.8, 'oak_med_3'], [27.8, 21.8, 'oak_large_1']] as const) {
+    placeAtlasProp(scene, ox, oy, P, fr, worldH, 1, out, 0.25);
+  }
+  for (const [px, py] of [[9.2, 16.0], [20.6, 16.0]]) {
+    placeAtlasProp(scene, px, py, A, 'pine_single', worldH, 2, out, 0.15);
+  }
+  for (const [bx, by, fr] of [[8.5, 20.4, 'bush_1'], [20.8, 20.4, 'bush_2'], [2.5, 9.2, 'bush_3'], [26.8, 12.2, 'bush_2']] as const) {
+    placeAtlasProp(scene, bx, by, P, fr, worldH, 1, out);
+  }
+
+  // Cozy village gathering props around the central campfire square
+  placeAtlasProp(scene, 12.8, 11.4, H, 'bench', worldH, 1, out);
+  placeAtlasProp(scene, 17.2, 11.4, H, 'bench', worldH, 1, out);
+  placeAtlasProp(scene, 11.6, 13.8, H, 'barrel', worldH, 1, out);
+  placeAtlasProp(scene, 18.6, 13.8, H, 'crate_single', worldH, 1, out);
+  placeAtlasProp(scene, 21.8, 7.6, H, 'apple_bin', worldH, 1, out);
+  placeAtlasProp(scene, 7.8, 7.6, H, 'crate_single', worldH, 1, out);
+
+  // Central crackling village campfire ring with warm flickering halo
   const cx = Math.round(15.5 * TILE_SIZE);
   const cy = Math.round(12.5 * TILE_SIZE);
   const firePit = scene.add.graphics().setDepth(DEPTH.landmark);
@@ -97,6 +160,7 @@ export function renderTimberbrookVillage(
   firePit.fillStyle(0x1e293b, 1).fillCircle(cx, cy, 13);
   firePit.fillStyle(0x78350f, 1).fillRect(cx - 10, cy - 2, 20, 4).fillRect(cx - 2, cy - 10, 4, 20);
   out.push(firePit);
+  addWarmGlow(scene, cx, cy - 4, 148, 0xf97316, 0.56, 0.16, out);
   if (scene.textures.exists('vfx_pixel_fire') && scene.anims.exists('vfx_pixel_fire')) {
     const fire = scene.add.sprite(cx, cy - 4, 'vfx_pixel_fire').setDepth(DEPTH.landmark + 2).setBlendMode(Phaser.BlendModes.ADD);
     fire.play('vfx_pixel_fire');
@@ -108,26 +172,26 @@ export function renderTimberbrookVillage(
 }
 
 /**
- * Grand City: Ironhaven Citadel — Royal Stone Metropolis (38x30, significantly larger than villages!).
- * Features Tiny Swords Royal Blue Castle Keep, Grand Cathedral, Royal Barracks, 4 Watchtowers,
- * royal townhouses, twin market wings, and grand boulevard.
+ * Grand City: Ironhaven Citadel — Royal Stone Metropolis (38x30, distinct from villages!).
+ * Features pixel-art coursed ashlar battlements, woven royal blue-gold carpet runner,
+ * Royal Castle Keep, Grand Cathedral, Barracks, 4 Watchtowers, market stalls & street lamps.
  */
 export function renderIronhavenCitadel(
   scene: Phaser.Scene,
   map: WorldMapData,
   out: Phaser.GameObjects.GameObject[],
 ): void {
+  ensureSettlementTextures(scene);
   const worldH = map.rows * TILE_SIZE;
   const K = WAVE4_ASSET_KEYS;
 
-  // Grand fortified dark-slate royal city walls
-  const walls = scene.add.graphics().setDepth(DEPTH.wall + 0.4);
+  // Crisp pixel-art royal ashlar battlement walls
   const drawCityWall = (tx: number, ty: number): void => {
-    const px = tx * TILE_SIZE;
-    const py = ty * TILE_SIZE;
-    walls.fillStyle(0x334155, 1).fillRect(px, py, 32, 32);
-    walls.fillStyle(0x64748b, 1).fillRect(px + 2, py + 2, 28, 12);
-    walls.lineStyle(1, 0x1e293b, 1).strokeRect(px, py, 32, 32);
+    const img = scene.add
+      .image(tx * TILE_SIZE, ty * TILE_SIZE, SETTLEMENT_TEX_KEYS.royalWall)
+      .setOrigin(0, 0)
+      .setDepth(DEPTH.wall + 0.4);
+    out.push(img);
   };
   for (let x = 0; x < map.cols; x += 1) {
     drawCityWall(x, 0);
@@ -137,7 +201,17 @@ export function renderIronhavenCitadel(
     drawCityWall(0, y);
     drawCityWall(map.cols - 1, y);
   }
-  out.push(walls);
+
+  // Woven royal blue-and-gold boulevard carpet runner leading up to the Royal Citadel Keep
+  for (let ry = 9; ry <= 26; ry += 1) {
+    if (ry >= 14 && ry <= 16) continue;
+    const carpet = scene.add
+      .image(19 * TILE_SIZE, ry * TILE_SIZE, SETTLEMENT_TEX_KEYS.royalCarpet)
+      .setOrigin(0.5, 0)
+      .setAlpha(0.92)
+      .setDepth(DEPTH.floor + 0.8);
+    out.push(carpet);
+  }
 
   // Grand Royal Citadel Keep dominating the north plaza
   placeScaledBuilding(scene, 19.0 * TILE_SIZE, 8.2 * TILE_SIZE, K.blueCastle, 0.85, worldH, out);
@@ -155,23 +229,47 @@ export function renderIronhavenCitadel(
   placeScaledBuilding(scene, 31.5 * TILE_SIZE, 18.0 * TILE_SIZE, K.blueHouse2, 0.74, worldH, out);
   placeScaledBuilding(scene, 31.5 * TILE_SIZE, 24.5 * TILE_SIZE, K.blueHouse1, 0.74, worldH, out);
 
+  // Royal Castle courtyard trees & flanking greenery grounding the Cathedral, Barracks & outer lawns
+  for (const [ox, oy, fr] of [
+    [2.5, 4.5, 'oak_large_1'], [35.5, 4.5, 'oak_large_2'],
+    [2.5, 13.5, 'oak_med_3'], [35.5, 13.5, 'oak_med_3'],
+    [2.5, 27.2, 'oak_large_2'], [35.5, 27.2, 'oak_large_1'],
+  ] as const) {
+    placeAtlasProp(scene, ox, oy, P, fr, worldH, 1, out, 0.25);
+  }
+  for (const [px, py] of [[11.0, 2.8], [26.8, 2.8], [10.0, 27.4], [27.8, 27.4]]) {
+    placeAtlasProp(scene, px, py, A, 'pine_single', worldH, 2, out, 0.15);
+  }
+  placeAtlasProp(scene, 15.2, 15.2, H, 'bench', worldH, 1, out);
+  placeAtlasProp(scene, 21.8, 15.2, H, 'bench', worldH, 1, out);
+
+  // Central royal plaza fountain framed by manicured bushes
+  placeAtlasProp(scene, 18.5, 14.6, H, 'fountain', worldH, 1, out);
+  for (const [bx, by, fr] of [[12.5, 11.4, 'bush_2'], [24.5, 11.4, 'bush_2'], [12.5, 18.6, 'bush_1'], [24.5, 18.6, 'bush_1']] as const) {
+    placeAtlasProp(scene, bx, by, P, fr, worldH, 1, out);
+  }
+
+  // Grand boulevard iron street lamps with warm night glows
+  for (const [lx, ly] of [[16.2, 17.5], [21.8, 17.5], [16.2, 24.0], [21.8, 24.0]]) {
+    placeAtlasProp(scene, lx, ly, H, 'street_lamp', worldH, 1, out);
+    addWarmGlow(scene, (lx + 0.5) * TILE_SIZE, (ly - 1.2) * TILE_SIZE, 86, 0xfbbf24, 0.42, 0.04, out);
+  }
+
+  // Bustling merchant market wing stalls flanking the grand south avenue
+  for (const [sx, sy] of [[12.0, 21.8], [26.0, 21.8]] as const) {
+    placeAtlasProp(scene, sx, sy, H, 'market_stall', worldH, 1, out);
+    placeAtlasProp(scene, sx + (sx < 19 ? -1.4 : 1.4), sy, H, 'barrel', worldH, 1, out);
+    placeAtlasProp(scene, sx + (sx < 19 ? 1.5 : -1.5), sy, H, 'gold_bin', worldH, 1, out);
+  }
+
   // Royal Banner flags along the grand central boulevard
-  const H = HAVENFALL_ATLAS_KEYS.hyptosis;
-  if (scene.textures.exists(H)) {
-    for (const [bx, by, fr] of [
-      [16.2, 12.5, 'banner_blue'],
-      [21.8, 12.5, 'banner_blue'],
-      [16.2, 20.5, 'banner_red'],
-      [21.8, 20.5, 'banner_red'],
-    ] as const) {
-      if (scene.textures.get(H).has(fr)) {
-        const b = scene.add
-          .image(Math.round(bx * TILE_SIZE), Math.round(by * TILE_SIZE), H, fr)
-          .setOrigin(0.5, 1)
-          .setDepth(computeYDepth(by * TILE_SIZE, worldH));
-        out.push(b);
-      }
-    }
+  for (const [bx, by, fr] of [
+    [16.2, 12.5, 'banner_blue'],
+    [21.8, 12.5, 'banner_blue'],
+    [16.2, 20.5, 'banner_red'],
+    [21.8, 20.5, 'banner_red'],
+  ] as const) {
+    placeAtlasProp(scene, bx, by, H, fr, worldH, 1, out);
   }
 }
 

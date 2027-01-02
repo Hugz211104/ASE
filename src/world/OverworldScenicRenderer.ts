@@ -4,6 +4,7 @@ import { GENSHIN_VFX_KEYS } from '../assets/GenshinVfxManifest';
 import { HAVENFALL_ATLAS_KEYS } from '../assets/Wave2HavenfallManifest';
 import { WAVE4_ASSET_KEYS } from '../assets/Wave4SettlementManifest';
 import { getScenicPaletteForFloor, isScenicRiverTile, riverCenterRowAt } from './OverworldScenicGenerator';
+import { ensureSoftSunbeamTexture, SOFT_SUNBEAM_KEY } from './SoftLightTextures';
 import type { WorldMapData } from './WorldMapGenerator';
 
 function drawArcaneMagicCircle(
@@ -286,20 +287,24 @@ export function renderScenicOverworld(
     }
   }
 
-  // 9. Diagonal Anime Sunlight God-Rays cutting across the sanctuaries!
+  // 9. Soft feathered diagonal sunlight shafts (zero hard rectangular edges!)
+  ensureSoftSunbeamTexture(scene);
   const raySpots: ReadonlyArray<readonly [number, number]> = [
     [32, 18], [16, 17], [49, 17], [32, 45], [16, 46], [49, 46],
   ];
   for (let i = 0; i < raySpots.length; i += 1) {
     const [rx, ry] = raySpots[i];
     const ray = scene.add
-      .rectangle((rx + 0.5) * TILE_SIZE, (ry + 0.5) * TILE_SIZE - 40, 42, 220, palette.godRayColor, 0.065)
+      .image((rx + 0.5) * TILE_SIZE, (ry + 0.5) * TILE_SIZE - 40, SOFT_SUNBEAM_KEY)
+      .setDisplaySize(112, 260)
+      .setTint(palette.godRayColor)
       .setAngle(24)
+      .setAlpha(0.18)
       .setDepth(DEPTH.vfx + 0.6)
       .setBlendMode(Phaser.BlendModes.ADD);
     scene.tweens.add({
       targets: ray,
-      alpha: { from: 0.035, to: 0.095 },
+      alpha: { from: 0.1, to: 0.25 },
       duration: 2800 + i * 350,
       yoyo: true,
       repeat: -1,
