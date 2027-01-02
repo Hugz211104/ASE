@@ -165,6 +165,7 @@ export class EmeraldDeepwoodPreviewScene extends Phaser.Scene {
         this.showLabels = !this.showLabels;
         for (const l of this.labelGroup) (l as Phaser.GameObjects.Text).setVisible(this.showLabels);
       }, 'toggle-labels'),
+      mkBtn('← ALL 6 SCENIC', () => this.scene.start('ScenicRegionsPreviewScene'), 'back-scenic'),
       mkBtn('EXIT TITLE', () => this.scene.start(SCENE_KEYS.title), 'exit-title'),
     );
 

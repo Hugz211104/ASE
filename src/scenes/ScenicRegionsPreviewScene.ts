@@ -105,8 +105,12 @@ export class ScenicRegionsPreviewScene extends Phaser.Scene {
   }
 
   init(data?: { regionId?: ScenicRegionKey; returnToGame?: boolean }): void {
+    const params = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
+    const qpRegion = params?.get('region') as ScenicRegionKey | null;
     if (data?.regionId && REGION_LIST.some((r) => r.id === data.regionId)) {
       this.activeId = data.regionId;
+    } else if (qpRegion && REGION_LIST.some((r) => r.id === qpRegion)) {
+      this.activeId = qpRegion;
     }
     this.returnToGame = Boolean(data?.returnToGame);
   }
@@ -234,6 +238,19 @@ export class ScenicRegionsPreviewScene extends Phaser.Scene {
     this.moodOverlay?.setFillStyle(cfg.color, cfg.alpha);
     for (const g of this.rendered?.glowObjects ?? []) {
       const img = g as Phaser.GameObjects.Image;
+      const dayKey = img.getData?.('hfDayKey');
+      const nightKey = img.getData?.('hfNightKey');
+      if (typeof dayKey === 'string' && typeof nightKey === 'string') {
+        const useNight = this.mood === 'twilight' || this.mood === 'night';
+        const target = useNight ? nightKey : dayKey;
+        if (img.texture?.key !== target && this.textures.exists(target)) img.setTexture(target);
+        continue;
+      }
+      const sunsetA = img.getData('scSunsetAlpha');
+      if (typeof sunsetA === 'number') {
+        img.setAlpha(this.mood === 'sunset' ? sunsetA : 0);
+        continue;
+      }
       const dayA = Number(img.getData('scDayAlpha') ?? 0.22);
       const nightA = Number(img.getData('scNightAlpha') ?? 0.56);
       img.setAlpha(dayA + (nightA - dayA) * cfg.glowFactor);

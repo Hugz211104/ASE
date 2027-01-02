@@ -6,6 +6,8 @@ import { WAVE4_ASSET_KEYS } from '../assets/Wave4SettlementManifest';
 import { computeYDepth, DEPTH, TILE_SIZE } from '../config/constants';
 import { DEEPWOOD_CREEK_BOUNDS } from '../config/emeraldDeepwoodLayout';
 import { ensureCreekBasinTexture, ensureUnifiedBridgeTexture } from './CrystalCreekTextures';
+import { SCENIC_ANIMS, SCENIC_EXT } from '../assets/ScenicTilesetManifest';
+import { spawnAnimatedWaterfall, spawnGlowingFireflies, spawnSwayingWildflowers } from './ScenicAtmosphere';
 import { ensureSoftSunbeamTexture, SOFT_SUNBEAM_KEY } from './SoftLightTextures';
 import type { WorldMapData } from './WorldMapGenerator';
 
@@ -13,7 +15,6 @@ const CP = DEEPWOOD_ATLAS_KEYS.cainosProps;
 const CS = DEEPWOOD_ATLAS_KEYS.cainosStruct;
 const CW = DEEPWOOD_ATLAS_KEYS.cainosWall;
 const ST = DEEPWOOD_ATLAS_KEYS.stealthixSpring;
-const H = HAVENFALL_ATLAS_KEYS.hyptosis;
 const A = HAVENFALL_ATLAS_KEYS.ansimuz;
 const P = HAVENFALL_ATLAS_KEYS.cainosPlants;
 const FIELD_WORLD_H = 64 * TILE_SIZE;
@@ -161,33 +162,43 @@ function renderCrystalCreek(scene: Phaser.Scene, out: Phaser.GameObjects.GameObj
   const basin = scene.add.image(centerX, centerY, basinKey).setDepth(DEPTH.floor + 2);
   out.push(basin);
 
-  // Real Hyptosis Waterfall cascading down the cliff face into the white foaming plunge pool
-  placeSprite(scene, ck.waterfallTx, ck.waterfallTy + 1.8, H, 'waterfall_tall', DEPTH.landmark + 2.4, 1, out);
-  placeSprite(scene, ck.waterfallTx + 1, ck.waterfallTy + 1.8, H, 'waterfall_tall', DEPTH.landmark + 2.4, 1, out);
-  // Soft additive mist halo fully covering the bottom corners where water meets the plunge pool
-  const mistFoam = scene.add
-    .ellipse(centerX, Math.round((ck.waterfallTy + 2.65) * TILE_SIZE), 98, 28, 0xe0f2fe, 0.78)
-    .setDepth(DEPTH.landmark + 3.2);
-  scene.tweens.add({
-    targets: mistFoam,
-    scaleX: 1.08,
-    alpha: 0.54,
-    duration: 900,
-    yoyo: true,
-    repeat: -1,
-    ease: 'Sine.InOut',
-  });
-  out.push(mistFoam);
-  if (scene.textures.exists('w1_env_ripples') && scene.anims.exists('w1_env_ripples')) {
-    const splash = scene.add
-      .sprite(Math.round((ck.waterfallTx + 1) * TILE_SIZE), Math.round((ck.waterfallTy + 2.15) * TILE_SIZE), 'w1_env_ripples')
-      .setAlpha(0.55)
-      .setTint(0xe0f2fe)
-      .setBlendMode(Phaser.BlendModes.ADD)
-      .setDepth(DEPTH.landmark + 4);
-    splash.play('w1_env_ripples');
-    out.push(splash);
+  // Animated 8-frame Heosphorus Waterfall cascading down the cliff face into the foaming plunge pool
+  spawnAnimatedWaterfall(
+    scene,
+    centerX,
+    Math.round((ck.waterfallTy + 0.55) * TILE_SIZE),
+    Math.round(2.45 * TILE_SIZE),
+    Math.round(2.4 * TILE_SIZE),
+    false,
+    out,
+    { tint: 0xcbefff, depth: DEPTH.landmark + 2.4 },
+  );
+  // Expanding water ripples & lotus pads floating gently across Crystal Creek
+  if (scene.textures.exists(SCENIC_EXT.waterRipple) && scene.anims.exists(SCENIC_ANIMS.waterRipple)) {
+    for (const [rx, ry] of [[centerX - 18, (ck.y1 + 5) * TILE_SIZE], [centerX + 20, (ck.y2 - 3) * TILE_SIZE]]) {
+      const rp = scene.add.sprite(rx, ry, SCENIC_EXT.waterRipple).setScale(1.4).setAlpha(0.55).setDepth(DEPTH.landmark + 1.2);
+      rp.play(SCENIC_ANIMS.waterRipple);
+      out.push(rp);
+    }
   }
+  if (scene.textures.exists(SCENIC_EXT.lilyLotus)) {
+    for (const [lx, ly] of [[centerX - 24, (ck.y1 + 7) * TILE_SIZE], [centerX + 24, (ck.y2 - 5) * TILE_SIZE]]) {
+      out.push(scene.add.image(lx, ly, SCENIC_EXT.lilyLotus).setScale(1.45).setDepth(DEPTH.landmark + 1.3));
+    }
+  }
+  spawnSwayingWildflowers(
+    scene,
+    [
+      [(ck.x1 - 1.4) * TILE_SIZE, (ck.y1 + 5) * TILE_SIZE],
+      [(ck.x2 + 1.6) * TILE_SIZE, (ck.y1 + 6) * TILE_SIZE],
+      [30 * TILE_SIZE, 42 * TILE_SIZE],
+      [37 * TILE_SIZE, 44 * TILE_SIZE],
+    ],
+    0xd9f99d,
+    1.6,
+    out,
+  );
+  spawnGlowingFireflies(scene, 10, 619, [0xbef264, 0x5eead4, 0xfef08a], out, []);
 
   // Unified single-span arched timber-and-stone bridge (replaces side-by-side double-railing bridges!)
   const bridgeKey = ensureUnifiedBridgeTexture(scene);
