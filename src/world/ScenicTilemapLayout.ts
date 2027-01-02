@@ -135,11 +135,11 @@ export function buildScenicGrid(id: ScenicRegionKey): ScenicCell[][] {
       setCell(g, x, 14, 'dirt');
       setCell(g, x, 15, 'dirt');
     }
-    // Central North-South Shrine Avenue crossing the Koi River via the Moon Bridge
+    // Central North-South Shrine Avenue crossing the Koi River via a wide snag-free Moon Bridge
     for (let y = 9; y <= 35; y += 1) {
-      for (const bx of [31, 32]) {
+      for (const bx of [30, 31, 32]) {
         if (g[y][bx] === 'water') setCell(g, bx, y, 'bridge');
-        else if (g[y][bx] !== 'stairs') setCell(g, bx, y, 'stone');
+        else if (bx >= 31 && g[y][bx] !== 'stairs') setCell(g, bx, y, 'stone');
       }
     }
     // Scenic Lotus Zen Pond in SE Blossom Garden
@@ -195,12 +195,16 @@ export function buildScenicGrid(id: ScenicRegionKey): ScenicCell[][] {
       setCell(g, x, py, 'dirt');
       setCell(g, x, py + 1, 'dirt');
     }
-    // Spur dirt roads linking Windmill & Farmstead stairs to main road
+    // Spur dirt roads linking Windmill, Farmstead & SW Shrine stairs to main road
     for (let y = 15; y <= 21; y += 1) {
       setCell(g, 15, y, 'dirt');
       setCell(g, 16, y, 'dirt');
       setCell(g, 46, y, 'dirt');
       setCell(g, 47, y, 'dirt');
+    }
+    for (let y = 21; y <= 36; y += 1) {
+      if (g[y][11] === 'grass' || g[y][11] === 'flower') setCell(g, 11, y, 'dirt');
+      if (g[y][12] === 'grass' || g[y][12] === 'flower') setCell(g, 12, y, 'dirt');
     }
     // Sunlit Spring Pond & Winding Brook across SE Meadow
     fillEllipse(g, 36, 30, 4.5, 2.8, 'water', 0.12);

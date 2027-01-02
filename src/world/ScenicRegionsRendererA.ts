@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { DEEPWOOD_ATLAS_KEYS } from '../assets/EmeraldDeepwoodManifest';
 import { SCENIC_ART, SCENIC_ATLAS } from '../assets/ScenicTilesetManifest';
+import { HAVENFALL_ATLAS_KEYS } from '../assets/Wave2HavenfallManifest';
 import { WAVE4_ASSET_KEYS } from '../assets/Wave4SettlementManifest';
 import { computeYDepth, DEPTH } from '../config/constants';
 import { LAMP_GLOW_KEY, ensureLampGlowTexture } from './HavenfallRenderer';
@@ -192,9 +193,9 @@ export function renderSakuraValley(scene: Phaser.Scene): ScenicRenderResult {
     }
   }
 
-  // Landmark 3 (NE Terrace): Riverside Tea Cottages & Warm Hearth
-  place(1588, 296, WAVE4_ASSET_KEYS.w5House1, 1.12, 0.25);
-  place(1760, 296, WAVE4_ASSET_KEYS.w5House2, 1.12, 0.25);
+  // Landmark 3 (NE Terrace): Riverside Tea Cottages (detailed timber cottages with windows & doors)
+  place(1588, 304, HAVENFALL_ATLAS_KEYS.hhCottageRedDay, 0.92, 0.25);
+  place(1760, 304, HAVENFALL_ATLAS_KEYS.hhInnDay, 0.85, 0.25);
   addScenicGlow(scene, 1588, 260, 150, 0xfbbf24, 0.2, 0.54, objects, glows);
   addScenicGlow(scene, 1760, 260, 150, 0xfbbf24, 0.2, 0.54, objects, glows);
 
