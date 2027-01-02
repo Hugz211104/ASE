@@ -25,7 +25,7 @@ export class TimeSkipModal {
   constructor(private readonly onClose: () => void) {
     this.root = document.createElement('div');
     this.root.style.cssText =
-      'position:fixed;inset:0;z-index:1210;display:none;align-items:center;justify-content:center;background:rgba(4,7,18,0.68);padding:16px;';
+      'position:fixed;inset:0;z-index:1210;display:none;align-items:center;justify-content:center;background:rgba(4,7,18,0.68);padding:16px;pointer-events:auto;touch-action:manipulation;';
     this.root.addEventListener('click', (e) => {
       if (e.target === this.root) this.onClose();
     });

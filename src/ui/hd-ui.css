@@ -782,9 +782,13 @@ html, body, #game-container, #ui-layer {
   letter-spacing: 0.7px;
   text-shadow: 1px 2px 0 #140c26;
   filter: drop-shadow(0 3px 0 rgba(10, 6, 20, 0.75));
-  pointer-events: none;
+  pointer-events: auto;
+  cursor: pointer;
   white-space: nowrap;
-  z-index: 24;
+  z-index: 28;
+}
+.as-world-clock:hover {
+  filter: drop-shadow(0 3px 0 rgba(10, 6, 20, 0.85)) brightness(1.16);
 }
 
 .as-event-bell-wrap {
