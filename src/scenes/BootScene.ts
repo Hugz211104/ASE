@@ -63,6 +63,30 @@ export class BootScene extends Phaser.Scene {
 
   preload(): void {
     this.failedKeys.clear();
+    const cx = this.scale.width / 2;
+    const cy = this.scale.height / 2;
+    const barW = Math.min(340, this.scale.width - 64);
+    const barBg = this.add.rectangle(cx, cy + 12, barW, 14, 0x1e1635).setStrokeStyle(2, 0xd97706);
+    const barFill = this.add.rectangle(cx - barW / 2 + 2, cy + 12, 4, 10, 0xfacc15).setOrigin(0, 0.5);
+    const label = this.add
+      .text(cx, cy - 16, 'AETHER SPIRE — ĐANG TẢI 0%', {
+        fontFamily: 'monospace',
+        fontSize: '14px',
+        fontStyle: 'bold',
+        color: '#fef08a',
+      })
+      .setOrigin(0.5);
+
+    this.load.on(Phaser.Loader.Events.PROGRESS, (value: number) => {
+      const pct = Math.round(value * 100);
+      barFill.width = Math.max(4, Math.round((barW - 4) * value));
+      label.setText(`AETHER SPIRE — ĐANG TẢI ${pct}%`);
+    });
+    this.load.once(Phaser.Loader.Events.COMPLETE, () => {
+      barBg.destroy();
+      barFill.destroy();
+      label.destroy();
+    });
     this.load.on(Phaser.Loader.Events.FILE_LOAD_ERROR, (file: Phaser.Loader.File) => {
       this.failedKeys.add(file.key);
     });
