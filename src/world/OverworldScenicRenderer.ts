@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { DEPTH, TILE_SIZE, WorldTileKind } from '../config/constants';
+import { GENSHIN_VFX_KEYS } from '../assets/GenshinVfxManifest';
 import { HAVENFALL_ATLAS_KEYS } from '../assets/Wave2HavenfallManifest';
 import { WAVE4_ASSET_KEYS } from '../assets/Wave4SettlementManifest';
 import { getScenicPaletteForFloor, isScenicRiverTile, riverCenterRowAt } from './OverworldScenicGenerator';
@@ -12,7 +13,20 @@ function drawArcaneMagicCircle(
   radius: number,
   color: number,
   out: Phaser.GameObjects.GameObject[],
+  sigilKey: string = GENSHIN_VFX_KEYS.sigil1,
 ): void {
+  if (scene.textures.exists(sigilKey) && scene.anims.exists(sigilKey)) {
+    const sp = scene.add
+      .sprite(cx, cy, sigilKey)
+      .setDisplaySize(radius * 2.15, radius * 2.15)
+      .setTint(color)
+      .setAlpha(0.86)
+      .setDepth(DEPTH.floor + 2.1)
+      .setBlendMode(Phaser.BlendModes.ADD);
+    sp.play(sigilKey);
+    out.push(sp);
+    return;
+  }
   const g = scene.add
     .graphics()
     .setPosition(cx, cy)
@@ -110,10 +124,10 @@ export function renderScenicOverworld(
   }
   out.push(waterG, bridgeG);
 
-  // 2. Rotating Arcane Magic Circles at the Grand North Sanctuary & NE Crystal Terrace
-  drawArcaneMagicCircle(scene, 32.5 * TILE_SIZE, 18.5 * TILE_SIZE, 74, palette.runeColor, out);
-  drawArcaneMagicCircle(scene, 49.5 * TILE_SIZE, 17.5 * TILE_SIZE, 54, palette.ambientGlowColor, out);
-  drawArcaneMagicCircle(scene, 32.5 * TILE_SIZE, 45.5 * TILE_SIZE, 46, palette.runeColor, out);
+  // 2. Animated Genshin-style Elemental Magic Circles at the Grand North Sanctuary, Crystal Terrace & South Plaza
+  drawArcaneMagicCircle(scene, 32.5 * TILE_SIZE, 18.5 * TILE_SIZE, 74, palette.runeColor, out, GENSHIN_VFX_KEYS.sigil1);
+  drawArcaneMagicCircle(scene, 49.5 * TILE_SIZE, 17.5 * TILE_SIZE, 54, palette.ambientGlowColor, out, GENSHIN_VFX_KEYS.sigil2);
+  drawArcaneMagicCircle(scene, 32.5 * TILE_SIZE, 45.5 * TILE_SIZE, 46, palette.runeColor, out, GENSHIN_VFX_KEYS.sigil6);
 
   // 3. Colossal Sacred World-Tree + Pulsing Spirit Aura (strictly on dry land!)
   if (scene.textures.exists(K.sacredWorldTree)) {

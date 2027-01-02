@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { DEEPWOOD_ATLAS_KEYS } from '../assets/EmeraldDeepwoodManifest';
+import { GENSHIN_VFX_KEYS } from '../assets/GenshinVfxManifest';
 import { HAVENFALL_ATLAS_KEYS } from '../assets/Wave2HavenfallManifest';
 import { WAVE4_ASSET_KEYS } from '../assets/Wave4SettlementManifest';
 import { computeYDepth, DEPTH, TILE_SIZE } from '../config/constants';
@@ -263,20 +264,32 @@ function renderDeepwoodFantasyMagic(scene: Phaser.Scene, out: Phaser.GameObjects
   const K = WAVE4_ASSET_KEYS;
   const ck = DEEPWOOD_CREEK_BOUNDS;
 
-  // 1. Glowing Rotating Arcane Circle beneath the Ancient Ruins Sanctuary (32, 16)
-  const circle = scene.add
-    .graphics()
-    .setPosition(32.5 * TILE_SIZE, 16.5 * TILE_SIZE)
-    .setDepth(DEPTH.floor + 2.1)
-    .setBlendMode(Phaser.BlendModes.ADD);
-  circle.lineStyle(2, 0x38bdf8, 0.52).strokeCircle(0, 0, 72);
-  circle.lineStyle(1.5, 0xfef08a, 0.42).strokeCircle(0, 0, 56);
-  for (let i = 0; i < 6; i += 1) {
-    const a = (i * Math.PI) / 3;
-    circle.fillStyle(0xbae6fd, 0.78).fillCircle(Math.cos(a) * 64, Math.sin(a) * 64, 2.5);
+  // 1. Animated Genshin-style Magic Circle beneath the Ancient Ruins Sanctuary (32, 16)
+  if (scene.textures.exists(GENSHIN_VFX_KEYS.sigil1) && scene.anims.exists(GENSHIN_VFX_KEYS.sigil1)) {
+    const sigil = scene.add
+      .sprite(32.5 * TILE_SIZE, 16.5 * TILE_SIZE, GENSHIN_VFX_KEYS.sigil1)
+      .setDisplaySize(160, 160)
+      .setTint(0x38bdf8)
+      .setAlpha(0.86)
+      .setDepth(DEPTH.floor + 2.1)
+      .setBlendMode(Phaser.BlendModes.ADD);
+    sigil.play(GENSHIN_VFX_KEYS.sigil1);
+    out.push(sigil);
+  } else {
+    const circle = scene.add
+      .graphics()
+      .setPosition(32.5 * TILE_SIZE, 16.5 * TILE_SIZE)
+      .setDepth(DEPTH.floor + 2.1)
+      .setBlendMode(Phaser.BlendModes.ADD);
+    circle.lineStyle(2, 0x38bdf8, 0.52).strokeCircle(0, 0, 72);
+    circle.lineStyle(1.5, 0xfef08a, 0.42).strokeCircle(0, 0, 56);
+    for (let i = 0; i < 6; i += 1) {
+      const a = (i * Math.PI) / 3;
+      circle.fillStyle(0xbae6fd, 0.78).fillCircle(Math.cos(a) * 64, Math.sin(a) * 64, 2.5);
+    }
+    scene.tweens.add({ targets: circle, angle: 360, duration: 30000, repeat: -1, ease: 'Linear' });
+    out.push(circle);
   }
-  scene.tweens.add({ targets: circle, angle: 360, duration: 30000, repeat: -1, ease: 'Linear' });
-  out.push(circle);
 
   // 2. Towering Aether Crystal Spires flanking Crystal Creek & Ancient Ruins
   if (scene.textures.exists(K.aetherCrystal)) {

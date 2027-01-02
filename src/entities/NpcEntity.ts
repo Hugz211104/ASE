@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { GENSHIN_VFX_KEYS } from '../assets/GenshinVfxManifest';
 import { WAVE4_ASSET_KEYS } from '../assets/Wave4SettlementManifest';
 import { HAVENFALL_ATLAS_KEYS } from '../assets/Wave2HavenfallManifest';
 import { computeYDepth, DEPTH, TEXTURE_KEYS, TILE_SIZE } from '../config/constants';
@@ -162,7 +163,18 @@ export class HealingFountain implements WorldInteractable {
       .setResolution(2)
       .setOrigin(0.5)
       .setDepth(DEPTH.popup);
-    // Visual stone fountain is rendered by HavenfallRenderer; keep soft water-rune ripple ring + label only.
+    // Visual stone fountain is rendered by HavenfallRenderer; add animated pixel healing seal + ripple ring.
+    if (scene.textures.exists(GENSHIN_VFX_KEYS.healingSeal) && scene.anims.exists(GENSHIN_VFX_KEYS.healingSeal)) {
+      const seal = scene.add
+        .sprite(this.x, this.y, GENSHIN_VFX_KEYS.healingSeal)
+        .setDisplaySize(this.radius * 1.4, this.radius * 1.4)
+        .setAlpha(0.62)
+        .setTint(0x67e8f9)
+        .setDepth(DEPTH.floor + 2.1)
+        .setBlendMode(Phaser.BlendModes.ADD);
+      seal.play(GENSHIN_VFX_KEYS.healingSeal);
+      this.objects.push(seal);
+    }
     this.objects.push(ring, label);
   }
 

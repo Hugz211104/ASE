@@ -3,6 +3,10 @@ import {
   preloadEmeraldDeepwoodAssets,
   registerEmeraldDeepwoodFrames,
 } from '../assets/EmeraldDeepwoodManifest';
+import {
+  preloadGenshinVfxAssets,
+  registerGenshinVfxAnims,
+} from '../assets/GenshinVfxManifest';
 import { preloadWave1Assets, registerWave1Animations } from '../assets/Wave1AssetManifest';
 import {
   preloadWave2HavenfallAssets,
@@ -101,6 +105,7 @@ export class BootScene extends Phaser.Scene {
     preloadWave4SettlementAssets(this);
     preloadWave4CombatAssets(this);
     preloadWave4ClassAssets(this);
+    preloadGenshinVfxAssets(this);
   }
 
   create(): void {
@@ -118,6 +123,7 @@ export class BootScene extends Phaser.Scene {
     registerWave4NearestFilters(this);
     registerWave4CombatFilters(this);
     registerWave4ClassFilters(this);
+    registerGenshinVfxAnims(this);
     registerItemTextureManager(this.textures);
 
     if (typeof window !== 'undefined') {
