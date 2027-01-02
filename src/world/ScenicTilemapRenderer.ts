@@ -147,9 +147,10 @@ export function renderScenicTilemap(
         } else {
           stampImg(scene, wx, wy, S, 'grass', DEPTH.floor, objects, { tint: theme.grassTint });
         }
-        // True 2.5D stone parapet rims framing north, west, and east edges of elevated plateaus
+        // True 2.5D stone parapet rims framing north, west, and east edges (leave open where a path enters!)
         if (cell === 'plateau') {
-          if (cellAt(grid, x, y - 1) !== 'plateau') {
+          const nCell = cellAt(grid, x, y - 1);
+          if (nCell !== 'plateau' && nCell !== 'dirt' && nCell !== 'stone' && nCell !== 'stairs') {
             stampImg(scene, wx, wy, CW, 'wall_top_edge', DEPTH.floor + 0.9, objects, { tint: theme.cliffTint });
           }
           if (cellAt(grid, x - 1, y) !== 'plateau') {

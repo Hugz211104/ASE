@@ -142,8 +142,9 @@ export function buildScenicGrid(id: ScenicRegionKey): ScenicCell[][] {
         else if (bx >= 31 && g[y][bx] !== 'stairs') setCell(g, bx, y, 'stone');
       }
     }
-    // Scenic Lotus Zen Pond in SE Blossom Garden
+    // Scenic Lotus Zen Pond in SE Blossom Garden + plunge pool under Pagoda cliff waterfall
     fillEllipse(g, 51, 34, 4.5, 2.5, 'water', 0.1);
+    fillEllipse(g, 36.5, 13.2, 1.5, 1.0, 'water', 0.04);
     sprinkleFlowers(g, 11, 0.28);
     return g;
   }
@@ -220,6 +221,8 @@ export function buildScenicGrid(id: ScenicRegionKey): ScenicCell[][] {
         else setCell(g, bx, y, 'dirt');
       }
     }
+    // Plunge pool beneath NE Farmstead cliff waterfall
+    fillEllipse(g, 40, 15.2, 1.6, 1.1, 'water', 0.04);
     sprinkleFlowers(g, 33, 0.34);
     return g;
   }
@@ -255,6 +258,9 @@ export function buildScenicGrid(id: ScenicRegionKey): ScenicCell[][] {
       setCell(g, 31, y, 'stone');
       setCell(g, 32, y, 'stone');
     }
+    // Twin glowing plunge pools beneath NW & NE mossy cliff waterfalls
+    fillEllipse(g, 15, 12.2, 1.6, 1.1, 'water', 0.05);
+    fillEllipse(g, 49, 12.2, 1.6, 1.1, 'water', 0.05);
     sprinkleFlowers(g, 44, 0.25);
     return g;
   }
