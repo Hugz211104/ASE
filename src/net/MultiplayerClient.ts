@@ -1,5 +1,4 @@
 import { CloudAuthService } from '../core/CloudAuthService';
-import { getSupabaseClient } from '../core/SupabaseClient';
 import { PerformanceManager } from '../performance/PerformanceManager';
 import {
   normalizeRoomCode,
@@ -15,6 +14,11 @@ import {
   type MpXpShareMessage,
   type PeerState,
 } from './MultiplayerProtocol';
+import {
+  listActiveRooms as listActiveRoomsRemote,
+  publishHostedRoom as publishHostedRoomRemote,
+  unpublishHostedRoom as unpublishHostedRoomRemote,
+} from './MultiplayerRoomDirectory';
 import { SupabaseRealtimeTransport } from './SupabaseRealtimeTransport';
 
 export interface MpJoinIdentity {
@@ -29,7 +33,6 @@ export interface MpJoinIdentity {
 const HEARTBEAT_INTERVAL_MS = 20_000;
 const WS_IDLE_RESEND_MS = 1500;
 const MAX_CHAT_LOG = 30;
-const ACTIVE_ROOM_TTL_MS = 10 * 60 * 1000;
 
 class MultiplayerController {
   private ws: WebSocket | null = null;
@@ -482,50 +485,16 @@ class MultiplayerController {
     }
   }
 
-  async listActiveRooms(): Promise<ActiveRoomRecord[]> {
-    const sb = getSupabaseClient();
-    if (!sb) return [];
-    const cutoff = new Date(Date.now() - ACTIVE_ROOM_TTL_MS).toISOString();
-    const { data, error } = await sb
-      .from('ase_rooms')
-      .select('room_code, host_name, room_name, ws_url, player_count, max_players, last_heartbeat')
-      .eq('is_active', true)
-      .gte('last_heartbeat', cutoff)
-      .order('last_heartbeat', { ascending: false })
-      .limit(20);
-    if (error || !data) return [];
-    return data as ActiveRoomRecord[];
+  listActiveRooms(): Promise<ActiveRoomRecord[]> {
+    return listActiveRoomsRemote();
   }
 
-  async publishHostedRoom(roomCode: string, roomName: string, wsUrl: string, hostName: string): Promise<void> {
-    const sb = getSupabaseClient();
-    const user = CloudAuthService.getUser();
-    if (!sb || !user) return;
-    await sb.from('ase_rooms').upsert(
-      {
-        room_code: normalizeRoomCode(roomCode),
-        host_user_id: user.id,
-        host_name: hostName.slice(0, 40) || 'Host',
-        room_name: roomName.slice(0, 48) || roomCode,
-        ws_url: wsUrl.slice(0, 200),
-        player_count: Math.max(1, this.getPlayerCount()),
-        max_players: 8,
-        is_active: true,
-        last_heartbeat: new Date().toISOString(),
-      },
-      { onConflict: 'room_code' },
-    );
+  publishHostedRoom(roomCode: string, roomName: string, wsUrl: string, hostName: string): Promise<void> {
+    return publishHostedRoomRemote(roomCode, roomName, wsUrl, hostName, this.getPlayerCount());
   }
 
-  async unpublishHostedRoom(roomCode: string): Promise<void> {
-    const sb = getSupabaseClient();
-    const user = CloudAuthService.getUser();
-    if (!sb || !user) return;
-    await sb
-      .from('ase_rooms')
-      .delete()
-      .eq('room_code', normalizeRoomCode(roomCode))
-      .eq('host_user_id', user.id);
+  unpublishHostedRoom(roomCode: string): Promise<void> {
+    return unpublishHostedRoomRemote(roomCode);
   }
 }
 
