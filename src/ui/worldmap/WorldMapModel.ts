@@ -155,6 +155,41 @@ const REGION_LAYOUT_PCT: Readonly<Record<string, { x: number; y: number; color: 
     cluster: 'Thành Phố Hoàng Gia',
     desc: 'Thành phố pháo đài quy mô lớn (38×30) gồm Lâu Đài Hoàng Gia, Đại Thánh Đường và Doanh Trại Kỵ Sĩ.',
   },
+  [REGION_IDS.sakuraValley]: {
+    x: 13,
+    y: 54,
+    color: '#f472b6',
+    cluster: 'Nhánh Tây Cảnh Quan (1/5)',
+    desc: 'Thung lũng hoa anh đào thanh bình với suối cá chép, cầu đỏ, bậc thang lên trà quán bảo tháp và đèn lồng giấy.',
+  },
+  [REGION_IDS.frostveilHighlands]: {
+    x: 14,
+    y: 36,
+    color: '#7dd3fc',
+    cluster: 'Nhánh Tây Cảnh Quan (2/5)',
+    desc: 'Cao nguyên tuyết trắng phủ thông xanh, căn nhà gỗ lò sưởi ấm áp, hồ băng trong vắt và cực quang trên nền trời.',
+  },
+  [REGION_IDS.goldenwindPlains]: {
+    x: 16,
+    y: 17,
+    color: '#eab308',
+    cluster: 'Nhánh Tây Cảnh Quan (3/5)',
+    desc: 'Đồng cỏ mùa thu vàng rực với đồi cối xay gió, nông trại yên bình, đồng lúa mì và dòng suối nhỏ uốn lượn.',
+  },
+  [REGION_IDS.luminaraGrove]: {
+    x: 32,
+    y: 16,
+    color: '#2dd4bf',
+    cluster: 'Nhánh Tây Cảnh Quan (4/5)',
+    desc: 'Khu rừng linh mộc huyền ảo với cổ thụ phát sáng trên đảo trung tâm, đầm nước xanh ngọc, nấm khổng lồ và đom đóm.',
+  },
+  [REGION_IDS.aetherfall]: {
+    x: 34,
+    y: 34,
+    color: '#38bdf8',
+    cluster: 'Nhánh Tây Cảnh Quan (5/5)',
+    desc: 'Quần đảo bay lơ lửng giữa biển mây với thánh điện cổ kính, cầu đá nối đảo phụ và thác nước đổ xuống tầng mây.',
+  },
 };
 
 function classifyPoiKind(poiId: string, name: string): WorldMapPoiView['kind'] {
@@ -206,7 +241,12 @@ export function buildWorldMapNodes(
     const layout = REGION_LAYOUT_PCT[def.id];
     const base = layout ? { x: layout.x, y: layout.y } : getFallbackCoords(idx);
     const pState = stateReader.getRegion(def.id);
-    const discovered = def.id === currentRegionId || Boolean(pState?.discovered) || def.id === REGION_IDS.havenfall;
+    const isScenicBranch = def.floor >= 11 && def.floor <= 15;
+    const discovered =
+      def.id === currentRegionId ||
+      Boolean(pState?.discovered) ||
+      def.id === REGION_IDS.havenfall ||
+      isScenicBranch;
     const discoveredSet = new Set<string>(pState?.discoveredPOIs ?? []);
     const pois: WorldMapPoiView[] = def.pois.map((poi, pIdx) => {
       const coords = computePoiCoords(def, base, pIdx, def.pois.length);

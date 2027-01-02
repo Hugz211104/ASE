@@ -12,6 +12,12 @@ export const REGION_IDS = {
   ironFoothills: 'iron_foothills',
   kingsCauseway: 'kings_causeway',
   ironhaven: 'ironhaven',
+  // West-branch 6 Scenic Regions loop
+  sakuraValley: 'sakura_valley',
+  frostveilHighlands: 'frostveil_highlands',
+  goldenwindPlains: 'goldenwind_plains',
+  luminaraGrove: 'luminara_grove',
+  aetherfall: 'aetherfall',
   // Legacy aliases kept for backwards-compatible save/event lookups
   wolfHollow: 'whispering_glade',
   orcSteppes: 'iron_foothills',

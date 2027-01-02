@@ -8,6 +8,7 @@ import {
   registerGenshinVfxAnims,
 } from '../assets/GenshinVfxManifest';
 import { preloadWave1Assets, registerWave1Animations } from '../assets/Wave1AssetManifest';
+import { registerScenicTilesetFrames } from '../assets/ScenicTilesetManifest';
 import {
   preloadWave2HavenfallAssets,
   registerWave2HavenfallFrames,
@@ -99,7 +100,7 @@ export class BootScene extends Phaser.Scene {
     }
     preloadVfxSprites(this);
     preloadItemIcons(this);
-    preloadWave1Assets(this, false);
+    preloadWave1Assets(this, true);
     preloadWave2HavenfallAssets(this);
     preloadEmeraldDeepwoodAssets(this);
     preloadWave4SettlementAssets(this);
@@ -118,6 +119,7 @@ export class BootScene extends Phaser.Scene {
     generateBiomeTextures(this);
     registerVfxAnimations(this);
     registerWave1Animations(this);
+    registerScenicTilesetFrames(this);
     registerWave2HavenfallFrames(this);
     registerEmeraldDeepwoodFrames(this);
     registerWave4NearestFilters(this);

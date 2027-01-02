@@ -1,0 +1,156 @@
+import Phaser from 'phaser';
+
+export const SCENIC_ATLAS = {
+  cainosGrass: 'w1_cainos_grass',
+  cainosStone: 'w1_cainos_stone',
+  cainosWall: 'w1_cainos_wall',
+  stealthixSpring: 'w1_stealthix_spring',
+  stealthixAutumn: 'w1_stealthix_autumn',
+  stealthixSnow: 'w1_stealthix_snow',
+  aamatTiles: 'w1_aamat_tiles',
+  aamatDeco: 'w1_aamat_deco',
+} as const;
+
+interface RectFrame {
+  readonly name: string;
+  readonly x: number;
+  readonly y: number;
+  readonly w: number;
+  readonly h: number;
+}
+
+/**
+ * Shared 32x32 frame layout for Stealthix Nature (Spring 641x288, Autumn 480x288, Snow 640x288).
+ * Includes base terrain, 8-way grass-on-water shorelines, 8-way grass-on-dirt edges, and props.
+ */
+const STEALTHIX_CORE_FRAMES: readonly RectFrame[] = [
+  // Base 32x32 fills (row 2)
+  { name: 'grass', x: 0, y: 64, w: 32, h: 32 },
+  { name: 'water', x: 32, y: 64, w: 32, h: 32 },
+  { name: 'dirt', x: 64, y: 64, w: 32, h: 32 },
+  { name: 'stone', x: 96, y: 64, w: 32, h: 32 },
+  // Props (rows 0-1)
+  { name: 'pine', x: 0, y: 0, w: 32, h: 64 },
+  { name: 'shrub', x: 32, y: 32, w: 32, h: 32 },
+  { name: 'sign', x: 64, y: 0, w: 32, h: 32 },
+  { name: 'mush_red', x: 96, y: 0, w: 32, h: 32 },
+  { name: 'mush_duo', x: 96, y: 32, w: 32, h: 32 },
+  { name: 'rock', x: 64, y: 32, w: 32, h: 32 },
+  { name: 'log', x: 128, y: 0, w: 32, h: 32 },
+  // Grass island in Water (cols 5..7, rows 3..5 => x=160..256, y=96..192)
+  { name: 'gw_tl', x: 160, y: 96, w: 32, h: 32 },
+  { name: 'gw_t', x: 192, y: 96, w: 32, h: 32 },
+  { name: 'gw_tr', x: 224, y: 96, w: 32, h: 32 },
+  { name: 'gw_l', x: 160, y: 128, w: 32, h: 32 },
+  { name: 'gw_c', x: 192, y: 128, w: 32, h: 32 },
+  { name: 'gw_r', x: 224, y: 128, w: 32, h: 32 },
+  { name: 'gw_bl', x: 160, y: 160, w: 32, h: 32 },
+  { name: 'gw_b', x: 192, y: 160, w: 32, h: 32 },
+  { name: 'gw_br', x: 224, y: 160, w: 32, h: 32 },
+  // Water pool inside Grass (cols 8..9, rows 3..5 => x=256..320, y=96..192)
+  { name: 'wg_tl', x: 256, y: 96, w: 32, h: 32 },
+  { name: 'wg_tr', x: 288, y: 96, w: 32, h: 32 },
+  { name: 'wg_bl', x: 256, y: 128, w: 32, h: 32 },
+  { name: 'wg_br', x: 288, y: 128, w: 32, h: 32 },
+  // Grass island on Dirt (cols 0..2, rows 3..5 => x=0..96, y=96..192)
+  { name: 'gd_tl', x: 0, y: 96, w: 32, h: 32 },
+  { name: 'gd_t', x: 32, y: 96, w: 32, h: 32 },
+  { name: 'gd_tr', x: 64, y: 96, w: 32, h: 32 },
+  { name: 'gd_l', x: 0, y: 128, w: 32, h: 32 },
+  { name: 'gd_c', x: 32, y: 128, w: 32, h: 32 },
+  { name: 'gd_r', x: 64, y: 128, w: 32, h: 32 },
+  { name: 'gd_bl', x: 0, y: 160, w: 32, h: 32 },
+  { name: 'gd_b', x: 32, y: 160, w: 32, h: 32 },
+  { name: 'gd_br', x: 64, y: 160, w: 32, h: 32 },
+  // Dirt hole in Grass (cols 3..4, rows 3..5 => x=96..160, y=96..192)
+  { name: 'dg_tl', x: 96, y: 96, w: 32, h: 32 },
+  { name: 'dg_tr', x: 128, y: 96, w: 32, h: 32 },
+  { name: 'dg_bl', x: 96, y: 128, w: 32, h: 32 },
+  { name: 'dg_br', x: 128, y: 128, w: 32, h: 32 },
+];
+
+/**
+ * Aamatniekss Forest Decorations (256x256, 16px native art -> render at scale 2 for crisp 32px parity).
+ */
+const AAMAT_DECO_FRAMES: readonly RectFrame[] = [
+  { name: 'bush_lush', x: 12, y: 2, w: 36, h: 30 },
+  { name: 'log_mossy', x: 74, y: 0, w: 42, h: 34 },
+  { name: 'shrub_round', x: 134, y: 6, w: 20, h: 20 },
+  { name: 'mush_pair', x: 168, y: 8, w: 18, h: 16 },
+  { name: 'mush_big', x: 202, y: 6, w: 18, h: 18 },
+  { name: 'mush_trio', x: 232, y: 8, w: 16, h: 18 },
+  { name: 'grass_tuft', x: 6, y: 68, w: 18, h: 24 },
+  { name: 'cattails', x: 66, y: 64, w: 26, h: 30 },
+  { name: 'pebbles', x: 136, y: 108, w: 16, h: 14 },
+  { name: 'rock_small', x: 168, y: 106, w: 18, h: 16 },
+  { name: 'rock_cairn', x: 162, y: 130, w: 26, h: 24 },
+  { name: 'oak_lush', x: 10, y: 140, w: 72, h: 102 },
+  { name: 'pine_lush', x: 162, y: 160, w: 44, h: 78 },
+];
+
+/**
+ * Aamatniekss Forest Tiles (128x240, 16px native -> render at scale 2).
+ */
+const AAMAT_TILE_FRAMES: readonly RectFrame[] = [
+  { name: 'lily_lotus', x: 112, y: 208, w: 16, h: 16 },
+  { name: 'lily_pad', x: 110, y: 224, w: 18, h: 16 },
+  { name: 'water_rock', x: 102, y: 170, w: 22, h: 20 },
+];
+
+function registerRects(scene: Phaser.Scene, key: string, frames: readonly RectFrame[]): void {
+  if (!scene.textures.exists(key)) return;
+  const tex = scene.textures.get(key);
+  tex.setFilter(Phaser.Textures.FilterMode.NEAREST);
+  const src = tex.getSourceImage() as { width?: number; height?: number } | null;
+  const maxW = src?.width ?? 1024;
+  const maxH = src?.height ?? 1024;
+  for (const f of frames) {
+    if (f.x + f.w > maxW || f.y + f.h > maxH) continue;
+    if (!tex.has(f.name)) {
+      tex.add(f.name, 0, f.x, f.y, f.w, f.h);
+    }
+  }
+}
+
+export function registerScenicTilesetFrames(scene: Phaser.Scene): void {
+  // Register 32x32 grass, wildflower & stepping-stone frames from Cainos Grass (256x256)
+  if (scene.textures.exists(SCENIC_ATLAS.cainosGrass)) {
+    const tex = scene.textures.get(SCENIC_ATLAS.cainosGrass);
+    tex.setFilter(Phaser.Textures.FilterMode.NEAREST);
+    for (let r = 0; r < 4; r += 1) {
+      for (let c = 0; c < 4; c += 1) {
+        const gName = `g_${r * 4 + c}`;
+        if (!tex.has(gName)) tex.add(gName, 0, c * 32, r * 32, 32, 32);
+        const fName = `gf_${r * 4 + c}`;
+        if (!tex.has(fName)) tex.add(fName, 0, (c + 4) * 32, r * 32, 32, 32);
+      }
+    }
+    const stonePaths: readonly RectFrame[] = [
+      { name: 'slab_0', x: 0, y: 128, w: 32, h: 32 },
+      { name: 'slab_1', x: 32, y: 128, w: 32, h: 32 },
+      { name: 'slab_2', x: 64, y: 128, w: 32, h: 32 },
+      { name: 'slab_3', x: 96, y: 128, w: 32, h: 32 },
+      { name: 'step_h0', x: 128, y: 144, w: 32, h: 32 },
+      { name: 'step_h1', x: 160, y: 144, w: 32, h: 32 },
+      { name: 'step_v0', x: 80, y: 160, w: 32, h: 32 },
+      { name: 'step_single', x: 128, y: 192, w: 32, h: 32 },
+    ];
+    registerRects(scene, SCENIC_ATLAS.cainosGrass, stonePaths);
+  }
+
+  // Register 32x32 stone ground tiles from Cainos Stone (256x256)
+  if (scene.textures.exists(SCENIC_ATLAS.cainosStone)) {
+    const tex = scene.textures.get(SCENIC_ATLAS.cainosStone);
+    tex.setFilter(Phaser.Textures.FilterMode.NEAREST);
+    for (let i = 0; i < 8; i += 1) {
+      const name = `st_${i}`;
+      if (!tex.has(name)) tex.add(name, 0, (i % 4) * 32, Math.floor(i / 4) * 32, 32, 32);
+    }
+  }
+
+  registerRects(scene, SCENIC_ATLAS.stealthixSpring, STEALTHIX_CORE_FRAMES);
+  registerRects(scene, SCENIC_ATLAS.stealthixAutumn, STEALTHIX_CORE_FRAMES);
+  registerRects(scene, SCENIC_ATLAS.stealthixSnow, STEALTHIX_CORE_FRAMES);
+  registerRects(scene, SCENIC_ATLAS.aamatDeco, AAMAT_DECO_FRAMES);
+  registerRects(scene, SCENIC_ATLAS.aamatTiles, AAMAT_TILE_FRAMES);
+}

@@ -54,7 +54,7 @@ export const DEFAULT_REGIONS: readonly RegionDefinition[] = [
     rows: WORLD_CONFIG.town.rows,
     recommendedLevel: 1,
     defaultSeedSalt: 'havenfall_v1',
-    neighborRegionIds: [REGION_IDS.emeraldDeepwood],
+    neighborRegionIds: [REGION_IDS.emeraldDeepwood, REGION_IDS.sakuraValley],
     entryPoints: [
       { id: 'center', tx: WORLD_CONFIG.town.spawnCenter.tx, ty: WORLD_CONFIG.town.spawnCenter.ty },
       { id: 'north_gate', tx: WORLD_CONFIG.town.spawnFromNorth.tx, ty: WORLD_CONFIG.town.spawnFromNorth.ty, targetRegionId: REGION_IDS.emeraldDeepwood },
@@ -245,6 +245,112 @@ export const DEFAULT_REGIONS: readonly RegionDefinition[] = [
     ],
     mapGenerator: 'handcrafted_town',
   },
+  // --- West-branch Scenic Regions (T11..T15) looping from Havenfall -> Emerald Deepwood ---
+  {
+    id: REGION_IDS.sakuraValley,
+    name: 'Thung Lũng Anh Đào',
+    zone: 'FIELD',
+    floor: 11,
+    biome: 'emerald_forest',
+    cols: 40,
+    rows: 25,
+    recommendedLevel: 1,
+    defaultSeedSalt: 'sakura_valley_v1',
+    neighborRegionIds: [REGION_IDS.havenfall, REGION_IDS.frostveilHighlands],
+    entryPoints: [
+      { id: 'west_gate', tx: 4, ty: 18, targetRegionId: REGION_IDS.havenfall },
+      { id: 'east_gate', tx: 35, ty: 18, targetRegionId: REGION_IDS.frostveilHighlands },
+    ],
+    pois: [
+      { id: 'sakura:pagoda', name: 'Trà Quán Bảo Tháp', tx: 20, ty: 6, discoveryRadiusTiles: 5 },
+      { id: 'sakura:moon_bridge', name: 'Cầu Đỏ Sông Cá Chép', tx: 20, ty: 14, discoveryRadiusTiles: 4 },
+    ],
+    mapGenerator: 'procedural_field',
+  },
+  {
+    id: REGION_IDS.frostveilHighlands,
+    name: 'Cao Nguyên Frostveil',
+    zone: 'FIELD',
+    floor: 12,
+    biome: 'emerald_forest',
+    cols: 40,
+    rows: 25,
+    recommendedLevel: 2,
+    defaultSeedSalt: 'frostveil_highlands_v1',
+    neighborRegionIds: [REGION_IDS.sakuraValley, REGION_IDS.goldenwindPlains],
+    entryPoints: [
+      { id: 'west_gate', tx: 4, ty: 11, targetRegionId: REGION_IDS.sakuraValley },
+      { id: 'east_gate', tx: 35, ty: 11, targetRegionId: REGION_IDS.goldenwindPlains },
+    ],
+    pois: [
+      { id: 'frostveil:cabin', name: 'Nhà Gỗ Lò Sưởi Tuyết', tx: 13, ty: 7, discoveryRadiusTiles: 5 },
+      { id: 'frostveil:lake', name: 'Hồ Gương Đóng Băng', tx: 20, ty: 17, discoveryRadiusTiles: 5 },
+    ],
+    mapGenerator: 'procedural_field',
+  },
+  {
+    id: REGION_IDS.goldenwindPlains,
+    name: 'Đồng Cỏ Gió Vàng',
+    zone: 'FIELD',
+    floor: 13,
+    biome: 'emerald_forest',
+    cols: 40,
+    rows: 25,
+    recommendedLevel: 3,
+    defaultSeedSalt: 'goldenwind_plains_v1',
+    neighborRegionIds: [REGION_IDS.frostveilHighlands, REGION_IDS.luminaraGrove],
+    entryPoints: [
+      { id: 'west_gate', tx: 4, ty: 14, targetRegionId: REGION_IDS.frostveilHighlands },
+      { id: 'east_gate', tx: 35, ty: 14, targetRegionId: REGION_IDS.luminaraGrove },
+    ],
+    pois: [
+      { id: 'goldenwind:windmill', name: 'Đồi Cối Xay Gió', tx: 13, ty: 6, discoveryRadiusTiles: 5 },
+      { id: 'goldenwind:brook', name: 'Cầu Suối Mùa Thu', tx: 29, ty: 19, discoveryRadiusTiles: 4 },
+    ],
+    mapGenerator: 'procedural_field',
+  },
+  {
+    id: REGION_IDS.luminaraGrove,
+    name: 'Rừng Linh Mộc Luminara',
+    zone: 'FIELD',
+    floor: 14,
+    biome: 'emerald_forest',
+    cols: 40,
+    rows: 25,
+    recommendedLevel: 4,
+    defaultSeedSalt: 'luminara_grove_v1',
+    neighborRegionIds: [REGION_IDS.goldenwindPlains, REGION_IDS.aetherfall],
+    entryPoints: [
+      { id: 'west_gate', tx: 4, ty: 14, targetRegionId: REGION_IDS.goldenwindPlains },
+      { id: 'east_gate', tx: 35, ty: 14, targetRegionId: REGION_IDS.aetherfall },
+    ],
+    pois: [
+      { id: 'luminara:world_tree', name: 'Cổ Thụ Thánh Đảo', tx: 20, ty: 14, discoveryRadiusTiles: 5 },
+      { id: 'luminara:arch', name: 'Cổng Đá Rêu Cổ', tx: 20, ty: 6, discoveryRadiusTiles: 4 },
+    ],
+    mapGenerator: 'procedural_field',
+  },
+  {
+    id: REGION_IDS.aetherfall,
+    name: 'Đảo Trời Aetherfall',
+    zone: 'FIELD',
+    floor: 15,
+    biome: 'emerald_forest',
+    cols: 40,
+    rows: 25,
+    recommendedLevel: 5,
+    defaultSeedSalt: 'aetherfall_v1',
+    neighborRegionIds: [REGION_IDS.luminaraGrove, REGION_IDS.emeraldDeepwood],
+    entryPoints: [
+      { id: 'west_gate', tx: 5, ty: 14, targetRegionId: REGION_IDS.luminaraGrove },
+      { id: 'east_gate', tx: 34, ty: 14, targetRegionId: REGION_IDS.emeraldDeepwood },
+    ],
+    pois: [
+      { id: 'aetherfall:citadel', name: 'Thánh Điện Mây Trời', tx: 20, ty: 10, discoveryRadiusTiles: 5 },
+      { id: 'aetherfall:falls', name: 'Thác Nước Song Sinh', tx: 20, ty: 16, discoveryRadiusTiles: 4 },
+    ],
+    mapGenerator: 'procedural_field',
+  },
 ];
 
 export class RegionRegistryStore {
@@ -322,6 +428,11 @@ export class RegionRegistryStore {
         5: REGION_IDS.stonebrookCrossing,
         6: REGION_IDS.ironFoothills,
         7: REGION_IDS.kingsCauseway,
+        11: REGION_IDS.sakuraValley,
+        12: REGION_IDS.frostveilHighlands,
+        13: REGION_IDS.goldenwindPlains,
+        14: REGION_IDS.luminaraGrove,
+        15: REGION_IDS.aetherfall,
       };
       if (byFloor[floor]) return byFloor[floor];
     }

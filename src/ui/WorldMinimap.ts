@@ -5,6 +5,8 @@ import { WORLD_CONFIG } from '../config/worldConfig';
 import type { MinimapUpdatePayload } from '../core/EventBus';
 import { t } from '../core/I18n';
 import { MobileInput } from '../core/MobileInput';
+import { getScenicPlayableByMapId } from '../world/ScenicPlayableMaps';
+import { buildScenicGrid } from '../world/ScenicTilemapLayout';
 
 /**
  * Diablo / PoE2 Fog-of-War Exploration Minimap.
@@ -120,10 +122,39 @@ export class WorldMinimap {
       this.label.setText(t('minimap.town'));
       this.drawnMask = undefined;
     } else if (data.zone === 'FIELD') {
-      // Unexplored dark shroud! Tiles appear ONLY as exploredGrid marks them discovered!
-      this.staticG.fillStyle(0x060a14, 0.96).fillRect(ox + padding, oy + padding, innerW, innerH);
-      this.drawnMask = new Uint8Array(data.cols * data.rows);
-      this.label.setText(`${t('minimap.field')} • 0%`);
+      const scenicMeta = getScenicPlayableByMapId(data.mapId);
+      if (scenicMeta) {
+        const grid = buildScenicGrid(scenicMeta.id);
+        const pal = scenicMeta.minimapColors;
+        const cw = Math.ceil(sx + 0.35);
+        const ch = Math.ceil(sy + 0.35);
+        this.staticG.fillStyle(0x0c1b2e, 0.96).fillRect(ox + padding, oy + padding, innerW, innerH);
+        for (let y = 0; y < grid.length; y += 1) {
+          for (let x = 0; x < grid[y].length; x += 1) {
+            const c = grid[y][x];
+            if (c === 'void') continue;
+            const col =
+              c === 'water'
+                ? pal.water
+                : c === 'cliff'
+                  ? pal.cliff
+                  : c === 'dirt' || c === 'stone' || c === 'bridge' || c === 'stairs'
+                    ? pal.path
+                    : pal.grass;
+            this.staticG.fillStyle(col, c === 'plateau' ? 1 : 0.92).fillRect(px(x), py(y), cw, ch);
+          }
+        }
+        // Highlight West & East scenic portals immediately on the minimap
+        this.staticG.fillStyle(scenicMeta.prev.tint, 1).fillCircle(px(scenicMeta.westPortal.x + 0.5), py(scenicMeta.westPortal.y + 0.5), 3.3);
+        this.staticG.fillStyle(scenicMeta.next.tint, 1).fillCircle(px(scenicMeta.eastPortal.x + 0.5), py(scenicMeta.eastPortal.y + 0.5), 3.3);
+        this.label.setText(scenicMeta.titleVi.split(' (')[0]);
+        this.drawnMask = undefined;
+      } else {
+        // Unexplored dark shroud! Tiles appear ONLY as exploredGrid marks them discovered!
+        this.staticG.fillStyle(0x060a14, 0.96).fillRect(ox + padding, oy + padding, innerW, innerH);
+        this.drawnMask = new Uint8Array(data.cols * data.rows);
+        this.label.setText(`${t('minimap.field')} • 0%`);
+      }
     } else {
       this.staticG.fillStyle(0x231a24, 0.92).fillRect(ox + padding, oy + padding, innerW, innerH);
       this.staticG.lineStyle(1, 0xe63946, 0.75).strokeRect(ox + padding + 1, oy + padding + 1, innerW - 2, innerH - 2);
