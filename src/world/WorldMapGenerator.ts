@@ -72,7 +72,7 @@ function generateTown(): WorldMapData {
     { x: 2, y: 6 }, { x: 20, y: 6 }, { x: 36, y: 6 }, { x: 53, y: 6 },
     { x: 2, y: 15 }, { x: 53, y: 15 },
     { x: 2, y: 26 }, { x: 53, y: 26 },
-    { x: 2, y: 39 }, { x: 18, y: 39 }, { x: 37, y: 39 }, { x: 53, y: 39 },
+    { x: 2, y: 39 }, { x: 20, y: 40 }, { x: 35, y: 40 }, { x: 53, y: 39 },
   ];
   for (const t of decoTrees) tiles[t.y][t.x] = WorldTileKind.Tree;
 

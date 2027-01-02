@@ -222,7 +222,7 @@ function renderDistrictBuildings(scene: Phaser.Scene, out: Phaser.GameObjects.Ga
   registerGlow(scene, 11.5 * TILE_SIZE, 6.2 * TILE_SIZE, 72, 0x38bdf8, 0.34, out);
   if (scene.textures.exists(CP)) {
     for (const [rx, ry, fr] of [
-      [16.5, 7.2, 'goddess_statue'], [7.2, 8.8, 'pillar_ruined'], [15.5, 8.8, 'pillar_intact'],
+      [16.5, 7.2, 'goddess_statue'], [7.2, 8.8, 'pillar_ruined'], [14.2, 8.4, 'pillar_intact'],
       [18.8, 7.4, 'pillar_ruined'], [49.5, 29.0, 'pillar_ruined'],
     ] as const) {
       if (scene.textures.get(CP).has(fr)) {
@@ -299,8 +299,8 @@ function renderDistrictBuildings(scene: Phaser.Scene, out: Phaser.GameObjects.Ga
   // Fences, flowers & SW Residential stone well
   placePixelSprite(scene, 5.2 * TILE_SIZE, 33.4 * TILE_SIZE, A, 'wood_fence', computeYDepth(33.4 * TILE_SIZE, TOWN_WORLD_H), 2, out);
   placePixelSprite(scene, 52.0 * TILE_SIZE, 35.2 * TILE_SIZE, A, 'wood_fence', computeYDepth(35.2 * TILE_SIZE, TOWN_WORLD_H), 2, out);
-  addContactShadow(scene, 12.5 * TILE_SIZE, 37.0 * TILE_SIZE - 4, 48, 16, out);
-  placePixelSprite(scene, 12.5 * TILE_SIZE, 37.0 * TILE_SIZE, H, 'stone_well', computeYDepth(37.0 * TILE_SIZE, TOWN_WORLD_H), 1, out);
+  addContactShadow(scene, 11.5 * TILE_SIZE, 39.0 * TILE_SIZE - 4, 48, 16, out);
+  placePixelSprite(scene, 11.5 * TILE_SIZE, 39.0 * TILE_SIZE, H, 'stone_well', computeYDepth(39.0 * TILE_SIZE, TOWN_WORLD_H), 1, out);
 }
 
 function ensurePlazaMedallionTexture(scene: Phaser.Scene): string {
@@ -419,18 +419,11 @@ function renderMarketStallsAndPlaza(scene: Phaser.Scene, out: Phaser.GameObjects
   HAVENFALL_STALLS.forEach((s, idx) => {
     const cx = (s.tx + s.w / 2) * TILE_SIZE;
     const by = (s.ty + 1.0) * TILE_SIZE;
-    if (idx % 2 === 0) {
-      addContactShadow(scene, cx, by - 3, 60, 14, out);
-      placePixelSprite(scene, cx, by, H, 'market_stall', computeYDepth(by, TOWN_WORLD_H), 1, out);
-      const bx = cx + (s.tx < 28 ? -40 : 40);
-      addContactShadow(scene, bx, by - 2, 22, 8, out);
-      placePixelSprite(scene, bx, by, H, 'barrel', computeYDepth(by, TOWN_WORLD_H), 1, out);
-    } else {
-      addContactShadow(scene, cx - 18, by - 2, 24, 9, out);
-      addContactShadow(scene, cx + 18, by - 2, 24, 9, out);
-      placePixelSprite(scene, cx - 18, by, H, idx < 3 ? 'apple_bin' : 'crate_single', computeYDepth(by, TOWN_WORLD_H), 1, out);
-      placePixelSprite(scene, cx + 18, by, H, idx < 3 ? 'crate_single' : 'gold_bin', computeYDepth(by, TOWN_WORLD_H), 1, out);
-    }
+    addContactShadow(scene, cx, by - 3, 60, 14, out);
+    placePixelSprite(scene, cx, by, H, 'market_stall', computeYDepth(by, TOWN_WORLD_H), 1, out);
+    const bx = cx + (s.tx < 28 ? -46 : 46);
+    addContactShadow(scene, bx, by - 2, 22, 8, out);
+    placePixelSprite(scene, bx, by, H, idx % 2 === 0 ? 'barrel' : 'apple_bin', computeYDepth(by, TOWN_WORLD_H), 1, out);
   });
 
   // Wooden benches with shadows
@@ -476,7 +469,7 @@ function renderRealTreesAndWildlife(scene: Phaser.Scene, out: Phaser.GameObjects
     placePixelSprite(scene, cx, by, P, frame, computeYDepth(by, TOWN_WORLD_H, 0.3), 1, out);
   }
 
-  const pines: ReadonlyArray<[number, number]> = [[18.5, 39.9], [37.5, 39.9]];
+  const pines: ReadonlyArray<[number, number]> = [[20.5, 40.5], [35.5, 40.5]];
   for (const [tx, ty] of pines) {
     const cx = tx * TILE_SIZE;
     const by = ty * TILE_SIZE;

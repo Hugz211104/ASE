@@ -191,12 +191,12 @@ export const HAVENFALL_LAMP_POSTS: readonly TileCoord[] = [
 export const HAVENFALL_BENCHES: readonly TileCoord[] = [
   { x: 24, y: 18 }, { x: 32, y: 18 },
   { x: 24, y: 24 }, { x: 32, y: 24 },
-  { x: 38, y: 11 }, { x: 17, y: 9 },
+  { x: 38, y: 11 }, { x: 21, y: 11 },
 ];
 
 /** Solid decorative landmarks & street props (verified non-blocking for BFS & NPC paths) */
 export const HAVENFALL_PROP_SOLIDS: readonly TileCoord[] = [
-  { x: 12, y: 36 }, // SW Residential stone well
+  { x: 11, y: 38 }, // SW Residential stone well (clear of road)
   { x: 32, y: 16 }, // Plaza monument statue
   { x: 11, y: 19 }, // Forge ore crates
   { x: 16, y: 6 },  // Fallen Sky-Cathedral Goddess Statue
@@ -204,14 +204,14 @@ export const HAVENFALL_PROP_SOLIDS: readonly TileCoord[] = [
   { x: 25, y: 10 }, { x: 31, y: 10 }, { x: 25, y: 31 }, { x: 31, y: 31 },
   { x: 16, y: 19 }, { x: 39, y: 19 }, { x: 10, y: 27 }, { x: 43, y: 29 },
   { x: 24, y: 18 }, { x: 32, y: 18 }, { x: 24, y: 24 }, { x: 32, y: 24 },
-  { x: 38, y: 11 }, { x: 17, y: 9 },
+  { x: 38, y: 11 }, { x: 21, y: 11 },
 ];
 
 export const HAVENFALL_FLOWER_BEDS: readonly TileCoord[] = [
-  { x: 22, y: 21 }, { x: 34, y: 21 },
+  { x: 22, y: 16 }, { x: 34, y: 16 },
   { x: 19, y: 13 }, { x: 37, y: 13 },
-  { x: 5, y: 35 }, { x: 19, y: 36 },
-  { x: 37, y: 36 }, { x: 52, y: 36 },
+  { x: 5, y: 38 }, { x: 19, y: 38 },
+  { x: 37, y: 38 }, { x: 52, y: 38 },
 ];
 
 export const HAVENFALL_DISTRICTS: readonly HavenfallDistrictMarker[] = [
