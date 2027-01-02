@@ -4,11 +4,14 @@ import {
   normalizeRoomCode,
   parseServerMessage,
   saveMpWsUrl,
+  SUPABASE_REALTIME_URL,
   type ActiveRoomRecord,
   type MpChatMessage,
   type MpConnectionStatus,
+  type MpTransportMode,
   type PeerState,
 } from './MultiplayerProtocol';
+import { SupabaseRealtimeTransport } from './SupabaseRealtimeTransport';
 
 export interface MpJoinIdentity {
   userId: string;
@@ -22,9 +25,12 @@ export interface MpJoinIdentity {
 const SEND_INTERVAL_MS = 55;
 const HEARTBEAT_INTERVAL_MS = 20_000;
 const MAX_CHAT_LOG = 30;
+const ACTIVE_ROOM_TTL_MS = 10 * 60 * 1000;
 
 class MultiplayerController {
   private ws: WebSocket | null = null;
+  private readonly realtime = new SupabaseRealtimeTransport();
+  private mode: MpTransportMode = 'supabase';
   private status: MpConnectionStatus = 'disconnected';
   private lastError = '';
   private peerId = '';
@@ -40,11 +46,15 @@ class MultiplayerController {
   private readonly chatListeners = new Set<(msg: MpChatMessage) => void>();
 
   getStatus(): MpConnectionStatus { return this.status; }
+  getTransportMode(): MpTransportMode { return this.mode; }
   getLastError(): string { return this.lastError; }
   getPeerId(): string { return this.peerId; }
   getRoomCode(): string { return this.roomCode; }
   getWsUrl(): string { return this.wsUrl; }
-  isConnected(): boolean { return this.status === 'connected' && this.ws !== null; }
+  isConnected(): boolean {
+    if (this.status !== 'connected') return false;
+    return this.mode === 'supabase' ? this.realtime.isConnected : this.ws !== null;
+  }
   getPeers(): PeerState[] { return [...this.peers.values()]; }
   getPlayerCount(): number { return this.peers.size + (this.isConnected() ? 1 : 0); }
   getChatLog(): readonly MpChatMessage[] { return this.chatLog; }
@@ -69,6 +79,85 @@ class MultiplayerController {
     for (const cb of this.chatListeners) cb(msg);
   }
 
+  async connectRealtime(
+    rawRoomCode: string,
+    identity: MpJoinIdentity,
+    opts?: { isHost?: boolean; roomName?: string },
+  ): Promise<{ ok: boolean; error?: string }> {
+    this.disconnect();
+    const code = normalizeRoomCode(rawRoomCode);
+    if (code.length < 3) return { ok: false, error: 'Mã phòng tối thiểu 3 ký tự.' };
+
+    this.mode = 'supabase';
+    this.status = 'connecting';
+    this.lastError = '';
+    this.roomCode = code;
+    this.roomName = opts?.roomName?.trim() || code;
+    this.wsUrl = SUPABASE_REALTIME_URL;
+    this.isHost = Boolean(opts?.isHost);
+    this.peerId = `rt_${Math.random().toString(36).slice(2, 10)}`;
+    this.peers.clear();
+    this.chatLog.length = 0;
+    this.emitState();
+
+    const initialPeer: PeerState = {
+      peerId: this.peerId,
+      userId: identity.userId,
+      displayName: identity.displayName || 'Adventurer',
+      heroClass: identity.heroClass || 'longsword',
+      level: Math.max(1, identity.level || 1),
+      x: 480,
+      y: 384,
+      flipX: false,
+      anim: 'idle',
+      zone: identity.zone ?? 'TOWN',
+      floor: identity.floor ?? 1,
+      hp: 120,
+      maxHp: 120,
+    };
+
+    const res = await this.realtime.connect(code, this.peerId, initialPeer, {
+      onPeersSync: (list) => {
+        const nextIds = new Set(list.map((p) => p.peerId));
+        for (const id of [...this.peers.keys()]) {
+          if (!nextIds.has(id)) this.peers.delete(id);
+        }
+        for (const p of list) {
+          const prev = this.peers.get(p.peerId);
+          this.peers.set(p.peerId, prev ? { ...prev, displayName: p.displayName, heroClass: p.heroClass, level: p.level } : p);
+        }
+        this.emitState();
+      },
+      onPeerState: (peer) => {
+        this.peers.set(peer.peerId, peer);
+        this.emitState();
+      },
+      onChat: (msg) => this.emitChat(msg),
+      onClose: () => {
+        if (this.mode === 'supabase') {
+          this.status = 'disconnected';
+          this.peers.clear();
+          this.emitState();
+        }
+      },
+    });
+
+    if (!res.ok) {
+      this.status = 'error';
+      this.lastError = res.error ?? 'Kết nối Supabase Realtime thất bại.';
+      this.emitState();
+      return res;
+    }
+
+    this.status = 'connected';
+    this.startHeartbeat();
+    if (this.isHost) {
+      void this.publishHostedRoom(this.roomCode, this.roomName, SUPABASE_REALTIME_URL, identity.displayName);
+    }
+    this.emitState();
+    return { ok: true };
+  }
+
   connect(
     wsUrl: string,
     rawRoomCode: string,
@@ -84,6 +173,7 @@ class MultiplayerController {
     }
 
     saveMpWsUrl(cleanUrl);
+    this.mode = 'ws';
     this.status = 'connecting';
     this.lastError = '';
     this.roomCode = code;
@@ -101,7 +191,6 @@ class MultiplayerController {
         settled = true;
         resolve(res);
       };
-
       const timeout = setTimeout(() => {
         if (!settled) {
           this.status = 'error';
@@ -217,7 +306,12 @@ class MultiplayerController {
   }
 
   sendState(state: Omit<PeerState, 'peerId' | 'userId' | 'displayName'>): void {
-    if (!this.isConnected() || !this.ws || this.ws.readyState !== WebSocket.OPEN) return;
+    if (!this.isConnected()) return;
+    if (this.mode === 'supabase') {
+      this.realtime.sendState(state);
+      return;
+    }
+    if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return;
     const now = performance.now();
     if (now - this.lastSendMs < SEND_INTERVAL_MS) return;
     this.lastSendMs = now;
@@ -225,7 +319,13 @@ class MultiplayerController {
   }
 
   sendChat(text: string): void {
-    if (!this.isConnected() || !this.ws || this.ws.readyState !== WebSocket.OPEN) return;
+    if (!this.isConnected()) return;
+    if (this.mode === 'supabase') {
+      const sent = this.realtime.sendChat(text);
+      if (sent) this.emitChat(sent);
+      return;
+    }
+    if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return;
     const clean = text.trim().slice(0, 140);
     if (!clean) return;
     this.ws.send(JSON.stringify({ type: 'chat', text: clean }));
@@ -236,6 +336,7 @@ class MultiplayerController {
     if (this.isHost && this.roomCode) {
       void this.unpublishHostedRoom(this.roomCode);
     }
+    this.realtime.disconnect();
     const sock = this.ws;
     this.ws = null;
     this.peers.clear();
@@ -253,11 +354,16 @@ class MultiplayerController {
   private startHeartbeat(): void {
     this.stopHeartbeat();
     this.heartbeatTimer = setInterval(() => {
-      if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+      if (this.mode === 'ws' && this.ws && this.ws.readyState === WebSocket.OPEN) {
         this.ws.send(JSON.stringify({ type: 'ping' }));
       }
       if (this.isHost && this.roomCode) {
-        void this.publishHostedRoom(this.roomCode, this.roomName, this.wsUrl, CloudAuthService.getUser()?.displayName ?? 'Host');
+        void this.publishHostedRoom(
+          this.roomCode,
+          this.roomName,
+          this.wsUrl,
+          CloudAuthService.getUser()?.displayName ?? 'Host',
+        );
       }
     }, HEARTBEAT_INTERVAL_MS);
   }
@@ -271,11 +377,13 @@ class MultiplayerController {
 
   async listActiveRooms(): Promise<ActiveRoomRecord[]> {
     const sb = getSupabaseClient();
-    if (!sb || !CloudAuthService.isAuthenticated()) return [];
+    if (!sb) return [];
+    const cutoff = new Date(Date.now() - ACTIVE_ROOM_TTL_MS).toISOString();
     const { data, error } = await sb
       .from('ase_rooms')
       .select('room_code, host_name, room_name, ws_url, player_count, max_players, last_heartbeat')
       .eq('is_active', true)
+      .gte('last_heartbeat', cutoff)
       .order('last_heartbeat', { ascending: false })
       .limit(20);
     if (error || !data) return [];

@@ -175,7 +175,7 @@ export class TitleScene extends Phaser.Scene {
         <button class="as-btn" data-act="guide-kbd" style="font-size:12.5px">⌨ ${I18n.getLang() === 'vi' ? 'BẢNG PHÍM TẮT' : 'KEYBOARD CONTROLS'}</button>
         <button class="as-btn" data-act="open-editor" style="font-size:12.5px">🛠 ${I18n.getLang() === 'vi' ? 'TẠO MAP (KÉO-THẢ)' : 'MAP EDITOR'}</button>
         <button class="as-btn gold" data-act="open-map-review" style="font-size:12.5px">🗺 ${I18n.getLang() === 'vi' ? 'REVIEW MAP' : 'MAP REVIEW'}</button>
-        <button class="as-btn" data-act="open-mp" style="font-size:12.5px;border-color:#38bdf8;color:#e0f2fe">🌐 ${vi ? 'MULTIPLAYER (HOST)' : 'MULTIPLAYER'}</button>
+        <button class="as-btn" data-act="open-mp" style="font-size:12.5px;border-color:#38bdf8;color:#e0f2fe">☁ ${vi ? 'MULTIPLAYER ONLINE' : 'MULTIPLAYER'}</button>
       </div>
       <div class="as-card" style="margin-top:clamp(10px, 2.5vh, 22px);padding:4px 16px;font-size:clamp(12px, 2.2vw, 14px);font-weight:700;color:#fde68a;text-align:center">${escHtml(t('title.records', { floor: rec.bestFloor, kills: rec.bestKills }))}</div>
       <div style="position:absolute;bottom:10px;font-size:12.5px;color:#e0c389;text-align:center;padding:0 12px;text-shadow:1px 1px 0 #120a24">${escHtml(hasSave ? t('title.hint_save') : t('title.hint_new'))}</div>`;

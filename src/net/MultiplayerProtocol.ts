@@ -1,4 +1,6 @@
 export type MpConnectionStatus = 'disconnected' | 'connecting' | 'connected' | 'error';
+export type MpTransportMode = 'supabase' | 'ws';
+export const SUPABASE_REALTIME_URL = 'supabase://realtime';
 
 export interface PeerState {
   peerId: string;

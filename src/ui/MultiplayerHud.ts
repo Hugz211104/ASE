@@ -46,16 +46,18 @@ export class MultiplayerHud {
     const vi = I18n.getLang() === 'vi';
     const roomCode = MultiplayerClient.getRoomCode();
     const count = MultiplayerClient.getPlayerCount();
+    const icon = MultiplayerClient.getTransportMode() === 'supabase' ? '☁' : '💻';
     const msgs = MultiplayerClient.getChatLog().slice(-10);
 
     this.root.innerHTML = `
-      <div style="display:flex;align-items:center;gap:6px;padding:3px 9px;background:rgba(10,16,32,0.9);border:1px solid #38bdf8;font-family:monospace;font-size:11px;color:#e0f2fe;">
-        <span>🌐 <strong style="color:#fde68a">${escHtml(roomCode)}</strong> · ${count} ${vi ? 'người' : 'players'}</span>
+      <div style="display:flex;align-items:center;gap:5px;padding:3px 8px;background:rgba(10,16,32,0.92);border:1px solid #38bdf8;font-family:monospace;font-size:11px;color:#e0f2fe;flex-wrap:wrap;justify-content:center;max-width:94vw;">
+        <span>${icon} <strong style="color:#fde68a">${escHtml(roomCode)}</strong> · ${count} ${vi ? 'người' : 'players'}</span>
+        <button type="button" data-mph="copy" title="Copy mã phòng" style="background:#1e293b;color:#fde68a;border:1px solid #475569;padding:1px 5px;font-size:10px;cursor:pointer;">📋</button>
         <button type="button" data-mph="chat" style="background:#1e293b;color:#7dd3fc;border:1px solid #475569;padding:1px 6px;font-size:10px;cursor:pointer;">💬 ${this.chatOpen ? (vi ? 'ẨN' : 'HIDE') : 'CHAT'}</button>
         <button type="button" data-mph="leave" style="background:#450a0a;color:#fecaca;border:1px solid #f87171;padding:1px 6px;font-size:10px;cursor:pointer;">✕ ${vi ? 'RỜI' : 'LEAVE'}</button>
       </div>
       ${this.chatOpen ? `
-        <div style="width:280px;background:rgba(9,13,26,0.94);border:1px solid #38bdf8;padding:6px;font-family:monospace;font-size:11px;color:#f8fafc;">
+        <div style="width:min(280px,88vw);background:rgba(9,13,26,0.94);border:1px solid #38bdf8;padding:6px;font-family:monospace;font-size:11px;color:#f8fafc;">
           <div style="max-height:110px;overflow-y:auto;margin-bottom:5px;display:flex;flex-direction:column;gap:2px;">
             ${msgs.length === 0
               ? `<span style="color:#64748b">${vi ? 'Chưa có tin nhắn...' : 'No messages yet...'}</span>`
@@ -68,6 +70,9 @@ export class MultiplayerHud {
           </form>
         </div>` : ''}`;
 
+    bindClick(this.root.querySelector('[data-mph="copy"]'), () => {
+      try { void navigator.clipboard.writeText(roomCode); } catch { /* ignore */ }
+    });
     bindClick(this.root.querySelector('[data-mph="chat"]'), () => {
       this.chatOpen = !this.chatOpen;
       this.render();
