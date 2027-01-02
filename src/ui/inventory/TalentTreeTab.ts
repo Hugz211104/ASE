@@ -1,116 +1,150 @@
-import { TALENT_BY_ID, TALENT_NODES } from '../../config/arpgConfig';
-import {
-  computeClassTalentBonus,
-  formatClassTalentBonusSummary,
-  getClassTalentProfile,
-} from '../../config/classTalentTrees';
 import { getHeroClass } from '../../config/heroClasses';
+import {
+  POE_TREE_HEIGHT,
+  POE_TREE_WIDTH,
+  buildClassTalentTree,
+  computePoeTreeTotals,
+  formatPoeStatList,
+  getPoeNode,
+  getPoeTreeBranchMeta,
+} from '../../config/poeTalentTree';
 import { I18n } from '../../core/I18n';
 import { InventorySystem } from '../../items/InventorySystem';
-import type { TalentId } from '../../items/ItemTypes';
 import { escHtml } from '../UiDom';
 
-export function renderTalentsTabHtml(selectedTalentId: TalentId): string {
+export interface TalentViewState {
+  selectedId: string;
+  panX: number;
+  panY: number;
+  zoom: number;
+}
+
+export function renderTalentsTabHtml(view: TalentViewState): string {
   const isVi = I18n.getLang() === 'vi';
   const tp = InventorySystem.talentPoints;
   const heroCls = getHeroClass(InventorySystem.heroClass);
-  const clsTree = getClassTalentProfile(heroCls.id);
-  const clsBonus = computeClassTalentBonus(heroCls.id, InventorySystem.talents);
-  const clsSummary = formatClassTalentBonusSummary(clsBonus);
+  const nodes = buildClassTalentTree(heroCls.id);
+  const branchMeta = getPoeTreeBranchMeta(heroCls.id);
+  const totals = computePoeTreeTotals(heroCls.id, InventorySystem.talents);
+  const statLines = formatPoeStatList(totals);
+  const rankMap = InventorySystem.talents as Record<string, number | undefined>;
+  const spentTotal = nodes.reduce((sum, n) => sum + (rankMap[n.id] ?? 0), 0);
 
   const lines: string[] = [];
-  for (const node of TALENT_NODES) {
-    const childRk = InventorySystem.talents[node.id] ?? 0;
+  for (const node of nodes) {
+    const childRk = rankMap[node.id] ?? 0;
     const unlocked = InventorySystem.isTalentUnlocked(node.id);
     for (const pid of node.requires) {
-      const parent = TALENT_BY_ID[pid];
+      const parent = getPoeNode(heroCls.id, pid);
       if (!parent) continue;
-      const parentRk = InventorySystem.talents[pid] ?? 0;
+      const parentRk = rankMap[pid] ?? 0;
       const active = parentRk > 0 && childRk > 0;
       const ready = parentRk > 0 && unlocked && childRk === 0;
       const stroke = active ? node.color : ready ? '#f4b41b' : '#3a2d5c';
-      const sw = active ? 3.5 : ready ? 2.6 : 2;
+      const sw = active ? 3.5 : ready ? 2.4 : 1.7;
       const dash = ready ? ' stroke-dasharray="6 4"' : '';
-      lines.push(`<line x1="${parent.x}" y1="${parent.y}" x2="${node.x}" y2="${node.y}" stroke="${stroke}" stroke-width="${sw}" stroke-opacity="${active ? 0.95 : ready ? 0.78 : 0.55}"${dash} />`);
+      lines.push(
+        `<line x1="${parent.x}" y1="${parent.y}" x2="${node.x}" y2="${node.y}" stroke="${stroke}" stroke-width="${sw}" stroke-opacity="${active ? 0.95 : ready ? 0.78 : 0.45}"${dash} />`,
+      );
     }
   }
 
-  const nodeBtns = TALENT_NODES.map((n) => {
-    const cur = InventorySystem.talents[n.id] ?? 0;
-    const maxed = cur >= n.maxRank;
-    const unlocked = InventorySystem.isTalentUnlocked(n.id);
-    const canSpend = InventorySystem.canSpendTalent(n.id);
-    const isSel = selectedTalentId === n.id;
-    const leftPct = ((n.x / 900) * 100).toFixed(2);
-    const topPct = ((n.y / 410) * 100).toFixed(2);
-    const cls = [
-      'as-tree-node',
-      n.isKeystone ? 'keystone' : '',
-      n.id === 'origin_core' ? 'origin' : '',
-      maxed ? 'maxed' : cur > 0 ? 'invested' : canSpend ? 'available' : !unlocked ? 'locked' : '',
-      isSel ? 'selected' : '',
-    ].filter(Boolean).join(' ');
+  const branchLabels = branchMeta
+    .map(
+      (b) =>
+        `<div class="as-tree-branch-lbl" style="left:${b.x}px;top:${b.y}px;color:${b.color};transform:translate(-50%,-50%)">${escHtml(b.name)}</div>`,
+    )
+    .join('');
 
-    return `
-      <button class="${cls}" style="left:${leftPct}%;top:${topPct}%;border-color:${cur > 0 || isSel ? n.color : canSpend ? '#f4b41b' : '#4a3a6e'}" data-tree-select="${n.id}" type="button" title="${escHtml(isVi ? n.nameVi : n.nameEn)}">
-        <img src="${n.iconUrl}" alt="" />
-        <span class="node-rk" style="color:${maxed ? '#fde047' : cur > 0 ? '#ffffff' : '#94a3b8'}">${cur}/${n.maxRank}</span>
-      </button>`;
-  }).join('');
+  const nodeBtns = nodes
+    .map((n) => {
+      const cur = rankMap[n.id] ?? 0;
+      const maxed = cur >= n.maxRank;
+      const unlocked = InventorySystem.isTalentUnlocked(n.id);
+      const canSpend = InventorySystem.canSpendTalent(n.id);
+      const isSel = view.selectedId === n.id;
+      const cls = [
+        'as-tree-node',
+        n.isKeystone ? 'keystone' : '',
+        n.isOrigin ? 'origin' : '',
+        maxed ? 'maxed' : cur > 0 ? 'invested' : canSpend ? 'available' : !unlocked ? 'locked' : '',
+        isSel ? 'selected' : '',
+      ]
+        .filter(Boolean)
+        .join(' ');
+      return `
+        <button class="${cls}" style="left:${n.x}px;top:${n.y}px;border-color:${cur > 0 || isSel ? n.color : canSpend ? '#f4b41b' : '#4a3a6e'}" data-tree-select="${n.id}" type="button" title="${escHtml(n.nameVi)}">
+          <img src="${n.iconUrl}" alt="" />
+          <span class="node-rk" style="color:${maxed ? '#fde047' : cur > 0 ? '#ffffff' : '#94a3b8'}">${cur}/${n.maxRank}</span>
+        </button>`;
+    })
+    .join('');
 
-  const sel = TALENT_BY_ID[selectedTalentId] ?? TALENT_NODES[0];
-  const selCur = InventorySystem.talents[sel.id] ?? 0;
+  const sel = getPoeNode(heroCls.id, view.selectedId) ?? nodes[0];
+  const selCur = rankMap[sel.id] ?? 0;
   const selMaxed = selCur >= sel.maxRank;
   const selUnlocked = InventorySystem.isTalentUnlocked(sel.id);
   const selCanAdd = InventorySystem.canSpendTalent(sel.id);
   const reqNames = sel.requires
-    .map((pid) => {
-      const p = TALENT_BY_ID[pid];
-      return p ? (isVi ? p.nameVi : p.nameEn) : pid;
-    })
-    .join(sel.requireAll ? ' + ' : (isVi ? ' hoặc ' : ' or '));
+    .map((pid) => getPoeNode(heroCls.id, pid)?.nameVi ?? pid)
+    .join(isVi ? ' hoặc ' : ' or ');
 
   const allocBtnLabel = selMaxed
-    ? (isVi ? 'ĐÃ TỐI ĐA' : 'MAXED')
+    ? 'ĐÃ TỐI ĐA'
     : !selUnlocked
-      ? (isVi ? 'CHƯA MỞ KHÓA' : 'LOCKED')
+      ? 'CHƯA MỞ KHÓA'
       : tp > 0
-        ? (isVi ? '+1 ĐIỂM KỸ NĂNG' : '+1 SKILL POINT')
-        : (isVi ? 'CẦN ĐIỂM THIÊN PHÚ' : 'NEED POINTS');
+        ? '+1 ĐIỂM KỸ NĂNG'
+        : 'CẦN ĐIỂM THIÊN PHÚ';
 
   return `
-    <div class="as-tree-wrap">
+    <div class="as-tree-wrap as-poe-wrap">
       <div class="as-tree-hdr">
-        <div style="font-size:13.5px;font-weight:800;color:${heroCls.accentCss}">
-          ${isVi ? 'CÂY THIÊN PHÚ POE2 (22 Ô)' : 'CLASS TREE (22 NODES)'}: ${escHtml(isVi ? heroCls.nameVi : heroCls.nameEn)} • LV.${InventorySystem.level} &nbsp;•&nbsp;
-          ${isVi ? 'ĐIỂM CHƯA CỘNG' : 'POINTS'}: <span style="font-size:16px;color:#ffffff">${tp}</span>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+          <img src="${heroCls.portraitUrl}" alt="" style="width:26px;height:26px;object-fit:contain;image-rendering:pixelated" />
+          <span style="font-size:13.5px;font-weight:800;color:${heroCls.accentCss}">
+            CÂY THIÊN PHÚ ${escHtml(heroCls.nameVi.toUpperCase())} (${nodes.length} Ô) • LV.${InventorySystem.level} • ${spentTotal} đã cộng
+          </span>
+          <span style="font-size:12.5px;color:#fef08a;font-weight:800">• CÒN: ${tp} ĐIỂM</span>
         </div>
-        <div style="font-size:11px;color:#cbb9e0">${escHtml(clsTree.summaryVi)}</div>
-        <button class="as-btn orange" style="font-size:11.5px" data-act="reset-talents">${isVi ? 'TẨY ĐIỂM MIỄN PHÍ' : 'FREE RESPEC'}</button>
+        <div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap">
+          <button class="as-btn" style="font-size:11px;padding:2px 7px" data-tree-zoom="out" title="Thu nhỏ">−</button>
+          <span style="font-size:11px;color:#cbd5e1;min-width:38px;text-align:center">${Math.round(view.zoom * 100)}%</span>
+          <button class="as-btn" style="font-size:11px;padding:2px 7px" data-tree-zoom="in" title="Phóng to">+</button>
+          <button class="as-btn" style="font-size:11px;padding:2px 7px" data-tree-zoom="center" title="Về tâm">◎ Tâm</button>
+          <button class="as-btn orange" style="font-size:11px" data-act="reset-talents">TẨY MIỄN PHÍ</button>
+        </div>
       </div>
-      <div class="as-scroll-strip" style="border-color:${heroCls.accentCss};padding:4px 8px;margin-bottom:4px;font-size:11px">
-        <img src="${heroCls.portraitUrl}" alt="" style="width:24px;height:24px;object-fit:contain;image-rendering:pixelated" />
-        <b style="color:${heroCls.accentCss}">✦ BUFF ĐẶC THÙ (${clsBonus.spentPoints} điểm):</b>
-        <span style="color:#fef08a">${escHtml(clsSummary)}</span>
+
+      <div class="as-poe-layout">
+        <div class="as-poe-viewport" data-poe-viewport="1">
+          <div class="as-poe-world" data-poe-world="1" style="width:${POE_TREE_WIDTH}px;height:${POE_TREE_HEIGHT}px;transform:translate(${Math.round(view.panX)}px, ${Math.round(view.panY)}px) scale(${view.zoom.toFixed(3)})">
+            <svg class="as-tree-svg" viewBox="0 0 ${POE_TREE_WIDTH} ${POE_TREE_HEIGHT}" width="${POE_TREE_WIDTH}" height="${POE_TREE_HEIGHT}">${lines.join('')}</svg>
+            ${branchLabels}
+            ${nodeBtns}
+          </div>
+          <div class="as-poe-hint">Kéo chuột để di chuyển cây • Cuộn chuột để zoom</div>
+        </div>
+
+        <aside class="as-poe-stats">
+          <div class="as-poe-stats-hdr">CHỈ SỐ CHI TIẾT (${escHtml(heroCls.nameVi)})</div>
+          <div class="as-poe-stats-list">
+            ${statLines.map((ln) => `<div class="as-poe-stat-row">${escHtml(ln)}</div>`).join('')}
+          </div>
+        </aside>
       </div>
-      <div class="as-tree-stage">
-        <svg class="as-tree-svg" viewBox="0 0 900 410" preserveAspectRatio="none">${lines.join('')}</svg>
-        <div class="as-tree-branch-lbl" style="left:16%;top:4%;color:#fb923c">${escHtml(isVi ? clsTree.branches.leftVi : clsTree.branches.leftEn)}</div>
-        <div class="as-tree-branch-lbl" style="right:14%;top:4%;color:#38bdf8">${escHtml(isVi ? clsTree.branches.rightVi : clsTree.branches.rightEn)}</div>
-        <div class="as-tree-branch-lbl" style="left:50%;top:62%;transform:translateX(-50%);color:#4ade80">${escHtml(isVi ? clsTree.branches.bottomVi : clsTree.branches.bottomEn)}</div>
-        ${nodeBtns}
-      </div>
+
       <div class="as-tree-inspector" style="border-color:${sel.color}">
         <div class="as-skill-icon-box lg" style="border-color:${sel.color}"><img src="${sel.iconUrl}" alt="" /></div>
         <div style="flex:1;min-width:0">
           <div style="font-size:14px;font-weight:800;color:${sel.color}">
-            ${escHtml(isVi ? sel.nameVi : sel.nameEn)}
+            ${escHtml(sel.nameVi)}
             <span style="color:#fef08a;font-size:12px;margin-left:6px">(${selCur} / ${sel.maxRank})</span>
           </div>
-          <div style="font-size:12px;color:#e2d9f3;margin-top:2px">${escHtml(isVi ? sel.descVi : sel.descEn)}</div>
-          ${!selUnlocked && reqNames ? `<div style="font-size:11px;color:#fda4af;margin-top:2px">${isVi ? 'Yêu cầu mở trước' : 'Requires'}: ${escHtml(reqNames)}</div>` : ''}
+          <div style="font-size:12px;color:#e2d9f3;margin-top:2px">${escHtml(sel.descVi)}</div>
+          ${!selUnlocked && reqNames ? `<div style="font-size:11px;color:#fda4af;margin-top:2px">Yêu cầu mở trước: ${escHtml(reqNames)}</div>` : ''}
         </div>
-        <button class="as-btn ${selCanAdd ? 'gold' : 'disabled'}" data-talent="${sel.id}" style="min-width:140px">${allocBtnLabel}</button>
+        <button class="as-btn ${selCanAdd ? 'gold' : 'disabled'}" data-talent="${sel.id}" style="min-width:144px">${allocBtnLabel}</button>
       </div>
     </div>`;
 }

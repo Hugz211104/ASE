@@ -164,9 +164,15 @@ export function applySnapshotToState(state: InventoryPersistState, snap: SaveSna
   state.talentPoints = Math.max(0, Math.floor(Number(snap.talentPoints) || 0));
   state.talents = {};
   if (snap.talents && typeof snap.talents === 'object') {
+    const tOut = state.talents as Record<string, number>;
     for (const node of TALENT_NODES) {
       const v = Math.floor(Number(snap.talents[node.id]) || 0);
       if (v > 0) state.talents[node.id] = Math.min(node.maxRank, v);
+    }
+    for (const [k, rawVal] of Object.entries(snap.talents as Record<string, unknown>)) {
+      if (!k.startsWith('poe_')) continue;
+      const v = Math.floor(Number(rawVal) || 0);
+      if (v > 0) tOut[k] = Math.min(3, v);
     }
   }
   state.learnedSkills = new Set<ActiveSkillId>(['gale_dash', 'quad_nova', 'crimson_tempest']);

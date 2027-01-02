@@ -6,7 +6,7 @@ import { MAX_SKILL_RANK, SKILLS_BY_ID, type ActiveSkillId } from '../config/skil
 import { EventBus } from '../core/EventBus';
 import { I18n, t } from '../core/I18n';
 import { InventorySystem } from '../items/InventorySystem';
-import type { EquipSlot, RuneId, TalentId } from '../items/ItemTypes';
+import type { EquipSlot, RuneId } from '../items/ItemTypes';
 import { renderSkillsTabHtml } from './inventory/ActiveSkillsTab';
 import { renderClassSwitchTabHtml } from './inventory/ClassSwitchTab';
 import { renderGearTabHtml, slotToFilter, type BagFilter } from './inventory/GearBagTab';
@@ -25,7 +25,11 @@ export class InventoryOverlay {
   private selectedBagId?: string;
   private bulkMode = false;
   private readonly bulkSelectedIds = new Set<string>();
-  private selectedTalentId: TalentId = 'origin_core';
+  private selectedTalentId = 'origin_core';
+  private treePanX = -730;
+  private treePanY = -560;
+  private treeZoom = 0.78;
+  private treeCentered = false;
 
   constructor(_scene: Phaser.Scene, private readonly onClose: () => void) {
     this.root = document.createElement('div');
@@ -58,7 +62,12 @@ export class InventoryOverlay {
         : this.tab === 'skills'
           ? renderSkillsTabHtml()
           : this.tab === 'talents'
-            ? renderTalentsTabHtml(this.selectedTalentId)
+            ? renderTalentsTabHtml({
+                selectedId: this.selectedTalentId,
+                panX: this.treePanX,
+                panY: this.treePanY,
+                zoom: this.treeZoom,
+              })
             : this.tab === 'class'
               ? renderClassSwitchTabHtml()
               : renderMaterialsTabHtml();
@@ -289,9 +298,66 @@ export class InventoryOverlay {
     }
   }
 
+  private centerTalentViewport(): void {
+    const vp = this.root.querySelector<HTMLElement>('[data-poe-viewport="1"]');
+    const vw = vp?.clientWidth || 720;
+    const vh = vp?.clientHeight || 400;
+    this.treePanX = Math.round(vw / 2 - 1100 * this.treeZoom);
+    this.treePanY = Math.round(vh / 2 - 750 * this.treeZoom);
+  }
+
   private bindTalentEvents(): void {
+    const vp = this.root.querySelector<HTMLElement>('[data-poe-viewport="1"]');
+    const world = this.root.querySelector<HTMLElement>('[data-poe-world="1"]');
+    if (vp && world) {
+      if (!this.treeCentered) {
+        this.treeCentered = true;
+        this.centerTalentViewport();
+        world.style.transform = `translate(${this.treePanX}px, ${this.treePanY}px) scale(${this.treeZoom.toFixed(3)})`;
+      }
+      let dragging = false;
+      let startX = 0;
+      let startY = 0;
+      let origX = 0;
+      let origY = 0;
+      vp.addEventListener('pointerdown', (e) => {
+        if ((e.target as HTMLElement).closest('button')) return;
+        dragging = true;
+        startX = e.clientX;
+        startY = e.clientY;
+        origX = this.treePanX;
+        origY = this.treePanY;
+        vp.setPointerCapture?.(e.pointerId);
+      });
+      vp.addEventListener('pointermove', (e) => {
+        if (!dragging) return;
+        this.treePanX = origX + (e.clientX - startX);
+        this.treePanY = origY + (e.clientY - startY);
+        world.style.transform = `translate(${Math.round(this.treePanX)}px, ${Math.round(this.treePanY)}px) scale(${this.treeZoom.toFixed(3)})`;
+      });
+      const stopDrag = (): void => { dragging = false; };
+      vp.addEventListener('pointerup', stopDrag);
+      vp.addEventListener('pointercancel', stopDrag);
+      vp.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        const factor = e.deltaY > 0 ? 0.9 : 1.11;
+        this.treeZoom = Math.max(0.4, Math.min(1.6, this.treeZoom * factor));
+        world.style.transform = `translate(${Math.round(this.treePanX)}px, ${Math.round(this.treePanY)}px) scale(${this.treeZoom.toFixed(3)})`;
+      }, { passive: false });
+    }
+
+    this.root.querySelectorAll<HTMLElement>('[data-tree-zoom]').forEach((btn) => {
+      bindClick(btn, () => {
+        const mode = btn.dataset.treeZoom;
+        if (mode === 'in') this.treeZoom = Math.min(1.6, this.treeZoom * 1.15);
+        else if (mode === 'out') this.treeZoom = Math.max(0.4, this.treeZoom * 0.87);
+        else { this.treeZoom = 0.78; this.centerTalentViewport(); }
+        this.render();
+      });
+    });
+
     this.root.querySelectorAll<HTMLElement>('[data-tree-select]').forEach((el) => {
-      const tid = el.dataset.treeSelect as TalentId;
+      const tid = el.dataset.treeSelect!;
       bindClick(el, () => {
         if (this.selectedTalentId === tid && InventorySystem.canSpendTalent(tid)) {
           InventorySystem.spendTalent(tid);
@@ -307,7 +373,7 @@ export class InventoryOverlay {
 
     this.root.querySelectorAll<HTMLElement>('[data-talent]').forEach((el) => {
       bindClick(el, () => {
-        const tid = el.dataset.talent as TalentId;
+        const tid = el.dataset.talent!;
         if (InventorySystem.spendTalent(tid)) {
           AudioManager.playLevelUp();
           this.render();

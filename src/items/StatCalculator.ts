@@ -1,6 +1,7 @@
 import { RUNES_CONFIG } from '../config/arpgConfig';
 import { BALANCE } from '../config/balance';
 import { computeClassTalentBonus } from '../config/classTalentTrees';
+import { computePoeTreeTotals } from '../config/poeTalentTree';
 import type { ElementType } from '../config/elementConfig';
 import { ITEMS_CONFIG } from '../config/itemsConfig';
 import { getWeaponEvoStage, inferWeaponType, WEAPON_ARCHETYPES } from '../config/weaponsConfig';
@@ -179,7 +180,20 @@ export function computePlayerStats(equipped: EquippedGear, talents: TalentRanks 
   maxHp += rk('iron_will') * 25;
   parryBonusMs += rk('iron_will') * 20;
 
-  // Apply Class-Specific Skill Tree Specialization Buffs
+  // Apply Class-Specific Skill Tree Specialization Buffs + 85-node PoE2 Constellation Totals
+  const poeTotals = computePoeTreeTotals(mainWeaponType, talents);
+  atk += poeTotals.atk;
+  maxHp += Math.round(poeTotals.maxHp);
+  maxGuard += Math.round(poeTotals.maxGuard);
+  critChance += poeTotals.critChance;
+  critDamageMult += poeTotals.critDamageMult;
+  attackSpeedPct += poeTotals.attackSpeedPct;
+  moveSpeedPct += poeTotals.moveSpeedPct;
+  cdr += poeTotals.cdr;
+  lifesteal += poeTotals.lifesteal;
+  parryBonusMs += Math.round(poeTotals.parryBonusMs);
+  thorns += poeTotals.thorns;
+
   const clsBonus = computeClassTalentBonus(mainWeaponType, talents);
   if (clsBonus.atkPct > 0) atk = Math.round(atk * (1 + clsBonus.atkPct));
   maxHp += clsBonus.maxHp;

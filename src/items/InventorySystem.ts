@@ -1,5 +1,6 @@
 import { ATK_ELIXIR_COST, DEF_ELIXIR_COST, ELIXIR_MAX_COUNT } from '../combat/ElixirAndMana';
-import { TALENT_BY_ID, TALENT_NODES, xpRequiredForLevel } from '../config/arpgConfig';
+import { TALENT_BY_ID, xpRequiredForLevel } from '../config/arpgConfig';
+import { buildClassTalentTree, getPoeNode } from '../config/poeTalentTree';
 import { BALANCE } from '../config/balance';
 import { getHeroClass, isSkillAllowedForClass, isWeaponAllowedForClass, type HeroClassId } from '../config/heroClasses';
 import { ITEMS_CONFIG, MATERIAL_META } from '../config/itemsConfig';
@@ -203,8 +204,14 @@ class InventoryStore {
     return { levelsGained, newLevel: this.level, gainedXp };
   }
 
-  isTalentUnlocked(id: TalentId): boolean {
-    const node = TALENT_BY_ID[id];
+  isTalentUnlocked(id: TalentId | string): boolean {
+    const poeNode = getPoeNode(this.heroClass, id);
+    const rankMap = this.talents as Record<string, number | undefined>;
+    if (poeNode) {
+      if (poeNode.requires.length === 0) return true;
+      return poeNode.requires.some((pid) => (rankMap[pid] ?? 0) > 0);
+    }
+    const node = TALENT_BY_ID[id as TalentId];
     if (!node) return false;
     if (node.requires.length === 0) return true;
     return node.requireAll
@@ -212,24 +219,38 @@ class InventoryStore {
       : node.requires.some((pid) => (this.talents[pid] ?? 0) > 0);
   }
 
-  canSpendTalent(id: TalentId): boolean {
+  canSpendTalent(id: TalentId | string): boolean {
     if (this.talentPoints <= 0) return false;
-    const node = TALENT_BY_ID[id];
-    if (!node || (this.talents[id] ?? 0) >= node.maxRank) return false;
+    const rankMap = this.talents as Record<string, number | undefined>;
+    const poeNode = getPoeNode(this.heroClass, id);
+    if (poeNode) {
+      if ((rankMap[id] ?? 0) >= poeNode.maxRank) return false;
+      return this.isTalentUnlocked(id);
+    }
+    const node = TALENT_BY_ID[id as TalentId];
+    if (!node || (this.talents[id as TalentId] ?? 0) >= node.maxRank) return false;
     return this.isTalentUnlocked(id);
   }
 
-  spendTalent(id: TalentId): boolean {
+  spendTalent(id: TalentId | string): boolean {
     if (!this.canSpendTalent(id)) return false;
-    this.talents[id] = (this.talents[id] ?? 0) + 1;
+    const rankMap = this.talents as Record<string, number | undefined>;
+    rankMap[id] = (rankMap[id] ?? 0) + 1;
     this.talentPoints -= 1;
     this.commitChange(true);
     return true;
   }
 
   resetTalents(): boolean {
+    const rankMap = this.talents as Record<string, number | undefined>;
+    const seen = new Set<string>();
     let spent = 0;
-    for (const node of TALENT_NODES) spent += this.talents[node.id] ?? 0;
+    for (const n of buildClassTalentTree(this.heroClass)) {
+      if (!seen.has(n.id)) { seen.add(n.id); spent += rankMap[n.id] ?? 0; }
+    }
+    for (const k of Object.keys(rankMap)) {
+      if (!seen.has(k)) { seen.add(k); spent += rankMap[k] ?? 0; }
+    }
     if (spent <= 0) return false;
     this.talents = {};
     this.talentPoints += spent;
