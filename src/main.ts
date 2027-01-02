@@ -12,6 +12,7 @@ import { GameScene } from './scenes/GameScene';
 import { HavenfallPreviewScene } from './scenes/HavenfallPreviewScene';
 import { HavenfallV2PreviewScene } from './scenes/HavenfallV2PreviewScene';
 import { MapEditorScene } from './scenes/MapEditorScene';
+import { ThemedMapsPreviewScene } from './scenes/ThemedMapsPreviewScene';
 import { TitleScene } from './scenes/TitleScene';
 import { UIScene } from './scenes/UIScene';
 
@@ -80,6 +81,7 @@ const config: Phaser.Types.Core.GameConfig = {
     HavenfallPreviewScene,
     HavenfallV2PreviewScene,
     EmeraldDeepwoodPreviewScene,
+    ThemedMapsPreviewScene,
     MapEditorScene,
   ],
 };

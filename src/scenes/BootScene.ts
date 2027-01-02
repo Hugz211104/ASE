@@ -131,6 +131,10 @@ export class BootScene extends Phaser.Scene {
         this.scene.start('MapEditorScene');
         return;
       }
+      if (window.location.search.includes('preview=themed-maps')) {
+        this.scene.start('ThemedMapsPreviewScene');
+        return;
+      }
       if (window.location.search.includes('preview=emerald-deepwood')) {
         this.scene.start('EmeraldDeepwoodPreviewScene');
         return;
