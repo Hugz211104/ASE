@@ -88,4 +88,35 @@ describe('AS-008 WorldClock', () => {
     expect(clock.getCurrentPhase()).toBe('day');
     expect(days).toEqual([2]);
   });
+
+  it('syncs forward and backward cleanly while emitting phase, day, and minute listeners', () => {
+    const clock = new WorldClockController(); // Day 1, 08:00
+    const phases: string[] = [];
+    const days: number[] = [];
+    const minutes: number[] = [];
+    clock.onPhaseChange((next) => phases.push(next));
+    clock.onNewDay((d) => days.push(d));
+    clock.onMinuteTick((v) => minutes.push(v.totalGameMinutes));
+
+    // No-op when already equal or invalid
+    expect(clock.syncTotalMinutes(8 * 60)).toBe(false);
+    expect(clock.syncTotalMinutes(-5)).toBe(false);
+    expect(clock.syncTotalMinutes(Number.NaN)).toBe(false);
+
+    // Forward sync to Day 2, 22:30 (night)
+    expect(clock.syncTotalMinutes(1440 + 22 * 60 + 30)).toBe(true);
+    expect(clock.getDayIndex()).toBe(2);
+    expect(clock.getCurrentTime().formattedTime).toBe('22:30');
+    expect(clock.getCurrentPhase()).toBe('night');
+
+    // Backward sync to Day 1, 08:05 (day)
+    expect(clock.syncTotalMinutes(8 * 60 + 5)).toBe(true);
+    expect(clock.getDayIndex()).toBe(1);
+    expect(clock.getCurrentTime().formattedTime).toBe('08:05');
+    expect(clock.getCurrentPhase()).toBe('day');
+
+    expect(phases).toEqual(['night', 'day']);
+    expect(days).toEqual([2, 1]);
+    expect(minutes).toEqual([1440 + 22 * 60 + 30, 8 * 60 + 5]);
+  });
 });

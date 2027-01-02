@@ -7,6 +7,7 @@ import {
   SUPABASE_REALTIME_URL,
   type ActiveRoomRecord,
   type MpChatMessage,
+  type MpClockSyncMessage,
   type MpConnectionStatus,
   type MpTransportMode,
   type PeerState,
@@ -44,6 +45,8 @@ class MultiplayerController {
   private readonly chatLog: MpChatMessage[] = [];
   private readonly stateListeners = new Set<() => void>();
   private readonly chatListeners = new Set<(msg: MpChatMessage) => void>();
+  private readonly clockListeners = new Set<(msg: MpClockSyncMessage) => void>();
+  private readonly peerJoinListeners = new Set<() => void>();
 
   getStatus(): MpConnectionStatus { return this.status; }
   getTransportMode(): MpTransportMode { return this.mode; }
@@ -59,6 +62,18 @@ class MultiplayerController {
   getPlayerCount(): number { return this.peers.size + (this.isConnected() ? 1 : 0); }
   getChatLog(): readonly MpChatMessage[] { return this.chatLog; }
 
+  isClockLeader(): boolean {
+    if (!this.isConnected()) return false;
+    if (this.isHost) return true;
+    for (const p of this.peers.values()) {
+      if (p.isHost) return false;
+    }
+    for (const pid of this.peers.keys()) {
+      if (pid < this.peerId) return false;
+    }
+    return true;
+  }
+
   onStateChange(cb: () => void): () => void {
     this.stateListeners.add(cb);
     return () => { this.stateListeners.delete(cb); };
@@ -69,8 +84,26 @@ class MultiplayerController {
     return () => { this.chatListeners.delete(cb); };
   }
 
+  onClockSync(cb: (msg: MpClockSyncMessage) => void): () => void {
+    this.clockListeners.add(cb);
+    return () => { this.clockListeners.delete(cb); };
+  }
+
+  onPeerJoined(cb: () => void): () => void {
+    this.peerJoinListeners.add(cb);
+    return () => { this.peerJoinListeners.delete(cb); };
+  }
+
   private emitState(): void {
     for (const cb of this.stateListeners) cb();
+  }
+
+  private emitClock(msg: MpClockSyncMessage): void {
+    for (const cb of this.clockListeners) cb(msg);
+  }
+
+  private emitPeerJoined(): void {
+    for (const cb of this.peerJoinListeners) cb();
   }
 
   private emitChat(msg: MpChatMessage): void {
@@ -114,6 +147,7 @@ class MultiplayerController {
       floor: identity.floor ?? 1,
       hp: 120,
       maxHp: 120,
+      isHost: this.isHost,
     };
 
     const res = await this.realtime.connect(code, this.peerId, initialPeer, {
@@ -122,9 +156,19 @@ class MultiplayerController {
         for (const id of [...this.peers.keys()]) {
           if (!nextIds.has(id)) this.peers.delete(id);
         }
+        let hasNewPeer = false;
         for (const p of list) {
           const prev = this.peers.get(p.peerId);
-          this.peers.set(p.peerId, prev ? { ...prev, displayName: p.displayName, heroClass: p.heroClass, level: p.level } : p);
+          if (!prev) {
+            hasNewPeer = true;
+            this.peers.set(p.peerId, p);
+          } else if (prev.displayName !== p.displayName || prev.isHost !== p.isHost) {
+            this.peers.set(p.peerId, { ...prev, displayName: p.displayName, isHost: p.isHost });
+          }
+        }
+        if (hasNewPeer) {
+          this.realtime.forceResendNextState();
+          this.emitPeerJoined();
         }
         this.emitState();
       },
@@ -133,6 +177,7 @@ class MultiplayerController {
         this.emitState();
       },
       onChat: (msg) => this.emitChat(msg),
+      onClockSync: (msg) => this.emitClock(msg),
       onClose: () => {
         if (this.mode === 'supabase') {
           this.status = 'disconnected';
@@ -253,12 +298,19 @@ class MultiplayerController {
         if (msg.type === 'peer_join' || msg.type === 'peer_state') {
           if (msg.peer.peerId !== this.peerId) {
             this.peers.set(msg.peer.peerId, msg.peer);
+            if (msg.type === 'peer_join') this.emitPeerJoined();
             this.emitState();
           }
           return;
         }
         if (msg.type === 'peer_leave') {
           if (this.peers.delete(msg.peerId)) this.emitState();
+          return;
+        }
+        if (msg.type === 'clock') {
+          if (msg.peerId !== this.peerId) {
+            this.emitClock({ peerId: msg.peerId, totalGameMinutes: msg.totalGameMinutes, force: msg.force, ts: msg.ts });
+          }
           return;
         }
         if (msg.type === 'chat') {
@@ -316,6 +368,18 @@ class MultiplayerController {
     if (now - this.lastSendMs < SEND_INTERVAL_MS) return;
     this.lastSendMs = now;
     this.ws.send(JSON.stringify({ type: 'state', ...state }));
+  }
+
+  sendClock(totalGameMinutes: number, force = false): void {
+    if (!this.isConnected()) return;
+    if (!Number.isFinite(totalGameMinutes) || totalGameMinutes < 0) return;
+    const whole = Math.floor(totalGameMinutes);
+    if (this.mode === 'supabase') {
+      this.realtime.sendClock(whole, force);
+      return;
+    }
+    if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return;
+    this.ws.send(JSON.stringify({ type: 'clock', totalGameMinutes: whole, force }));
   }
 
   sendChat(text: string): void {

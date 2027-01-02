@@ -1,12 +1,13 @@
 import Phaser from 'phaser';
 import { getHeroAnimKey, getHeroSheetKey } from '../assets/Wave4ClassManifest';
-import { computeYDepth, DEPTH } from '../config/constants';
+import { computeYDepth, DEPTH, TEXTURE_KEYS } from '../config/constants';
 import { getHeroClass } from '../config/heroClasses';
 import type { Player } from '../entities/Player';
 import { InventorySystem } from '../items/InventorySystem';
 import type { WeaponType } from '../items/ItemTypes';
+import { WorldManager } from '../world/WorldManager';
 import { MultiplayerClient } from './MultiplayerClient';
-import type { MpChatMessage, PeerState } from './MultiplayerProtocol';
+import { isSameMultiplayerMap, type MpChatMessage, type PeerState } from './MultiplayerProtocol';
 
 interface RemoteAvatar {
   container: Phaser.GameObjects.Container;
@@ -40,10 +41,37 @@ export class RemotePlayerManager {
   private readonly avatars = new Map<string, RemoteAvatar>();
   private unsubState?: () => void;
   private unsubChat?: () => void;
+  private unsubClock?: () => void;
+  private unsubPeerJoin?: () => void;
+  private unsubMinuteTick?: () => void;
+  private lastSyncedMinutes = WorldManager.clock.getCurrentTime().totalGameMinutes;
+  private lastClockBroadcastMs = 0;
+  private pendingClockPush = true;
+  private applyingRemoteClock = false;
 
   constructor(private readonly scene: Phaser.Scene) {
     this.unsubState = MultiplayerClient.onStateChange(() => this.syncAvatarList());
     this.unsubChat = MultiplayerClient.onChat((msg) => this.handleChatBubble(msg));
+    this.unsubPeerJoin = MultiplayerClient.onPeerJoined(() => {
+      this.pendingClockPush = true;
+    });
+    this.unsubClock = MultiplayerClient.onClockSync((msg) => {
+      const localMin = WorldManager.clock.getCurrentTime().totalGameMinutes;
+      if (!msg.force && Math.abs(localMin - msg.totalGameMinutes) < 1) return;
+      this.applyingRemoteClock = true;
+      WorldManager.clock.syncTotalMinutes(msg.totalGameMinutes);
+      this.lastSyncedMinutes = WorldManager.clock.getCurrentTime().totalGameMinutes;
+      this.applyingRemoteClock = false;
+    });
+    this.unsubMinuteTick = WorldManager.clock.onMinuteTick((view) => {
+      if (!this.applyingRemoteClock && MultiplayerClient.isConnected()) {
+        if (Math.abs(view.totalGameMinutes - this.lastSyncedMinutes) >= 2) {
+          MultiplayerClient.sendClock(view.totalGameMinutes, true);
+          this.lastClockBroadcastMs = performance.now();
+        }
+      }
+      this.lastSyncedMinutes = view.totalGameMinutes;
+    });
     this.syncAvatarList();
   }
 
@@ -53,15 +81,14 @@ export class RemotePlayerManager {
     av.bubble?.destroy();
     const text = msg.text.length > 36 ? `${msg.text.slice(0, 35)}…` : msg.text;
     const bubble = this.scene.add
-      .text(0, -68, text, {
+      .text(0, -48, text, {
         fontFamily: 'monospace',
-        fontSize: '10px',
+        fontSize: '8.5px',
         color: '#fef3c7',
         backgroundColor: 'rgba(15, 23, 42, 0.92)',
-        padding: { x: 5, y: 2 },
+        padding: { x: 3, y: 1 },
       })
-      .setOrigin(0.5, 1)
-      .setResolution(2);
+      .setOrigin(0.5, 1);
     av.container.add(bubble);
     av.bubble = bubble;
     av.bubbleExpireMs = performance.now() + 5000;
@@ -71,27 +98,29 @@ export class RemotePlayerManager {
     const cls = safeClass(peer.heroClass);
     const meta = getHeroClass(cls);
     const sheetKey = getHeroSheetKey(cls);
+    const heroTex = this.scene.textures.exists(sheetKey)
+      ? sheetKey
+      : (this.scene.textures.exists(meta.spriteKey) ? meta.spriteKey : TEXTURE_KEYS.player);
     const container = this.scene.add.container(peer.x, peer.y).setDepth(DEPTH.entity);
 
-    const shadow = this.scene.add.ellipse(0, 8, 28, 10, 0x050814, 0.38);
-    const sprite = this.scene.add.sprite(0, -14, sheetKey).setOrigin(0.5, 0.5);
+    const shadow = this.scene.add.ellipse(0, 14, 28, 10, 0x050814, 0.38);
+    const sprite = this.scene.add.sprite(0, 0, heroTex).setOrigin(0.5, 0.5).setScale(1);
     const idleKey = getHeroAnimKey(cls, 'idle');
     if (this.scene.anims.exists(idleKey)) sprite.play(idleKey);
 
-    const hpBg = this.scene.add.rectangle(0, -40, 38, 5, 0x0f172a, 0.85).setStrokeStyle(1, 0x475569, 0.9);
-    const hpFill = this.scene.add.rectangle(-18, -40, 36, 3, 0x38bdf8, 1).setOrigin(0, 0.5);
+    const hpBg = this.scene.add.rectangle(0, -24, 34, 4, 0x0f172a, 0.85).setStrokeStyle(1, 0x475569, 0.9);
+    const hpFill = this.scene.add.rectangle(-16, -24, 32, 2, 0x38bdf8, 1).setOrigin(0, 0.5);
 
     const label = this.scene.add
-      .text(0, -46, `Lv.${peer.level} ${peer.displayName}`, {
+      .text(0, -29, `Lv.${peer.level} ${peer.displayName}`, {
         fontFamily: 'monospace',
-        fontSize: '10.5px',
+        fontSize: '8.5px',
         fontStyle: 'bold',
         color: meta.accentCss || '#e2e8f0',
-        backgroundColor: 'rgba(9, 13, 28, 0.8)',
-        padding: { x: 4, y: 1 },
+        backgroundColor: 'rgba(9, 13, 28, 0.82)',
+        padding: { x: 3, y: 1 },
       })
-      .setOrigin(0.5, 1)
-      .setResolution(2);
+      .setOrigin(0.5, 1);
 
     container.add([shadow, sprite, hpBg, hpFill, label]);
     return {
@@ -145,17 +174,32 @@ export class RemotePlayerManager {
 
     const lerp = Math.min(1, dt * 12);
     const now = performance.now();
+    if (MultiplayerClient.isClockLeader() && (this.pendingClockPush || now - this.lastClockBroadcastMs >= 4000)) {
+      this.pendingClockPush = false;
+      this.lastClockBroadcastMs = now;
+      MultiplayerClient.sendClock(WorldManager.clock.getCurrentTime().totalGameMinutes, false);
+    }
+
     for (const peer of MultiplayerClient.getPeers()) {
-      const av = this.avatars.get(peer.peerId);
-      if (!av) continue;
-      const sameMap = peer.zone === zone && peer.floor === floor;
+      let av = this.avatars.get(peer.peerId);
+      if (!av) {
+        av = this.createAvatar(peer);
+        this.avatars.set(peer.peerId, av);
+      }
+      const sameMap = isSameMultiplayerMap(peer.zone, peer.floor, zone, floor);
+      const wasHidden = !av.container.visible;
       av.container.setVisible(sameMap);
       if (!sameMap) continue;
 
       av.targetX = peer.x;
       av.targetY = peer.y;
-      av.container.x += (av.targetX - av.container.x) * lerp;
-      av.container.y += (av.targetY - av.container.y) * lerp;
+      const dist = Math.hypot(av.targetX - av.container.x, av.targetY - av.container.y);
+      if (wasHidden || dist > 220) {
+        av.container.setPosition(av.targetX, av.targetY);
+      } else {
+        av.container.x += (av.targetX - av.container.x) * lerp;
+        av.container.y += (av.targetY - av.container.y) * lerp;
+      }
       av.container.setDepth(computeYDepth(av.container.y, Math.max(128, worldH), 0.1));
       av.sprite.setFlipX(Boolean(peer.flipX));
 
@@ -163,8 +207,12 @@ export class RemotePlayerManager {
       const nextAnim = peer.anim === 'run' ? 'run' : 'idle';
       if (av.heroClass !== nextCls) {
         av.heroClass = nextCls;
+        const meta = getHeroClass(nextCls);
         const sheetKey = getHeroSheetKey(nextCls);
-        if (this.scene.textures.exists(sheetKey)) av.sprite.setTexture(sheetKey);
+        const heroTex = this.scene.textures.exists(sheetKey)
+          ? sheetKey
+          : (this.scene.textures.exists(meta.spriteKey) ? meta.spriteKey : TEXTURE_KEYS.player);
+        av.sprite.setTexture(heroTex);
         av.lastAnim = '';
       }
       if (av.lastAnim !== nextAnim) {
@@ -174,7 +222,7 @@ export class RemotePlayerManager {
       }
 
       const ratio = Math.max(0, Math.min(1, peer.hp / Math.max(1, peer.maxHp)));
-      av.hpFill.width = Math.round(36 * ratio);
+      av.hpFill.width = Math.round(32 * ratio);
       av.label.setText(`Lv.${peer.level} ${peer.displayName}`);
 
       if (av.bubble && now > av.bubbleExpireMs) {
@@ -187,6 +235,9 @@ export class RemotePlayerManager {
   destroy(): void {
     this.unsubState?.();
     this.unsubChat?.();
+    this.unsubClock?.();
+    this.unsubPeerJoin?.();
+    this.unsubMinuteTick?.();
     for (const av of this.avatars.values()) av.container.destroy(true);
     this.avatars.clear();
   }

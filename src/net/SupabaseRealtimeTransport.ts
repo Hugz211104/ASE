@@ -1,16 +1,17 @@
 import type { RealtimeChannel } from '@supabase/supabase-js';
 import { getSupabaseClient } from '../core/SupabaseClient';
-import type { MpChatMessage, PeerState } from './MultiplayerProtocol';
+import type { MpChatMessage, MpClockSyncMessage, PeerState } from './MultiplayerProtocol';
 
 export interface RealtimeTransportHandlers {
   onPeersSync: (peers: PeerState[]) => void;
   onPeerState: (peer: PeerState) => void;
   onChat: (msg: MpChatMessage) => void;
+  onClockSync: (msg: MpClockSyncMessage) => void;
   onClose: () => void;
 }
 
 const SEND_INTERVAL_MS = 85;
-const IDLE_RESEND_MS = 4000;
+const IDLE_RESEND_MS = 1500;
 
 /**
  * Serverless global multiplayer transport powered by Supabase Realtime (Presence + Broadcast).
@@ -21,8 +22,10 @@ export class SupabaseRealtimeTransport {
   private peerId = '';
   private displayName = 'Adventurer';
   private userId = '';
+  private isHost = false;
   private lastSendMs = 0;
   private lastStateSig = '';
+  private lastTrackZoneKey = '';
   private connected = false;
 
   get isConnected(): boolean {
@@ -43,6 +46,8 @@ export class SupabaseRealtimeTransport {
     this.peerId = peerId;
     this.displayName = initialPeer.displayName;
     this.userId = initialPeer.userId;
+    this.isHost = Boolean(initialPeer.isHost);
+    this.lastTrackZoneKey = `${initialPeer.zone}|${initialPeer.floor}|${initialPeer.heroClass}`;
 
     const ch = sb.channel(`ase_room_${roomCode}`, {
       config: {
@@ -92,6 +97,20 @@ export class SupabaseRealtimeTransport {
         }
       });
 
+      ch.on('broadcast', { event: 'clock' }, (payload) => {
+        const msg = payload?.payload as MpClockSyncMessage | undefined;
+        if (
+          msg &&
+          typeof msg.peerId === 'string' &&
+          msg.peerId !== this.peerId &&
+          typeof msg.totalGameMinutes === 'number' &&
+          Number.isFinite(msg.totalGameMinutes) &&
+          msg.totalGameMinutes >= 0
+        ) {
+          handlers.onClockSync(msg);
+        }
+      });
+
       ch.subscribe((status, err) => {
         if (status === 'SUBSCRIBED') {
           clearTimeout(timeout);
@@ -111,6 +130,11 @@ export class SupabaseRealtimeTransport {
     });
   }
 
+  forceResendNextState(): void {
+    this.lastStateSig = '';
+    this.lastSendMs = 0;
+  }
+
   sendState(state: Omit<PeerState, 'peerId' | 'userId' | 'displayName'>): void {
     if (!this.isConnected || !this.channel) return;
     const now = performance.now();
@@ -119,15 +143,37 @@ export class SupabaseRealtimeTransport {
     if (sig === this.lastStateSig && now - this.lastSendMs < IDLE_RESEND_MS) return;
     this.lastSendMs = now;
     this.lastStateSig = sig;
+    const peerPayload: PeerState = {
+      peerId: this.peerId,
+      userId: this.userId,
+      displayName: this.displayName,
+      isHost: this.isHost,
+      ...state,
+    };
+    const trackKey = `${state.zone}|${state.floor}|${state.heroClass}`;
+    if (trackKey !== this.lastTrackZoneKey) {
+      this.lastTrackZoneKey = trackKey;
+      void this.channel.track(peerPayload);
+    }
     void this.channel.send({
       type: 'broadcast',
       event: 'state',
+      payload: peerPayload,
+    });
+  }
+
+  sendClock(totalGameMinutes: number, force = false): void {
+    if (!this.isConnected || !this.channel) return;
+    if (!Number.isFinite(totalGameMinutes) || totalGameMinutes < 0) return;
+    void this.channel.send({
+      type: 'broadcast',
+      event: 'clock',
       payload: {
         peerId: this.peerId,
-        userId: this.userId,
-        displayName: this.displayName,
-        ...state,
-      },
+        totalGameMinutes: Math.floor(totalGameMinutes),
+        force,
+        ts: Date.now(),
+      } satisfies MpClockSyncMessage,
     });
   }
 
@@ -154,6 +200,8 @@ export class SupabaseRealtimeTransport {
     this.channel = null;
     this.connected = false;
     this.lastStateSig = '';
+    this.lastTrackZoneKey = '';
+    this.isHost = false;
     if (!ch) return;
     try {
       void ch.untrack();

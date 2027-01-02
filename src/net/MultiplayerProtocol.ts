@@ -16,6 +16,14 @@ export interface PeerState {
   floor: number;
   hp: number;
   maxHp: number;
+  isHost?: boolean;
+}
+
+export interface MpClockSyncMessage {
+  peerId: string;
+  totalGameMinutes: number;
+  force?: boolean;
+  ts: number;
 }
 
 export interface MpChatMessage {
@@ -41,8 +49,26 @@ export type MpServerMsg =
   | { type: 'peer_state'; peer: PeerState }
   | { type: 'peer_leave'; peerId: string }
   | { type: 'chat'; peerId: string; displayName: string; text: string; ts: number }
+  | { type: 'clock'; peerId: string; totalGameMinutes: number; force?: boolean; ts: number }
   | { type: 'pong'; ts: number }
   | { type: 'error'; message: string };
+
+/**
+ * Checks whether two players share the same playable map instance.
+ * Havenfall Town is shared across tower floors 1..100; only floor 99 is the indoor Guild Hall.
+ */
+export function isSameMultiplayerMap(
+  zoneA: string,
+  floorA: number,
+  zoneB: string,
+  floorB: number,
+): boolean {
+  if (zoneA !== zoneB) return false;
+  if (zoneA === 'TOWN') {
+    return (floorA === 99) === (floorB === 99);
+  }
+  return floorA === floorB;
+}
 
 const MP_HOST_STORAGE_KEY = 'aether_spire_mp_host_url';
 
@@ -109,6 +135,15 @@ export function parseServerMessage(raw: string): MpServerMsg | null {
         peerId: obj.peerId,
         displayName: typeof obj.displayName === 'string' ? obj.displayName : 'Adventurer',
         text: obj.text,
+        ts: Number(obj.ts) || Date.now(),
+      };
+    }
+    if (t === 'clock' && typeof obj.peerId === 'string' && typeof obj.totalGameMinutes === 'number' && Number.isFinite(obj.totalGameMinutes) && obj.totalGameMinutes >= 0) {
+      return {
+        type: 'clock',
+        peerId: obj.peerId,
+        totalGameMinutes: Math.floor(obj.totalGameMinutes),
+        force: Boolean(obj.force),
         ts: Number(obj.ts) || Date.now(),
       };
     }

@@ -204,6 +204,22 @@ wss.on('connection', (ws) => {
         text,
         ts: Date.now(),
       });
+      return;
+    }
+
+    if (msg.type === 'clock') {
+      const totalGameMinutes = Math.floor(safeNum(msg.totalGameMinutes, 480, 0, 10_000_000));
+      broadcast(
+        roomCode,
+        {
+          type: 'clock',
+          peerId,
+          totalGameMinutes,
+          force: Boolean(msg.force),
+          ts: Date.now(),
+        },
+        peerId,
+      );
     }
   });
 

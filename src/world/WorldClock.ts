@@ -187,6 +187,33 @@ export class WorldClockController {
     for (const cb of this.minuteListeners) cb(view);
   }
 
+  /** Synchronizes clock to an authoritative room time (forward or backward), emitting listeners. */
+  syncTotalMinutes(targetTotalMinutes: number, nowWallMs = Date.now()): boolean {
+    if (!Number.isFinite(targetTotalMinutes) || targetTotalMinutes < 0) return false;
+    const nextTotal = Math.floor(targetTotalMinutes);
+    if (nextTotal === this.totalGameMinutes) return false;
+
+    const prevPhase = this.getCurrentPhase();
+    const prevDay = this.getDayIndex();
+
+    this.totalGameMinutes = nextTotal;
+    this.remainderRealMs = 0;
+    this.lastSimulatedWallMs = Number.isFinite(nowWallMs) && nowWallMs > 0 ? Math.floor(nowWallMs) : Date.now();
+
+    const nextDay = this.getDayIndex();
+    const nextPhase = this.getCurrentPhase();
+
+    if (nextDay !== prevDay) {
+      for (const cb of this.newDayListeners) cb(nextDay);
+    }
+    if (nextPhase !== prevPhase) {
+      for (const cb of this.phaseListeners) cb(nextPhase, prevPhase);
+    }
+    const view = this.getCurrentTime();
+    for (const cb of this.minuteListeners) cb(view);
+    return true;
+  }
+
   /** Fast-forwards to the next occurrence of targetHour (0..23), firing all clock/day/phase ticks. */
   skipToHour(targetHour: number, nowWallMs = Date.now()): number {
     const delta = computeMinutesUntilHour(this.getMinuteOfDay(), targetHour);
