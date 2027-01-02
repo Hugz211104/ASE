@@ -147,11 +147,17 @@ export function renderScenicTilemap(
         } else {
           stampImg(scene, wx, wy, S, 'grass', DEPTH.floor, objects, { tint: theme.grassTint });
         }
-        // Subtle elevated plateau rim highlight along north edge
-        if (cell === 'plateau' && cellAt(grid, x, y - 1) !== 'plateau') {
-          objects.push(
-            scene.add.rectangle(wx + 16, wy + 2, 32, 3, 0xffffff, 0.16).setDepth(DEPTH.floor + 0.4),
-          );
+        // True 2.5D stone parapet rims framing north, west, and east edges of elevated plateaus
+        if (cell === 'plateau') {
+          if (cellAt(grid, x, y - 1) !== 'plateau') {
+            stampImg(scene, wx, wy, CW, 'wall_top_edge', DEPTH.floor + 0.9, objects, { tint: theme.cliffTint });
+          }
+          if (cellAt(grid, x - 1, y) !== 'plateau') {
+            stampImg(scene, wx, wy, CW, 'wall_side_l', DEPTH.floor + 0.9, objects, { tint: theme.cliffTint });
+          }
+          if (cellAt(grid, x + 1, y) !== 'plateau') {
+            stampImg(scene, wx + 22, wy, CW, 'wall_side_r', DEPTH.floor + 0.9, objects, { tint: theme.cliffTint });
+          }
         }
       } else if (cell === 'dirt') {
         stampImg(scene, wx, wy, S, 'dirt', DEPTH.floor, objects);
@@ -205,16 +211,31 @@ export function renderScenicTilemap(
       } else if (cell === 'cliff') {
         const leftIsCliff = cellAt(grid, x - 1, y) === 'cliff';
         const rightIsCliff = cellAt(grid, x + 1, y) === 'cliff';
-        const cf = !leftIsCliff ? 'cliff_l' : !rightIsCliff ? 'cliff_r' : x % 2 === 0 ? 'cliff_m' : 'cliff_m2';
+        const isAlcove = leftIsCliff && rightIsCliff && x % 7 === 0;
+        const cf = !leftIsCliff
+          ? 'cliff_l'
+          : !rightIsCliff
+            ? 'cliff_r'
+            : isAlcove
+              ? 'cliff_window'
+              : x % 2 === 0
+                ? 'cliff_m'
+                : 'cliff_m2';
         // Draw base grass behind bottom edge of cliff if not sky void
         if (!theme.skyTopHex) {
           stampImg(scene, wx, wy, theme.useCainosGrass ? CG : S, theme.useCainosGrass ? `g_${gi}` : 'grass', DEPTH.floor - 0.1, objects, {
             tint: theme.grassTint,
           });
         }
-        // Only stamp the 64px tall cliff face on the TOP row of each 2-row cliff band
+        // Only stamp the 64px tall 2.5D cliff face on the TOP row of each 2-row cliff band
         if (cellAt(grid, x, y - 1) !== 'cliff') {
-          stampImg(scene, wx, wy, CW, cf, DEPTH.floor + 0.8, objects, { tint: theme.cliffTint });
+          stampImg(scene, wx, wy, CW, cf, DEPTH.floor + 0.85, objects, { tint: theme.cliffTint });
+          // Grounded 2.5D cast drop-shadow beneath cliff face so elevation height pops immediately
+          if (!theme.skyTopHex) {
+            objects.push(
+              scene.add.rectangle(wx + 16, wy + 68, 32, 12, 0x060b14, 0.28).setDepth(DEPTH.floor + 0.72),
+            );
+          }
         }
       } else if (cell === 'stairs') {
         stampImg(scene, wx, wy, S, 'dirt', DEPTH.floor, objects);

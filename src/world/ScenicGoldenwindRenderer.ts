@@ -42,11 +42,26 @@ export function renderGoldenwindPlains(scene: Phaser.Scene): ScenicRenderResult 
 
   renderScenicTilemap(scene, grid, GOLDENWIND_THEME, objects);
 
-  // Real arched wooden bridge over the SE brook crossing (x=47..48, y=29..30)
-  if (scene.textures.exists(WAVE4_ASSET_KEYS.w5Bridge1)) {
+  // TRUE vertical-native 2.5D stone bridge over the SE brook crossing (NO rotated horizontal asset!)
+  const CS = DEEPWOOD_ATLAS_KEYS.cainosStruct;
+  if (scene.textures.exists(CS) && scene.textures.get(CS).has('bridge_stone_v')) {
     objects.push(
-      scene.add.image(1520, 960, WAVE4_ASSET_KEYS.w5Bridge1).setOrigin(0.5, 0.5).setAngle(90).setScale(1.18).setDepth(DEPTH.floor + 2.2),
+      scene.add.image(1520, 960, CS, 'bridge_stone_v').setOrigin(0.5, 0.5).setScale(1.18).setTint(0xf5deb3).setDepth(DEPTH.floor + 2.2),
     );
+  }
+  // 2.5D side-facing staircase climbing the NW Windmill Hill + cascading cliff spring waterfall on NE ridge
+  if (scene.textures.exists(CS) && scene.textures.get(CS).has('stairs_side_r')) {
+    objects.push(scene.add.image(284, 456, CS, 'stairs_side_r').setOrigin(0.5, 1).setScale(0.95).setTint(0xf5e2c4).setDepth(DEPTH.floor + 1.5));
+  }
+  if (scene.textures.exists('w1_env_river') && scene.anims.exists('w1_env_river')) {
+    const wf = scene.add.sprite(1284, 444, 'w1_env_river').setAngle(90).setScale(0.95, 1.1).setTint(0x7dd3fc).setAlpha(0.84).setDepth(DEPTH.floor + 1.6);
+    wf.play('w1_env_river');
+    objects.push(wf);
+  }
+  if (scene.textures.exists('vfx_water_splash') && scene.anims.exists('vfx_water_splash')) {
+    const sp = scene.add.sprite(1284, 478, 'vfx_water_splash').setScale(0.8).setAlpha(0.7).setBlendMode(Phaser.BlendModes.ADD).setDepth(DEPTH.vfx + 1);
+    sp.play({ key: 'vfx_water_splash', repeat: -1 });
+    objects.push(sp);
   }
 
   // Organic pixel-art golden wheat clusters across western & central farm meadows

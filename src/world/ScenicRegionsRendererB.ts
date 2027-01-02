@@ -85,12 +85,25 @@ export function renderLuminaraGrove(scene: Phaser.Scene): ScenicRenderResult {
 
   renderScenicTilemap(scene, grid, LUMINARA_THEME, objects);
 
-  // 3 Real Arched Mossy Bridges spanning West, East & South lagoon channels
+  // 2 TRUE horizontal arched mossy bridges (West/East) + 1 TRUE vertical-native 2.5D stone bridge (South — zero rotated sprites!)
   for (const [bx, by] of [[656, 688], [1392, 688]]) {
     objects.push(scene.add.image(bx, by, W4.w5Bridge1).setOrigin(0.5, 0.5).setScale(1.38).setTint(0xb8f0e4).setDepth(DEPTH.floor + 2.2));
   }
-  if (scene.textures.exists(W4.w5Bridge1)) {
-    objects.push(scene.add.image(1024, 912, W4.w5Bridge1).setOrigin(0.5, 0.5).setAngle(90).setScale(1.3).setTint(0xb8f0e4).setDepth(DEPTH.floor + 2.2));
+  if (scene.textures.exists(CS) && scene.textures.get(CS).has('bridge_stone_v')) {
+    objects.push(scene.add.image(1024, 912, CS, 'bridge_stone_v').setOrigin(0.5, 0.5).setScale(1.25).setTint(0x99f6e4).setDepth(DEPTH.floor + 2.2));
+  }
+  // Twin glowing 2.5D cliff waterfalls spilling off NW & NE mossy ruin cliffs
+  for (const wx of [480, 1568]) {
+    if (scene.textures.exists('w1_env_river') && scene.anims.exists('w1_env_river')) {
+      const wf = scene.add.sprite(wx, 354, 'w1_env_river').setAngle(90).setScale(0.95, 1.1).setTint(0x5eead4).setAlpha(0.84).setDepth(DEPTH.floor + 1.6);
+      wf.play('w1_env_river');
+      objects.push(wf);
+    }
+    if (scene.textures.exists('vfx_water_splash') && scene.anims.exists('vfx_water_splash')) {
+      const sp = scene.add.sprite(wx, 388, 'vfx_water_splash').setScale(0.82).setTint(0x99f6e4).setAlpha(0.72).setBlendMode(Phaser.BlendModes.ADD).setDepth(DEPTH.vfx + 1);
+      sp.play({ key: 'vfx_water_splash', repeat: -1 });
+      objects.push(sp);
+    }
   }
 
   // Landmark 1 (Center Island): Colossal Sacred World-Tree + Rune Altar + Glowing Seal

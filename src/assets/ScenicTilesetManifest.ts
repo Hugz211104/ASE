@@ -133,6 +133,21 @@ const AAMAT_TILE_FRAMES: readonly RectFrame[] = [
   { name: 'water_rock', x: 102, y: 170, w: 22, h: 20 },
 ];
 
+/** Extra 2.5D elevation frames from cainos_wall_tiles.png (512x512) */
+const CAINOS_WALL_25D_FRAMES: readonly RectFrame[] = [
+  { name: 'wall_top_edge', x: 384, y: 32, w: 32, h: 10 },
+  { name: 'wall_side_l', x: 288, y: 32, w: 10, h: 32 },
+  { name: 'wall_side_r', x: 342, y: 32, w: 10, h: 32 },
+  { name: 'cliff_window', x: 192, y: 192, w: 32, h: 64 },
+];
+
+/** Extra 2.5D vertical bridge & side-facing staircase frames from cainos_struct.png (512x512) */
+const CAINOS_STRUCT_25D_FRAMES: readonly RectFrame[] = [
+  { name: 'bridge_stone_v', x: 32, y: 32, w: 64, h: 96 },
+  { name: 'stairs_side_r', x: 176, y: 288, w: 88, h: 96 },
+  { name: 'stairs_side_l', x: 56, y: 384, w: 88, h: 96 },
+];
+
 function registerRects(scene: Phaser.Scene, key: string, frames: readonly RectFrame[]): void {
   if (!scene.textures.exists(key)) return;
   const tex = scene.textures.get(key);
@@ -189,6 +204,8 @@ export function registerScenicTilesetFrames(scene: Phaser.Scene): void {
   registerRects(scene, SCENIC_ATLAS.stealthixSnow, STEALTHIX_CORE_FRAMES);
   registerRects(scene, SCENIC_ATLAS.aamatDeco, AAMAT_DECO_FRAMES);
   registerRects(scene, SCENIC_ATLAS.aamatTiles, AAMAT_TILE_FRAMES);
+  registerRects(scene, SCENIC_ATLAS.cainosWall, CAINOS_WALL_25D_FRAMES);
+  registerRects(scene, 'w1_cainos_struct', CAINOS_STRUCT_25D_FRAMES);
   for (const [key] of SCENIC_ART_FILES) {
     if (scene.textures.exists(key)) {
       scene.textures.get(key).setFilter(Phaser.Textures.FilterMode.NEAREST);

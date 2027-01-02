@@ -176,11 +176,30 @@ export function renderSakuraValley(scene: Phaser.Scene): ScenicRenderResult {
     );
   }
 
-  // Landmark 2 (NW Terrace): Ancient Goddess Temple & Mossy Ruins
+  // Landmark 2 (NW Terrace): Ancient Goddess Temple, Side 2.5D Staircases & Mossy Ruins
   const CP = DEEPWOOD_ATLAS_KEYS.cainosProps;
   const CS = DEEPWOOD_ATLAS_KEYS.cainosStruct;
-  if (scene.textures.exists(CS) && scene.textures.get(CS).has('arch_mossy')) {
-    objects.push(scene.add.image(352, 344, CS, 'arch_mossy').setOrigin(0.5, 1).setScale(1.25).setDepth(computeYDepth(344, SCENIC_H, 0.22)));
+  if (scene.textures.exists(CS)) {
+    if (scene.textures.get(CS).has('arch_mossy')) {
+      objects.push(scene.add.image(352, 344, CS, 'arch_mossy').setOrigin(0.5, 1).setScale(1.25).setDepth(computeYDepth(344, SCENIC_H, 0.22)));
+    }
+    if (scene.textures.get(CS).has('stairs_side_r')) {
+      objects.push(scene.add.image(764, 392, CS, 'stairs_side_r').setOrigin(0.5, 1).setScale(0.95).setTint(0xf5e6dc).setDepth(DEPTH.floor + 1.5));
+    }
+    if (scene.textures.get(CS).has('stairs_side_l')) {
+      objects.push(scene.add.image(1284, 392, CS, 'stairs_side_l').setOrigin(0.5, 1).setScale(0.95).setTint(0xf5e6dc).setDepth(DEPTH.floor + 1.5));
+    }
+  }
+  // Cascading 2.5D cliff waterfall pouring off the eastern side of the Pagoda terrace
+  if (scene.textures.exists('w1_env_river') && scene.anims.exists('w1_env_river')) {
+    const wf = scene.add.sprite(1168, 384, 'w1_env_river').setAngle(90).setScale(1.0, 1.15).setTint(0x7dd3fc).setAlpha(0.85).setDepth(DEPTH.floor + 1.6);
+    wf.play('w1_env_river');
+    objects.push(wf);
+  }
+  if (scene.textures.exists('vfx_water_splash') && scene.anims.exists('vfx_water_splash')) {
+    const sp = scene.add.sprite(1168, 422, 'vfx_water_splash').setScale(0.85).setAlpha(0.75).setBlendMode(Phaser.BlendModes.ADD).setDepth(DEPTH.vfx + 1);
+    sp.play({ key: 'vfx_water_splash', repeat: -1 });
+    objects.push(sp);
   }
   if (scene.textures.exists(CP)) {
     for (const [rx, ry, fr] of [
