@@ -45,6 +45,10 @@ export class SaoHud {
   private readonly potQtyEl: HTMLElement;
   private readonly potCdEl: HTMLElement;
   private readonly potBoxEl: HTMLElement;
+  private readonly atkBoxEl: HTMLElement;
+  private readonly atkQtyEl: HTMLElement;
+  private readonly defBoxEl: HTMLElement;
+  private readonly defQtyEl: HTMLElement;
 
   private lastStats?: PlayerStatsPayload;
   private hudDockedTop = false;
@@ -103,8 +107,8 @@ export class SaoHud {
       </div>
       <div class="as-float-group">
         <div class="as-act-slot as-act-cons" data-el="potbox"><img src="assets/icons/raven/potion.png" alt="HP Potion" /><span class="as-act-key">1</span><span class="as-act-qty" data-el="potqty">3</span><div class="as-act-cd" data-el="potcd"></div></div>
-        <div class="as-act-slot as-act-cons is-empty-cons" title="Ô vật phẩm 2 (Trống)"><span class="as-cons-dash">—</span><span class="as-act-key">2</span></div>
-        <div class="as-act-slot as-act-cons is-empty-cons" title="Ô vật phẩm 3 (Trống)"><span class="as-cons-dash">—</span><span class="as-act-key">3</span></div>
+        <div class="as-act-slot as-act-cons" data-el="atkbox" title="Thuốc Cuồng Chiến [2]: +30% CÔNG (15s)"><span style="font-size:18px">🔥</span><span class="as-act-key">2</span><span class="as-act-qty" data-el="atkqty">0</span></div>
+        <div class="as-act-slot as-act-cons" data-el="defbox" title="Thuốc Hộ Thể [3]: -35% Dmg & +40% Hồi Mana (15s)"><span style="font-size:18px">🛡</span><span class="as-act-key">3</span><span class="as-act-qty" data-el="defqty">0</span></div>
       </div>`;
 
     this.zoneEl = document.createElement('div');
@@ -134,6 +138,10 @@ export class SaoHud {
     this.potBoxEl = this.hudEl.querySelector('[data-el="potbox"]')!;
     this.potQtyEl = this.hudEl.querySelector('[data-el="potqty"]')!;
     this.potCdEl = this.hudEl.querySelector('[data-el="potcd"]')!;
+    this.atkBoxEl = this.hudEl.querySelector('[data-el="atkbox"]')!;
+    this.atkQtyEl = this.hudEl.querySelector('[data-el="atkqty"]')!;
+    this.defBoxEl = this.hudEl.querySelector('[data-el="defbox"]')!;
+    this.defQtyEl = this.hudEl.querySelector('[data-el="defqty"]')!;
 
     for (let i = 0; i < 3; i += 1) {
       this.skillSlots.push({
@@ -286,6 +294,15 @@ export class SaoHud {
     this.potBoxEl.classList.toggle('is-cd', !s.potionReady || s.potions <= 0);
     this.potCdEl.style.height = s.potionReady ? '0%' : `${Math.round(s.potionCooldownRatio * 100)}%`;
     this.potCdEl.textContent = '';
+
+    const atkQ = s.atkPotions ?? 0;
+    const defQ = s.defPotions ?? 0;
+    this.atkQtyEl.textContent = (s.atkBuffSec ?? 0) > 0 ? `${s.atkBuffSec}s` : String(atkQ);
+    this.atkBoxEl.classList.toggle('is-cd', atkQ <= 0 && (s.atkBuffSec ?? 0) <= 0);
+    this.atkBoxEl.style.borderColor = (s.atkBuffSec ?? 0) > 0 ? '#fb923c' : '';
+    this.defQtyEl.textContent = (s.defBuffSec ?? 0) > 0 ? `${s.defBuffSec}s` : String(defQ);
+    this.defBoxEl.classList.toggle('is-cd', defQ <= 0 && (s.defBuffSec ?? 0) <= 0);
+    this.defBoxEl.style.borderColor = (s.defBuffSec ?? 0) > 0 ? '#38bdf8' : '';
   }
 
   drawBossHud(boss: BossStatsPayload): void { this.bossHud.drawBossHud(boss); }

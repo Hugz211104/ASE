@@ -180,6 +180,8 @@ export interface SaveSnapshot {
   maxUnlockedFloor: number;
   dualBladesUnlocked: boolean;
   potions: number;
+  atkPotions?: number;
+  defPotions?: number;
   equipped: EquippedGear;
   bag: GearItem[];
   stashedMaterials: MaterialBag;

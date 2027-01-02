@@ -1,5 +1,7 @@
+import { ATK_ELIXIR_COST, DEF_ELIXIR_COST, ELIXIR_MAX_COUNT } from '../combat/ElixirAndMana';
+import { BALANCE } from '../config/balance';
 import { ALL_RUNE_IDS, RUNES_CONFIG } from '../config/arpgConfig';
-import { RARITY_META } from '../config/itemsConfig';
+import { ITEMS_CONFIG, RARITY_META } from '../config/itemsConfig';
 import { I18n } from '../core/I18n';
 import { CRAFT_RUNE_COST, MAX_ITEM_STARS, UNLOCK_SOCKET_COST } from '../items/InventoryCrafting';
 import { InventorySystem } from '../items/InventorySystem';
@@ -131,5 +133,36 @@ export function renderFuseTabBody(): string {
         ★ ${bonusNote}
       </div>
       ${body}
+    </div>`;
+}
+
+export function renderAlchemyTabBody(formatCostHtml: (cost: Partial<MaterialBag>) => string): string {
+  const canHp = InventorySystem.hasMaterials(ITEMS_CONFIG.alchemy.cost) && InventorySystem.potions < BALANCE.potion.maxCount;
+  const canAtk = InventorySystem.hasMaterials(ATK_ELIXIR_COST) && InventorySystem.atkPotions < ELIXIR_MAX_COUNT;
+  const canDef = InventorySystem.hasMaterials(DEF_ELIXIR_COST) && InventorySystem.defPotions < ELIXIR_MAX_COUNT;
+
+  return `
+    <div style="width:min(860px, 92vw);display:grid;grid-template-columns:repeat(auto-fit, minmax(230px, 1fr));gap:10px">
+      <div class="as-card" style="padding:14px;text-align:center;border-color:#86efac88;margin-bottom:0">
+        <img class="as-wpn-thumb" src="assets/icons/raven/potion.png" style="width:44px;height:44px;margin:0 auto 8px" alt="" />
+        <div class="as-item-name" style="font-size:14.5px;color:#86efac">Bình Hồi Máu [1]</div>
+        <div class="as-sub" style="margin:5px 0">Hồi ngay 50% HP • Đang có: <b>${InventorySystem.potions}/${BALANCE.potion.maxCount}</b></div>
+        <div style="margin:8px 0 12px;font-size:12px">${formatCostHtml(ITEMS_CONFIG.alchemy.cost)}</div>
+        <button class="as-btn ${canHp ? 'green' : 'disabled'}" data-act="brew">${canHp ? 'PHA CHẾ +1' : 'CHƯA ĐỦ / ĐẦY'}</button>
+      </div>
+      <div class="as-card" style="padding:14px;text-align:center;border-color:#fb923c88;margin-bottom:0">
+        <div style="font-size:34px;margin-bottom:6px">🔥</div>
+        <div class="as-item-name" style="font-size:14.5px;color:#fb923c">Thuốc Cuồng Chiến [2]</div>
+        <div class="as-sub" style="margin:5px 0">+30% Sát Thương (15s) • Đang có: <b>${InventorySystem.atkPotions}/${ELIXIR_MAX_COUNT}</b></div>
+        <div style="margin:8px 0 12px;font-size:12px">${formatCostHtml(ATK_ELIXIR_COST)}</div>
+        <button class="as-btn ${canAtk ? 'orange' : 'disabled'}" data-act="brew-atk">${canAtk ? 'PHA CHẾ +1' : 'CHƯA ĐỦ / ĐẦY'}</button>
+      </div>
+      <div class="as-card" style="padding:14px;text-align:center;border-color:#38bdf888;margin-bottom:0">
+        <div style="font-size:34px;margin-bottom:6px">🛡</div>
+        <div class="as-item-name" style="font-size:14.5px;color:#38bdf8">Thuốc Hộ Thể [3]</div>
+        <div class="as-sub" style="margin:5px 0">-35% Dmg & +40% Hồi Mana (15s) • Có: <b>${InventorySystem.defPotions}/${ELIXIR_MAX_COUNT}</b></div>
+        <div style="margin:8px 0 12px;font-size:12px">${formatCostHtml(DEF_ELIXIR_COST)}</div>
+        <button class="as-btn ${canDef ? 'active' : 'disabled'}" data-act="brew-def">${canDef ? 'PHA CHẾ +1' : 'CHƯA ĐỦ / ĐẦY'}</button>
+      </div>
     </div>`;
 }

@@ -1,3 +1,4 @@
+import { ATK_ELIXIR_COST, DEF_ELIXIR_COST, ELIXIR_MAX_COUNT } from '../combat/ElixirAndMana';
 import { TALENT_BY_ID, TALENT_NODES, xpRequiredForLevel } from '../config/arpgConfig';
 import { BALANCE } from '../config/balance';
 import { getHeroClass, isSkillAllowedForClass, isWeaponAllowedForClass, type HeroClassId } from '../config/heroClasses';
@@ -56,6 +57,8 @@ class InventoryStore {
   maxUnlockedFloor = 1;
   dualBladesUnlocked = false;
   potions: number = BALANCE.potion.startCount;
+  atkPotions = 0;
+  defPotions = 0;
   equipped: EquippedGear = {
     mainHand: null,
     offHand: null,
@@ -491,6 +494,22 @@ class InventoryStore {
 
   brewPotion(): { ok: boolean; reason?: string } {
     return brewPotionItem(this);
+  }
+
+  brewAtkElixir(): { ok: boolean; reason?: string } {
+    if (this.atkPotions >= ELIXIR_MAX_COUNT) return { ok: false, reason: 'Thuốc Công đầy (5/5)' };
+    if (!this.consumeMaterials(ATK_ELIXIR_COST)) return { ok: false, reason: 'Thiếu 2 Thảo Dược + 2 Nanh Quái!' };
+    this.atkPotions += 1;
+    this.commitChange(true);
+    return { ok: true };
+  }
+
+  brewDefElixir(): { ok: boolean; reason?: string } {
+    if (this.defPotions >= ELIXIR_MAX_COUNT) return { ok: false, reason: 'Thuốc Thủ đầy (5/5)' };
+    if (!this.consumeMaterials(DEF_ELIXIR_COST)) return { ok: false, reason: 'Thiếu 2 Thảo Dược + 2 Quặng Sắt!' };
+    this.defPotions += 1;
+    this.commitChange(true);
+    return { ok: true };
   }
 
   getComputedStats(): ComputedStats {

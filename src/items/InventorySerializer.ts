@@ -38,6 +38,8 @@ export interface InventoryPersistState {
   maxUnlockedFloor: number;
   dualBladesUnlocked: boolean;
   potions: number;
+  atkPotions: number;
+  defPotions: number;
   equipped: EquippedGear;
   bag: GearItem[];
   stashedMaterials: MaterialBag;
@@ -204,6 +206,8 @@ export function applySnapshotToState(state: InventoryPersistState, snap: SaveSna
   state.eliteCoreClaimedFloors.clear();
   state.bestFloor = Math.max(1, Number(snap.stats?.bestFloor) || 1);
   state.totalKills = Math.max(0, Number(snap.stats?.totalKills) || 0);
+  state.atkPotions = Math.max(0, Math.min(5, Math.floor(Number(snap.atkPotions) || 0)));
+  state.defPotions = Math.max(0, Math.min(5, Math.floor(Number(snap.defPotions) || 0)));
   return hadCorrupt || cleanBag.length !== rawBag.length;
 }
 
@@ -215,6 +219,8 @@ export function buildSnapshotFromState(state: InventoryPersistState): SaveSnapsh
     maxUnlockedFloor: state.maxUnlockedFloor,
     dualBladesUnlocked: state.dualBladesUnlocked,
     potions: state.potions,
+    atkPotions: state.atkPotions,
+    defPotions: state.defPotions,
     equipped: { ...state.equipped },
     bag: state.bag,
     stashedMaterials: { ...state.stashedMaterials },

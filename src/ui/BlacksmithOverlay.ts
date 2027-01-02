@@ -1,7 +1,6 @@
 import type Phaser from 'phaser';
 import { AudioManager } from '../audio/AudioManager';
 import { LEGENDARY_ASPECTS, ORB_COSTS } from '../config/arpgConfig';
-import { BALANCE } from '../config/balance';
 import { getUpgradeCost, ITEMS_CONFIG, RARITY_META } from '../config/itemsConfig';
 import { getWeaponEvoStage, WEAPON_ARCHETYPES, WEAPON_EVO_META } from '../config/weaponsConfig';
 import { EventBus } from '../core/EventBus';
@@ -12,7 +11,7 @@ import { createBasicWeapon, createSpecialItem } from '../items/ItemGenerator';
 import { ALL_EQUIP_SLOTS, type EquipSlot, type MaterialBag, type MaterialId, type RuneId, type SpecialItemId, type WeaponType } from '../items/ItemTypes';
 import { formatGearStats, getEffectiveGearStats } from '../items/StatCalculator';
 import { getGearIconDataUrl, MATERIAL_ICON_URL } from '../items/WeaponSpriteRenderer';
-import { renderFuseTabBody, renderGemsTabBody, renderStarsInline } from './BlacksmithExtraTabs';
+import { renderAlchemyTabBody, renderFuseTabBody, renderGemsTabBody, renderStarsInline } from './BlacksmithExtraTabs';
 import { bindClick, escHtml, getUiLayer } from './UiDom';
 
 export class BlacksmithOverlay {
@@ -276,17 +275,7 @@ export class BlacksmithOverlay {
         </div>`;
     }
 
-    const canBrew = InventorySystem.hasMaterials(ITEMS_CONFIG.alchemy.cost) && InventorySystem.potions < BALANCE.potion.maxCount;
-    return `
-      <div style="width:600px;max-width:88vw">
-        <div class="as-card" style="padding:18px;text-align:center">
-          <img class="as-wpn-thumb" src="assets/icons/raven/potion.png" style="width:52px;height:52px;margin:0 auto 10px" alt="" />
-          <div class="as-item-name" style="font-size:17px;color:#86efac">${escHtml(t('smith.alch_title'))}</div>
-          <div class="as-item-stat" style="margin:10px 0">${escHtml(t('smith.alch_stock', { cur: InventorySystem.potions, max: BALANCE.potion.maxCount }))}</div>
-          <div style="margin:12px 0 18px;font-size:14px">${this.formatCostHtml(ITEMS_CONFIG.alchemy.cost)}</div>
-          <button class="as-btn ${canBrew ? 'green' : 'disabled'}" data-act="brew">${escHtml(canBrew ? t('smith.alch_btn') : t('smith.alch_unavail'))}</button>
-        </div>
-      </div>`;
+    return renderAlchemyTabBody((c) => this.formatCostHtml(c));
   }
 
   private render(): void {
@@ -438,6 +427,16 @@ export class BlacksmithOverlay {
     bindClick(this.root.querySelector('[data-act="brew"]'), () => {
       const res = InventorySystem.brewPotion();
       if (res.ok) { AudioManager.playPotionDrink(); EventBus.emit('ui:toast', { message: '+1 HP Potion!', color: '#86efac' }); this.render(); }
+      else EventBus.emit('ui:toast', { message: res.reason ?? 'Error', color: '#f87171' });
+    });
+    bindClick(this.root.querySelector('[data-act="brew-atk"]'), () => {
+      const res = InventorySystem.brewAtkElixir();
+      if (res.ok) { AudioManager.playPotionDrink(); EventBus.emit('ui:toast', { message: '🔥 +1 Thuốc Cuồng Chiến [2]!', color: '#fb923c' }); this.render(); }
+      else EventBus.emit('ui:toast', { message: res.reason ?? 'Error', color: '#f87171' });
+    });
+    bindClick(this.root.querySelector('[data-act="brew-def"]'), () => {
+      const res = InventorySystem.brewDefElixir();
+      if (res.ok) { AudioManager.playPotionDrink(); EventBus.emit('ui:toast', { message: '🛡 +1 Thuốc Hộ Thể [3]!', color: '#38bdf8' }); this.render(); }
       else EventBus.emit('ui:toast', { message: res.reason ?? 'Error', color: '#f87171' });
     });
   }

@@ -7,6 +7,7 @@ import { TeleportChannel } from '../combat/TeleportChannel';
 import { AmbientAtmosphere } from '../combat/VfxEffects';
 import { VfxManager } from '../combat/VfxManager';
 import { ALL_RUNE_IDS } from '../config/arpgConfig';
+import { rollBossLootRarity } from '../combat/ElixirAndMana';
 import { BALANCE } from '../config/balance';
 import { DEPTH, SCENE_KEYS } from '../config/constants';
 import { BIOME_CONFIGS } from '../config/environmentConfig';
@@ -205,9 +206,7 @@ export class GameScene extends Phaser.Scene {
         const mf = InventorySystem.getComputedStats().magicFindPct;
         const coreQty = 1 + (floor >= 3 && Math.random() < 0.2 ? 1 : 0);
         this.loot.spawnMaterial(boss.hitboxCenterX, boss.hitboxCenterY, 'boss_core', coreQty);
-        const legChance = Math.min(0.22, 0.1 + (floor - 1) * 0.02);
-        const bossRoll = Math.random();
-        const bossRarity = bossRoll < legChance ? 'legendary' : bossRoll < legChance + 0.4 ? 'epic' : 'rare';
+        const bossRarity = rollBossLootRarity(floor, Math.random());
         this.loot.spawnGear(boss.hitboxCenterX, boss.hitboxCenterY, rollGearItem(floor, bossRarity, undefined, undefined, mf));
         if (Math.random() < 0.55) {
           this.loot.spawnRune(boss.hitboxCenterX, boss.hitboxCenterY, ALL_RUNE_IDS[Math.floor(Math.random() * ALL_RUNE_IDS.length)]);

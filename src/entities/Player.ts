@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { ATK_ELIXIR_MULT, DEF_ELIXIR_DMG_TAKEN_MULT, ELIXIR_BUFF_DURATION_MS, SKILL_MANA_COST, canSpendManaForSkill, getElixirRemainingSec } from '../combat/ElixirAndMana';
 import { AudioManager } from '../audio/AudioManager';
 import { getHeroAnimKey, getHeroSheetKey, type HeroAnimKind } from '../assets/Wave4ClassManifest';
 import { PlayerActionController, type PlayerActionHost } from '../combat/PlayerActions';
@@ -77,6 +78,7 @@ export class Player extends Phaser.GameObjects.Container implements PlayerAction
   private momentumStreak = 0;
 
   private potions: number = BALANCE.potion.startCount; private potionCooldownMs = 0;
+  private atkElixirMs = 0; private defElixirMs = 0;
   private stateTimerMs = 0; private invulnMs = 0; private attackCooldownMs = 0; private dashCooldownMs = 0;
   private parryCooldownMs = 0; private skillCooldownMs = 0; private skill2CooldownMs = 0;
   private ultCooldownMs = 0; private lmbDown = false; private mouse4Down = false; private kbVx = 0; private kbVy = 0;
@@ -114,7 +116,7 @@ export class Player extends Phaser.GameObjects.Container implements PlayerAction
     if (scene.input.keyboard) {
       this.cursors = scene.input.keyboard.createCursorKeys();
       const c = Phaser.Input.Keyboard.KeyCodes;
-      this.keys = { w: scene.input.keyboard.addKey(c.W), s: scene.input.keyboard.addKey(c.S), a: scene.input.keyboard.addKey(c.A), d: scene.input.keyboard.addKey(c.D), j: scene.input.keyboard.addKey(c.J), q: scene.input.keyboard.addKey(c.Q), e: scene.input.keyboard.addKey(c.E), r: scene.input.keyboard.addKey(c.R), c: scene.input.keyboard.addKey(c.C), f: scene.input.keyboard.addKey(c.F), t: scene.input.keyboard.addKey(c.T), one: scene.input.keyboard.addKey(c.ONE), space: scene.input.keyboard.addKey(c.SPACE), shift: scene.input.keyboard.addKey(c.SHIFT) };
+      this.keys = { w: scene.input.keyboard.addKey(c.W), s: scene.input.keyboard.addKey(c.S), a: scene.input.keyboard.addKey(c.A), d: scene.input.keyboard.addKey(c.D), j: scene.input.keyboard.addKey(c.J), q: scene.input.keyboard.addKey(c.Q), e: scene.input.keyboard.addKey(c.E), r: scene.input.keyboard.addKey(c.R), c: scene.input.keyboard.addKey(c.C), f: scene.input.keyboard.addKey(c.F), t: scene.input.keyboard.addKey(c.T), one: scene.input.keyboard.addKey(c.ONE), two: scene.input.keyboard.addKey(c.TWO), three: scene.input.keyboard.addKey(c.THREE), space: scene.input.keyboard.addKey(c.SPACE), shift: scene.input.keyboard.addKey(c.SHIFT) };
     }
     scene.input.on('pointerdown', this.onPointerDown);
     scene.input.on('pointerup', this.onPointerUp);
@@ -334,23 +336,14 @@ export class Player extends Phaser.GameObjects.Container implements PlayerAction
     this.parryCooldownMs = Math.max(0, this.parryCooldownMs - deltaMs); this.skillCooldownMs = Math.max(0, this.skillCooldownMs - deltaMs);
     this.skill2CooldownMs = Math.max(0, this.skill2CooldownMs - deltaMs); this.ultCooldownMs = Math.max(0, this.ultCooldownMs - deltaMs);
     this.potionCooldownMs = Math.max(0, this.potionCooldownMs - deltaMs);
+    this.atkElixirMs = Math.max(0, this.atkElixirMs - deltaMs); this.defElixirMs = Math.max(0, this.defElixirMs - deltaMs);
     this.actions.tickComboWindow(deltaMs); this.animator.tickFlash(deltaMs);
 
     // Tick Diablo Shrine timer & Conduit auto-lightning bolts!
     if (this.activeShrine) {
       this.shrineRemainingMs -= deltaMs;
-      if (this.activeShrine === 'conduit') {
-        this.conduitBoltTimerMs -= deltaMs;
-        if (this.conduitBoltTimerMs <= 0) {
-          this.conduitBoltTimerMs = 680;
-          this.combat.triggerConduitBolt(this.hitboxCenterX, this.hitboxCenterY, this.atk * 1.1, this.getEnemies());
-        }
-      }
-      if (this.shrineRemainingMs <= 0) {
-        this.activeShrine = null;
-        this.shrineRemainingMs = 0;
-        this.emitStats(true);
-      }
+      if (this.activeShrine === 'conduit' && (this.conduitBoltTimerMs -= deltaMs) <= 0) { this.conduitBoltTimerMs = 680; this.combat.triggerConduitBolt(this.hitboxCenterX, this.hitboxCenterY, this.atk * 1.1, this.getEnemies()); }
+      if (this.shrineRemainingMs <= 0) { this.activeShrine = null; this.shrineRemainingMs = 0; this.emitStats(true); }
     }
 
     // Live weapon evolution aura particles for Stage 2 (+6..8) and Stage 3 (+9..10)!
@@ -367,7 +360,7 @@ export class Player extends Phaser.GameObjects.Container implements PlayerAction
     }
 
     const blockHeld = (this.mouse4Down || !!this.keys?.c?.isDown || MobileInput.blockHeld) && this.defense.canBlock();
-    this.defense.tick(deltaMs, blockHeld);
+    this.defense.tick(deltaMs, blockHeld, this.defElixirMs > 0 ? 1.4 : 1);
     const blink = this.invulnMs > 0 && !['DASH', 'SWORD_SKILL', 'SKILL2', 'ULTIMATE'].includes(this.fsm.state ?? '');
     this.visual.setAlpha(blink ? (Math.floor(this.invulnMs / 60) % 2 === 0 ? 0.45 : 1) : this.fsm.state === 'DASH' ? 0.75 : 1);
 
@@ -379,6 +372,8 @@ export class Player extends Phaser.GameObjects.Container implements PlayerAction
     if (this.keys?.e && kd(this.keys.e)) this.tryStartSkill2();
     if (this.keys?.r && kd(this.keys.r)) this.tryStartUlt();
     if (this.keys?.one && kd(this.keys.one)) this.tryDrinkPotion();
+    if (this.keys?.two && kd(this.keys.two) && InventorySystem.atkPotions > 0 && this.atkElixirMs <= 0) { InventorySystem.atkPotions -= 1; InventorySystem.commitChange(true); this.atkElixirMs = ELIXIR_BUFF_DURATION_MS; AudioManager.playPotionDrink(); this.vfx.spawnTextPopup(this.hitboxCenterX, this.y - 24, '⚔ +30% CÔNG (15s)', '#fb923c'); this.emitStats(true); }
+    if (this.keys?.three && kd(this.keys.three) && InventorySystem.defPotions > 0 && this.defElixirMs <= 0) { InventorySystem.defPotions -= 1; InventorySystem.commitChange(true); this.defElixirMs = ELIXIR_BUFF_DURATION_MS; AudioManager.playPotionDrink(); this.vfx.spawnTextPopup(this.hitboxCenterX, this.y - 24, '🛡 +THỦ & MANA (15s)', '#38bdf8'); this.emitStats(true); }
     if ((this.keys?.space && kd(this.keys.space)) || (this.keys?.shift && kd(this.keys.shift))) this.tryStartDash();
 
     // Drain mobile virtual touch actions & hold-to-combo attack
@@ -427,6 +422,7 @@ export class Player extends Phaser.GameObjects.Container implements PlayerAction
     if (this.fsm.state === 'ATTACK') { this.actions.tryBufferAttack(); return; }
     if (this.attackCooldownMs > 0 || this.rangedCharge.isCharging) return;
     if (this.rangedCharge.begin(this)) return;
+    this.defense.restoreMana(6);
     this.actions.prepareNextComboStep(this); this.fsm.transition('ATTACK', true);
   }
   private tryStartDash(): void { if (!this.busy() && this.dashCooldownMs <= 0) { this.rangedCharge.cancel(); this.fsm.transition('DASH', true); } }
@@ -439,9 +435,9 @@ export class Player extends Phaser.GameObjects.Container implements PlayerAction
     this.offSword.setScale(this.offBaseScale).clearTint();
     this.fsm.transition('PARRY', true);
   }
-  private tryStartSkill1(): void { if (!this.busy() && this.skillCooldownMs <= 0) { this.rangedCharge.cancel(); this.fsm.transition('SWORD_SKILL', true); } }
-  private tryStartSkill2(): void { if (!this.busy() && this.skill2CooldownMs <= 0) { this.rangedCharge.cancel(); this.fsm.transition('SKILL2', true); } }
-  private tryStartUlt(): void { if (!this.busy() && this.ultCooldownMs <= 0) { this.rangedCharge.cancel(); this.fsm.transition('ULTIMATE', true); } }
+  private tryStartSkill1(): void { if (!this.busy() && this.skillCooldownMs <= 0) { if (!canSpendManaForSkill(this.defense.guard, 'q')) { this.vfx.spawnTextPopup(this.hitboxCenterX, this.y - 20, 'Thiếu Mana (18)', '#60a5fa'); return; } this.defense.spendMana(SKILL_MANA_COST.q); this.rangedCharge.cancel(); this.fsm.transition('SWORD_SKILL', true); } }
+  private tryStartSkill2(): void { if (!this.busy() && this.skill2CooldownMs <= 0) { if (!canSpendManaForSkill(this.defense.guard, 'e')) { this.vfx.spawnTextPopup(this.hitboxCenterX, this.y - 20, 'Thiếu Mana (24)', '#60a5fa'); return; } this.defense.spendMana(SKILL_MANA_COST.e); this.rangedCharge.cancel(); this.fsm.transition('SKILL2', true); } }
+  private tryStartUlt(): void { if (!this.busy() && this.ultCooldownMs <= 0) { if (!canSpendManaForSkill(this.defense.guard, 'r')) { this.vfx.spawnTextPopup(this.hitboxCenterX, this.y - 20, 'Thiếu Mana (35)', '#60a5fa'); return; } this.defense.spendMana(SKILL_MANA_COST.r); this.rangedCharge.cancel(); this.fsm.transition('ULTIMATE', true); } }
 
   private tryDrinkPotion(): void {
     if (this.potionCooldownMs > 0 || this.hp >= this.maxHp || this.potions <= 0) return;
@@ -484,7 +480,7 @@ export class Player extends Phaser.GameObjects.Container implements PlayerAction
       this.vfx.flashScreen(0xfacc15, 0.24, 160);
     }
     if (this.invulnMs > 0) return false;
-    const effAmount = this.activeShrine === 'aegis' ? Math.max(1, Math.round(amount * 0.55)) : amount;
+    const effAmount = Math.max(1, Math.round(amount * (this.activeShrine === 'aegis' ? 0.55 : 1) * (this.defElixirMs > 0 ? DEF_ELIXIR_DMG_TAKEN_MULT : 1)));
     if (this.fsm.state === 'ULTIMATE' && this.dualBlades) {
       const chip = Math.max(1, Math.round(effAmount * BALANCE.ultimate.starburst.superArmorDamageMult));
       this.hp = Math.max(0, this.hp - chip); this.animator.triggerFlash(60, 0xff4d6d); this.vfx.spawnDamagePopup(this.hitboxCenterX, this.y, chip, '#90e0ef');
@@ -523,8 +519,10 @@ export class Player extends Phaser.GameObjects.Container implements PlayerAction
     const cam = this.scene?.cameras?.main;
     const playerScreenY = cam && cam.height > 0 ? (this.hitboxCenterY - cam.scrollY) / cam.height : 0.5;
     EventBus.emit('player:stats', {
-      hp: this.hp, maxHp: this.maxHp, atk: this.atk, critChance: this.getCritChance(), cdr: this.cdr,
+      hp: this.hp, maxHp: this.maxHp, atk: Math.round(this.atk * (this.atkElixirMs > 0 ? ATK_ELIXIR_MULT : 1)), critChance: this.getCritChance(), cdr: this.cdr,
       potions: this.potions, maxPotions: BALANCE.potion.maxCount,
+      atkPotions: InventorySystem.atkPotions, defPotions: InventorySystem.defPotions,
+      atkBuffSec: getElixirRemainingSec(this.atkElixirMs), defBuffSec: getElixirRemainingSec(this.defElixirMs),
       potionCooldownRatio: Math.min(1, this.potionCooldownMs / BALANCE.potion.cooldownMs), potionReady: this.potionCooldownMs <= 0 && this.potions > 0,
       guard: Math.round(this.defense.guard), maxGuard: this.defense.maxGuard, guardBroken: this.defense.isBroken,
       skillCooldownRatio: Math.min(1, this.skillCooldownMs / Math.max(1, this.getSlotCdMs('q'))), skillReady: this.skillCooldownMs <= 0,

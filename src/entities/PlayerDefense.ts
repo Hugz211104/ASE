@@ -34,11 +34,22 @@ export class PlayerDefense {
     return this.lockMs <= 0 && this.guard > 0;
   }
 
-  tick(deltaMs: number, blockHeld: boolean): void {
+  spendMana(cost: number): boolean {
+    if (this.guard < cost) return false;
+    this.guard = Math.max(0, this.guard - cost);
+    this.regenDelayMs = Math.max(this.regenDelayMs, 450);
+    return true;
+  }
+
+  restoreMana(amount: number): void {
+    this.guard = Math.min(this.maxGuard, this.guard + amount);
+  }
+
+  tick(deltaMs: number, blockHeld: boolean, regenMult = 1): void {
     this.lockMs = Math.max(0, this.lockMs - deltaMs);
     this.regenDelayMs = Math.max(0, this.regenDelayMs - deltaMs);
     if (!blockHeld && this.regenDelayMs <= 0 && this.guard < this.maxGuard) {
-      this.guard = Math.min(this.maxGuard, this.guard + (BALANCE.block.regenPerSec * deltaMs) / 1000);
+      this.guard = Math.min(this.maxGuard, this.guard + (32 * regenMult * deltaMs) / 1000);
     }
   }
 
@@ -51,6 +62,7 @@ export class PlayerDefense {
     attacker?: EnemyBase,
   ): void {
     AudioManager.playParrySuccess();
+    this.restoreMana(12);
     vfx.triggerHitstop(BALANCE.parry.hitstopMs + 20);
     vfx.spawnParryBurst(hitX, hitY);
     vfx.spawnTextPopup(playerCenterX, playerY - 22, t('combat.parry'), '#f4c542');

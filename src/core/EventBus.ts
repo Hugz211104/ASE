@@ -14,6 +14,10 @@ export interface PlayerStatsPayload {
   maxPotions: number;
   potionCooldownRatio: number;
   potionReady: boolean;
+  atkPotions?: number;
+  defPotions?: number;
+  atkBuffSec?: number;
+  defBuffSec?: number;
   skillCooldownRatio: number;
   skillReady: boolean;
   skill2CooldownRatio: number;
