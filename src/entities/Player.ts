@@ -433,7 +433,7 @@ export class Player extends Phaser.GameObjects.Container implements PlayerAction
     const cfg = SKILL_DEBUFF_BY_ID[InventorySystem.equippedSkills[slot]];
     if (!cfg) return;
     for (const e of this.getEnemies()) {
-      if (e.alive && Math.hypot(e.hitboxCenterX - this.hitboxCenterX, e.hitboxCenterY - this.hitboxCenterY) <= radius) { e.applyDebuff(cfg.kind, cfg.durationMs); this.vfx.spawnTextPopup(e.hitboxCenterX, e.y - 26, cfg.labelVi, cfg.color); }
+      if (e.alive && e.active && e.body && Math.hypot(e.hitboxCenterX - this.hitboxCenterX, e.hitboxCenterY - this.hitboxCenterY) <= radius) { e.applyDebuff(cfg.kind, cfg.durationMs); this.vfx.spawnTextPopup(e.hitboxCenterX, e.y - 26, cfg.labelVi, cfg.color); }
     }
   }
   private tryStartSkill1(): void { if (!this.busy() && this.skillCooldownMs <= 0) { if (!canSpendManaForSkill(this.defense.guard, 'q')) { this.vfx.spawnTextPopup(this.hitboxCenterX, this.y - 20, `Thiếu Mana (${SKILL_MANA_COST.q})`, '#60a5fa'); return; } this.defense.spendMana(SKILL_MANA_COST.q); this.tagSkillDebuff('q', 135); this.rangedCharge.cancel(); this.fsm.transition('SWORD_SKILL', true); } }

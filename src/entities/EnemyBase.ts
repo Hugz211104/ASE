@@ -133,14 +133,14 @@ export abstract class EnemyBase extends Phaser.GameObjects.Container {
   }
 
   applyStagger(durationMs: number): void {
-    if (!this.isAlive || this.campState === 'LEASH_RETURN') return;
+    if (!this.isAlive || !this.active || !this.body || this.campState === 'LEASH_RETURN') return;
     this.staggerRemainingMs = Math.max(this.staggerRemainingMs, durationMs);
     this.body.setVelocity(0, 0);
     this.animator.setBaseTint(0xf4c542);
   }
 
   applyDebuff(kind: 'armor_break' | 'burn_slow' | 'stun_weaken', durationMs: number): void {
-    if (!this.isAlive || this.campState === 'LEASH_RETURN') return;
+    if (!this.isAlive || !this.active || !this.body || this.campState === 'LEASH_RETURN') return;
     if (kind === 'armor_break') this.armorBreakMs = Math.max(this.armorBreakMs, durationMs);
     else if (kind === 'burn_slow') this.burnSlowMs = Math.max(this.burnSlowMs, durationMs);
     else { this.weakenMs = Math.max(this.weakenMs, durationMs); this.applyStagger(1000); }
@@ -200,19 +200,21 @@ export abstract class EnemyBase extends Phaser.GameObjects.Container {
   }
 
   update(deltaMs: number, player: Player, combat: CombatSystem, vfx: VfxManager): void {
-    if (!this.isAlive) return;
+    if (!this.isAlive || !this.active || !this.body) return;
     this.animator.tickFlash(deltaMs);
     if (this.armorBreakMs > 0) this.armorBreakMs = Math.max(0, this.armorBreakMs - deltaMs);
     if (this.weakenMs > 0) this.weakenMs = Math.max(0, this.weakenMs - deltaMs);
     if (this.burnSlowMs > 0) {
       this.burnSlowMs = Math.max(0, this.burnSlowMs - deltaMs);
-      this.body.setVelocity(this.body.velocity.x * 0.6, this.body.velocity.y * 0.6);
       if ((this.burnTickMs -= deltaMs) <= 0) {
         this.burnTickMs = 700;
         const burnDmg = Math.max(4, Math.round(this.maxHp * 0.03));
         const dealt = this.takeDamage(burnDmg, 0, 0);
         if (dealt > 0) vfx.spawnDamagePopup(this.hitboxCenterX, this.y - 12, dealt, '#fb923c', '9px', false);
+        // Critical: burn DoT can kill & destroy this enemy (clearing this.body)!
+        if (!this.isAlive || !this.active || !this.body) return;
       }
+      this.body.setVelocity(this.body.velocity.x * 0.6, this.body.velocity.y * 0.6);
     }
 
     if (this.eliteAura) {
