@@ -1,0 +1,10 @@
+# AS-ART-006 — Region Visual Matrix (`REGION_VISUAL_MATRIX.md`)
+
+| Region | Mood / Default Light | Unique Landmarks (≥3) | Water / Terrain Feature | Resting / Settlement Point | Exploration Viewpoints (≥2) | Signature Ambient Animation |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| **1. Emerald Deepwood** | Morning / Afternoon | Ancient Ruins Sanctuary, Colossal Sacred World-Tree, Crystal Creek Waterfall | Meandering layered Crystal Creek + foaming plunge pool | Abandoned Campfire Camp | Ruin Sanctuary overlook, Creek Timber Bridge | Deer patrol, drifting mana wisps, sunbeams, waterfall splash |
+| **2. Sakura Valley** | Golden Sunset | Vermilion Torii Gate, Two-Tier Pagoda Tea House, Moon Bridge | Curved koi & lotus river with pink petals | Lantern-lit Tea House terrace | Moon Bridge center, Torii Hilltop | Drifting sakura petals, water glints, lantern pulse, distant birds |
+| **3. Frostveil Highlands** | Blue Twilight / Night | Warm Log Cabin, Aurora Overlook Arch, Frozen Shrine Cairn | Frozen mirror lake with ice fissures & snowbanks | Glowing Cabin porch + brazier | North Ice Overlook, Frozen Lake center | Shimmering aurora ribbons, gentle snowfall, chimney smoke |
+| **4. Goldenwind Plains** | Golden Sunset | Rotating Wooden Windmill, Stone Farmstead, Hilltop Stone Sundial | Winding golden meadow brook + plank footbridge | Cozy Farmstead yard | Windmill ridge, Wheat Terrace overlook | Turning windmill sails, swaying wheat, soaring birds, warm dust |
+| **5. Luminara Grove** | Peaceful Night | Giant Bioluminescent Mushroom Canopy, Spirit Arch Shrine, Glow-Tree Altar | Luminous bioluminescent mirror lake | Raised boardwalk lantern deck | East Glow Pier, Center Spirit Dais | Pulsing spore glow, fireflies, rising mist wisps, ripples |
+| **6. Aetherfall** | Bright Morning / Sky | White Marble Citadel Colonnade, Golden Sky Dome, Crystal Beacon Spire | Floating sky-island archipelago + cloud-sea waterfalls | Marble Courtyard fountain | West Waterfall Cliff, South Skybridge | Drifting layered clouds, sky-waterfall mist, distant birds, crystal pulse |
