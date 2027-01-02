@@ -39,3 +39,14 @@ All bitmap assets integrated into AS-ART-007 come from the repository's **alread
 13. **Sprout Lands (Basic)** — https://cupnooble.itch.io/sprout-lands-asset-pack (`299 kB`, Farm)
 14. **Mystic Woods (Free)** — https://game-endeavor.itch.io/mystic-woods (`795 kB`, Magic Forest)
 15. **Gentle Forest 3.0a ($0)** — https://seliel-the-shaper.itch.io/gentle-forest (`2.2 MB`, Magic Forest)
+
+## Guild Hall & Tavern Interior — Free 2D Pixel Art Packs (itch.io Scout)
+
+| Pack | Author | Source | Highlights | Target Space |
+|---|---|---|---|---|
+| Cozy Tavern - Free 16x16 Pixel Art Asset Pack | FFlann | https://fflann.itch.io/cozy-tavern-free | 25 top-down 16x16 PNGs: wooden tables, 4-dir chairs, modular bar counter, rugs, mugs, walls & floors | Havenfall Adventurer Guild Hall Interior |
+| Medieval Tavern Pixel - Free Starter | npcslayer0928 | https://npcslayer.itch.io/medieval-tavern-pixel-free-starter | 73 sprites: bar counter, round/long tables, benches, candles, lanterns, fireplace, barrels, mugs | Havenfall Adventurer Guild Hall Interior |
+| Cozy Tavern Interior Pack | MangoSeven | https://mangoseven.itch.io/cozy-tavern-interior-pack | Top-down 16x16 free zip (`Cozy_Tavern_Free.zip`): bar, stools, wooden tables, chairs, shelves, floors | Havenfall Adventurer Guild Hall Interior |
+| Interior Fantasy Tileset | S Frisk | https://sfrisk.itch.io/fantasy-tavern-tileset | Top-down pixel art: bar counter, barrels, wooden tables, chairs, rugs, bookshelves, stone/wood floors | Havenfall Adventurer Guild Hall Interior |
+| Gen XIA Interiors - 16x16 RPG Room Tileset | Gen XIA | https://gen-xia.itch.io/gen-xia-interiors-16x16-rpg-room-tileset-floors-walls-furniture | 16x16 RPG room tileset: 13 furniture items, rugs, lamps, barrels, chests, 8 floor materials | Havenfall Adventurer Guild Hall Interior |
+| Free Tavern Starter (4 Animated Props) | Aurum Nocturne | https://usasori-data.itch.io/free-tavern-starter | Animated Notice/Bounty Board, tavern sign, barrel, grain sack | Havenfall Adventurer Guild Hall Interior |

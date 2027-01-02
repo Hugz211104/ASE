@@ -349,6 +349,10 @@ export class UIScene extends Phaser.Scene {
   }
 
   private updateZoneLabel(p: { zone: ZoneId; floor: number; biomeName: string; env: EnvironmentState }): void {
+    if (p.zone === 'TOWN' && p.floor === 99) {
+      this.saoHud.setZoneLabel(`HỘI MẠO HIỂM GIẢ HAVENFALL • ${t('biome.safe')}`);
+      return;
+    }
     const isVi = I18n.getLang() === 'vi';
     const bCfg = BIOME_CONFIGS[p.env.biomeId];
     const tCfg = TIME_CONFIGS[p.env.timeOfDay];

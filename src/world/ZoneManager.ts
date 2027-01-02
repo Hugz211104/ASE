@@ -35,7 +35,7 @@ import { WorldManager } from './WorldManager';
 import { generateWorldMap, type WorldMapData } from './WorldMapGenerator';
 import { renderWorld, type RenderedWorld } from './WorldRenderer';
 import { updateHavenfallLighting } from './HavenfallRenderer';
-import { getScenicPlayableMeta } from './ScenicPlayableMaps'; import { spawnScenicLivingContent } from './ScenicLivingEvents';
+import { getScenicPlayableMeta } from './ScenicPlayableMaps'; import { spawnScenicLivingContent } from './ScenicLivingEvents'; import { isGuildHallFloor } from './GuildHallInteriorData'; import { spawnGuildHallInteriorInteractables } from './GuildHallInteriorSceneRenderer';
 import { FieldEventsManager } from './WorldShrines';
 import { SecretDiscoveryManager } from './SecretDiscoveryManager';
 
@@ -239,6 +239,9 @@ export class ZoneManager {
 
     let spawnX = worldW / 2; let spawnY = worldH / 2; let biomeName = 'SAFE TOWN';
     if (zone === 'TOWN') {
+      if (isGuildHallFloor(this.floor)) {
+        this.environment = { ...this.environment, weather: 'clear_sun', timeOfDay: 'day' }; spawnX = 16 * TILE_SIZE; spawnY = (this.map.rows - 3) * TILE_SIZE; this.interactables.push(...spawnGuildHallInteriorInteractables(this.scene, () => { AudioManager.playPortalEnter(); this.loadZone('TOWN', 1, 'center', true, undefined, 'overworld'); })); biomeName = 'Hội Mạo Hiểm Giả Havenfall'; BgmSynth.setMode('DUNGEON'); this.callbacks?.onEnterTown();
+      } else {
       const town = WORLD_CONFIG.town;
       const style = getSettlementStyle(this.floor);
       const isCity = style === 'grand_city';
@@ -254,8 +257,8 @@ export class ZoneManager {
         new WorldPortal(this.scene, isCity ? 26 : town.teleportGate.tx, isCity ? 15 : town.teleportGate.ty, 'Tháp Hầm Ngục (100 Tầng)', 0x38bdf8, () => EventBus.emit('ui:open_floor_select', {})),
       );
       if (style === 'walled_town') {
+        this.interactables.push(new WorldPortal(this.scene, 4, 21, '← Nhánh Tây: Khu Cảnh Quan', 0xf472b6, () => { AudioManager.playPortalEnter(); this.loadZone('FIELD', 11, 'south', true, undefined, 'overworld'); }), new WorldPortal(this.scene, 43, 11, 'Vào Hội Mạo Hiểm Giả', 0xfacc15, () => { AudioManager.playPortalEnter(); this.loadZone('TOWN', 99, 'south', true, undefined, 'overworld'); }), new WorldPortal(this.scene, 16, 8, 'Bia Cổ: Sự Sụp Đổ Của Havenfall', 0x38bdf8, () => EventBus.emit('ui:toast', { message: '📜 "Từng là Thành Phố Thiên Đường giữa tầng mây — cho đến đêm Bầu Trời Vỡ Nát, Havenfall rơi xuống mặt đất..."', color: '#bae6fd' })));
         for (const id of ['npc_guild_receptionist', 'npc_innkeeper', 'npc_town_guard', 'npc_river_angler', 'npc_event_bard']) this.interactables.push(new TownScheduleNpc(this.scene, id));
-        this.interactables.push(new WorldPortal(this.scene, 4, 21, '← Nhánh Tây: Khu Cảnh Quan', 0xf472b6, () => { AudioManager.playPortalEnter(); this.loadZone('FIELD', 11, 'south', true, undefined, 'overworld'); }), new WorldPortal(this.scene, 16, 8, 'Bia Cổ: Sự Sụp Đổ Của Havenfall', 0x38bdf8, () => EventBus.emit('ui:toast', { message: '📜 "Từng là Thành Phố Thiên Đường giữa tầng mây — cho đến đêm Bầu Trời Vỡ Nát, Havenfall rơi xuống mặt đất..."', color: '#bae6fd' })));
       }
       const roads = getTownRoadPortals(this.floor);
       if (roads.north) { const r = roads.north; this.interactables.push(new WorldPortal(this.scene, cx, 1, r.label, r.tint, () => this.loadZone(r.zone, r.floor, r.spawnKey, true, undefined, r.layer), true, true)); }
@@ -263,6 +266,7 @@ export class ZoneManager {
       biomeName = getOverworldZoneTitle('TOWN', this.floor);
       BgmSynth.setMode('DUNGEON');
       this.callbacks?.onEnterTown();
+      }
     } else if (zone === 'FIELD') {
       const f = WORLD_CONFIG.field;
       biomeName = BIOME_CONFIGS[this.environment.biomeId].nameEn;
@@ -469,17 +473,13 @@ export class ZoneManager {
       if (this.callbacks?.hasNearbyLoot?.()) {
         label = t('loot.pickup').replace('[F] ', '');
       } else {
-        const shrineHint = this.fieldEvents?.getInteractHint(player) ?? this.secrets?.getInteractHint(player);
-        if (shrineHint) {
-          label = shrineHint;
-        } else {
+        label = this.fieldEvents?.getInteractHint(player) ?? this.secrets?.getInteractHint(player) ?? '';
+        if (!label) {
           for (const i of this.interactables) {
             const h = i.getInteractHint?.(player);
             if (h) { label = h; break; }
           }
-          if (!label) {
-            label = this.harvest?.getInteractHint(player) ?? '';
-          }
+          if (!label) label = this.harvest?.getInteractHint(player) ?? '';
         }
       }
     }

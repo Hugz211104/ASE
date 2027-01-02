@@ -6,6 +6,7 @@ import type { MinimapUpdatePayload } from '../core/EventBus';
 import { t } from '../core/I18n';
 import { MobileInput } from '../core/MobileInput';
 import { getScenicPlayableByMapId } from '../world/ScenicPlayableMaps';
+import { isGuildHallMapId } from '../world/GuildHallInteriorData';
 import { buildScenicGrid } from '../world/ScenicTilemapLayout';
 
 /**
@@ -88,6 +89,17 @@ export class WorldMinimap {
     }
 
     if (data.zone === 'TOWN') {
+      if (isGuildHallMapId(data.mapId)) {
+        this.staticG.fillStyle(0x3b2416, 0.95).fillRect(ox + padding, oy + padding, innerW, innerH);
+        this.staticG.fillStyle(0x7f1d1d, 0.95).fillRect(px(10), py(3), 12 * sx, 3 * sy);
+        this.staticG.fillStyle(0xfacc15, 1).fillCircle(px(16), py(4.5), 3.4);
+        this.staticG.fillStyle(0x38bdf8, 1).fillCircle(px(4.5), py(5.5), 2.8);
+        this.staticG.fillStyle(0x93c5fd, 1).fillCircle(px(26), py(8.5), 2.8);
+        this.staticG.fillStyle(0xfacc15, 1).fillRect(px(14.5), py(data.rows - 2), 3 * sx, 3);
+        this.label.setText('HỘI MẠO HIỂM GIẢ');
+        this.drawnMask = undefined;
+        return;
+      }
       const cfg = WORLD_CONFIG.town;
       this.staticG.fillStyle(0x2a4526, 0.92).fillRect(ox + padding, oy + padding, innerW, innerH);
       // Draw town roads / dirt paths

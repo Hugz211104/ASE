@@ -9,6 +9,8 @@ import { renderScenicOverworld } from './OverworldScenicRenderer';
 import { renderCustomMapProps } from './custom/CustomMapRenderer';
 import { renderGroundEdgeBlend } from './GroundEdgeBlender';
 import { isScenicPlayableMapId } from './ScenicPlayableMaps';
+import { isGuildHallMapId } from './GuildHallInteriorData';
+import { renderGuildHallInterior } from './GuildHallInteriorSceneRenderer';
 import { renderGoldenwindPlains } from './ScenicGoldenwindRenderer';
 import { renderFrostveilHighlands, renderSakuraValley, type ScenicRenderResult } from './ScenicRegionsRendererA';
 import { renderAetherfall, renderLuminaraGrove } from './ScenicRegionsRendererB';
@@ -182,6 +184,10 @@ function renderPlayableScenicDiorama(scene: Phaser.Scene, mapId: string): Scenic
 export function renderWorld(scene: Phaser.Scene, map: WorldMapData): RenderedWorld {
   const worldW = map.cols * TILE_SIZE;
   const worldH = map.rows * TILE_SIZE;
+  if (isGuildHallMapId(map.mapId)) {
+    const gh = renderGuildHallInterior(scene);
+    return { wallGroup: buildMergedSolidColliders(scene, map), renderTexture: gh.renderTexture, overlayProps: gh.objects };
+  }
   if (isScenicPlayableMapId(map.mapId)) {
     const rt = scene.add.renderTexture(0, 0, worldW, worldH).setOrigin(0, 0).setDepth(DEPTH.floor).setVisible(false);
     const scenic = renderPlayableScenicDiorama(scene, map.mapId);

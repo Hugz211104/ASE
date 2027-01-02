@@ -138,13 +138,17 @@ export class GameScene extends Phaser.Scene {
       },
       onZoneChanged: (zone, floor, env, worldW, worldH) => {
         InventorySystem.currentFloor = floor;
+        const isIndoorGuild = zone === 'TOWN' && floor === 99;
         const bCfg = BIOME_CONFIGS[env.biomeId];
-        if (zone === 'TOWN') this.atmosphere.setPalette(0x90e0ef, 0x86efac);
+        if (isIndoorGuild) this.atmosphere.setPalette(0xfbbf24, 0xf97316);
+        else if (zone === 'TOWN') this.atmosphere.setPalette(0x90e0ef, 0x86efac);
         else if (zone === 'BOSS_ARENA') this.atmosphere.setPalette(0xff4d6d, 0xfacc15);
         else this.atmosphere.setPalette(bCfg.ambientA, bCfg.ambientB);
         this.weather.configure(env, zone, worldW, worldH);
-        const profile = this.ambientVfx.configure(zone, env, worldW, worldH);
-        this.ambientAudio.applyProfile(profile, zone);
+        if (!isIndoorGuild) {
+          const profile = this.ambientVfx.configure(zone, env, worldW, worldH);
+          this.ambientAudio.applyProfile(profile, zone);
+        }
         SaveSystem.saveSnapshot(InventorySystem.toSnapshot());
         this.syncPlayerFromInventory(false);
       },

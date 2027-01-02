@@ -7,6 +7,7 @@ import { generateFieldMap } from './FieldMazeGenerator';
 import { buildSolidGrid, carveRect, collectPathCoords, makeGrid } from './MapGridUtils';
 import { generateScenicOverworldMap } from './OverworldScenicGenerator';
 import { buildScenicPlayableWorldMap, isScenicPlayableFloor } from './ScenicPlayableMaps';
+import { buildGuildHallWorldMap, isGuildHallFloor } from './GuildHallInteriorData';
 import { getSettlementStyle } from './WorldLayerRules';
 import {
   customMapToWorldMapData,
@@ -231,6 +232,7 @@ export function generateWorldMap(
   layer?: WorldLayer,
 ): WorldMapData {
   if (zone === 'TOWN') {
+    if (isGuildHallFloor(floor)) return buildGuildHallWorldMap();
     const style = getSettlementStyle(floor);
     if (style === 'grand_city') return generateIronhavenCitadel();
     if (style === 'wood_village') return generateTimberbrook();
