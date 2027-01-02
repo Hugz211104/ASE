@@ -225,24 +225,14 @@ export function renderScenicTilemap(
           });
         }
       } else if (cell === 'bridge') {
-        // Underlying water (or sky void) so bridge deck visibly spans across water/sky
+        // Underlying water (or sky void) so real bridge sprites visibly span across water/sky
         if (!theme.skyTopHex) {
           stampImg(scene, wx, wy, S, 'water', DEPTH.floor, objects, { tint: theme.waterTint });
         }
-        // Crisp wooden/stone bridge plank deck tile
         const hasStone = scene.textures.exists(CS);
         stampImg(scene, wx, wy, hasStone ? CS : S, hasStone ? `st_${gi % 4}` : 'stone', DEPTH.floor + 1.2, objects, {
           tint: theme.bridgeTint,
         });
-        // Subtle wooden rail edges along water sides of the bridge
-        const wLeft = cellAt(grid, x - 1, y) === 'water' || cellAt(grid, x - 1, y) === 'void';
-        const wRight = cellAt(grid, x + 1, y) === 'water' || cellAt(grid, x + 1, y) === 'void';
-        const wTop = cellAt(grid, x, y - 1) === 'water' || cellAt(grid, x, y - 1) === 'void';
-        const wBot = cellAt(grid, x, y + 1) === 'water' || cellAt(grid, x, y + 1) === 'void';
-        if (wLeft) objects.push(scene.add.rectangle(wx + 2, wy + 16, 4, 32, 0x5c341a).setDepth(DEPTH.floor + 1.4));
-        if (wRight) objects.push(scene.add.rectangle(wx + 30, wy + 16, 4, 32, 0x5c341a).setDepth(DEPTH.floor + 1.4));
-        if (wTop) objects.push(scene.add.rectangle(wx + 16, wy + 2, 32, 4, 0x5c341a).setDepth(DEPTH.floor + 1.4));
-        if (wBot) objects.push(scene.add.rectangle(wx + 16, wy + 30, 32, 4, 0x5c341a).setDepth(DEPTH.floor + 1.4));
       }
     }
   }

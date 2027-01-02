@@ -8,7 +8,7 @@ import {
   registerGenshinVfxAnims,
 } from '../assets/GenshinVfxManifest';
 import { preloadWave1Assets, registerWave1Animations } from '../assets/Wave1AssetManifest';
-import { registerScenicTilesetFrames } from '../assets/ScenicTilesetManifest';
+import { preloadScenicArtAssets, registerScenicTilesetFrames } from '../assets/ScenicTilesetManifest';
 import {
   preloadWave2HavenfallAssets,
   registerWave2HavenfallFrames,
@@ -101,6 +101,7 @@ export class BootScene extends Phaser.Scene {
     preloadVfxSprites(this);
     preloadItemIcons(this);
     preloadWave1Assets(this, true);
+    preloadScenicArtAssets(this);
     preloadWave2HavenfallAssets(this);
     preloadEmeraldDeepwoodAssets(this);
     preloadWave4SettlementAssets(this);

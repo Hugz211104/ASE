@@ -11,6 +11,42 @@ export const SCENIC_ATLAS = {
   aamatDeco: 'w1_aamat_deco',
 } as const;
 
+export const SCENIC_ART = {
+  sakuraTree: 'sc_art_sakura_tree',
+  pagoda: 'sc_art_pagoda',
+  torii: 'sc_art_torii',
+  moonBridgeV: 'sc_art_moon_bridge_v',
+  lantern: 'sc_art_lantern',
+  snowCabin: 'sc_art_snow_cabin',
+  snowPine: 'sc_art_snow_pine',
+  windmill: 'sc_art_windmill',
+  wheatPatch: 'sc_art_wheat_patch',
+  shroomGlow: 'sc_art_shroom_glow',
+  cloud: 'sc_art_cloud',
+} as const;
+
+const SCENIC_ART_FILES: ReadonlyArray<readonly [string, string]> = [
+  [SCENIC_ART.sakuraTree, 'assets/generated/scenic_sakura_tree.png'],
+  [SCENIC_ART.pagoda, 'assets/generated/scenic_pagoda.png'],
+  [SCENIC_ART.torii, 'assets/generated/scenic_torii.png'],
+  [SCENIC_ART.moonBridgeV, 'assets/generated/scenic_moon_bridge_v.png'],
+  [SCENIC_ART.lantern, 'assets/generated/scenic_lantern.png'],
+  [SCENIC_ART.snowCabin, 'assets/generated/scenic_snow_cabin.png'],
+  [SCENIC_ART.snowPine, 'assets/generated/scenic_snow_pine.png'],
+  [SCENIC_ART.windmill, 'assets/generated/scenic_windmill.png'],
+  [SCENIC_ART.wheatPatch, 'assets/generated/scenic_wheat_patch.png'],
+  [SCENIC_ART.shroomGlow, 'assets/generated/scenic_shroom_glow.png'],
+  [SCENIC_ART.cloud, 'assets/generated/scenic_cloud.png'],
+];
+
+export function preloadScenicArtAssets(scene: Phaser.Scene): void {
+  for (const [key, path] of SCENIC_ART_FILES) {
+    if (!scene.textures.exists(key)) {
+      scene.load.image(key, path);
+    }
+  }
+}
+
 interface RectFrame {
   readonly name: string;
   readonly x: number;
@@ -153,4 +189,9 @@ export function registerScenicTilesetFrames(scene: Phaser.Scene): void {
   registerRects(scene, SCENIC_ATLAS.stealthixSnow, STEALTHIX_CORE_FRAMES);
   registerRects(scene, SCENIC_ATLAS.aamatDeco, AAMAT_DECO_FRAMES);
   registerRects(scene, SCENIC_ATLAS.aamatTiles, AAMAT_TILE_FRAMES);
+  for (const [key] of SCENIC_ART_FILES) {
+    if (scene.textures.exists(key)) {
+      scene.textures.get(key).setFilter(Phaser.Textures.FilterMode.NEAREST);
+    }
+  }
 }

@@ -1,11 +1,9 @@
 import Phaser from 'phaser';
 import { DEEPWOOD_ATLAS_KEYS } from '../assets/EmeraldDeepwoodManifest';
-import { SCENIC_ATLAS } from '../assets/ScenicTilesetManifest';
+import { SCENIC_ART, SCENIC_ATLAS } from '../assets/ScenicTilesetManifest';
 import { HAVENFALL_ATLAS_KEYS } from '../assets/Wave2HavenfallManifest';
 import { WAVE4_ASSET_KEYS } from '../assets/Wave4SettlementManifest';
 import { computeYDepth, DEPTH } from '../config/constants';
-import { ensureScenicTexturesA, makeNearestTex, SCENIC_TEX_A } from './ScenicLandmarkTexturesA';
-import { ensureScenicTexturesB, SCENIC_TEX_B } from './ScenicLandmarkTexturesB';
 import {
   addScenicGlow,
   addSoftSunbeams,
@@ -83,8 +81,6 @@ const LUMINARA_THEME: ScenicTilemapTheme = {
  * autotiled glowing lagoon, 3 stone bridges, World-Tree, ruins, giant mushrooms & fireflies.
  */
 export function renderLuminaraGrove(scene: Phaser.Scene): ScenicRenderResult {
-  ensureScenicTexturesA(scene);
-  ensureScenicTexturesB(scene);
   const objects: Phaser.GameObjects.GameObject[] = [];
   const glows: Phaser.GameObjects.GameObject[] = [];
   const grid = buildScenicGrid('luminara_grove');
@@ -98,9 +94,11 @@ export function renderLuminaraGrove(scene: Phaser.Scene): ScenicRenderResult {
       scene.add.image(bx, by, W4.w5Bridge1).setOrigin(0.5, 0.5).setScale(1.22).setTint(0xb8f0e4).setDepth(DEPTH.floor + 2.2),
     );
   }
-  objects.push(
-    scene.add.image(640, 560, SCENIC_TEX_A.mossBridgeV).setOrigin(0.5, 0.5).setScale(1.06).setDepth(DEPTH.floor + 2.2),
-  );
+  if (scene.textures.exists(W4.w5Bridge1)) {
+    objects.push(
+      scene.add.image(640, 560, W4.w5Bridge1).setOrigin(0.5, 0.5).setAngle(90).setScale(1.15).setTint(0xb8f0e4).setDepth(DEPTH.floor + 2.2),
+    );
+  }
 
   // Central Sanctuary Island: Glowing Sigil + Sacred World-Tree + Rune Altar + North Mossy Arch
   if (scene.textures.exists('genshin_healing_seal') && scene.anims.exists('genshin_healing_seal')) {
@@ -138,12 +136,12 @@ export function renderLuminaraGrove(scene: Phaser.Scene): ScenicRenderResult {
     placeReal(scene, cx, cy, W4.aetherCrystal, undefined, sc, objects, 0xffffff, 0.25);
     addScenicGlow(scene, cx, cy - 32, 145, tint, 0.26, 0.58, objects, glows);
   }
-  for (const [mx, my, key, sc, tint] of [
-    [224, 576, SCENIC_TEX_B.shroomViolet, 1.08, 0xc084fc],
-    [1056, 576, SCENIC_TEX_B.shroomTeal, 1.1, 0x5eead4],
+  for (const [mx, my, sc, tint, glowCol] of [
+    [224, 576, 1.1, 0xd8b4fe, 0xc084fc],
+    [1056, 576, 1.12, 0xffffff, 0x5eead4],
   ] as const) {
-    placeReal(scene, mx, my, key, undefined, sc, objects, 0xffffff, 0.28);
-    addScenicGlow(scene, mx, my - 34, 118, tint, 0.26, 0.54, objects, glows);
+    placeReal(scene, mx, my, SCENIC_ART.shroomGlow, undefined, sc, objects, tint, 0.28);
+    addScenicGlow(scene, mx, my - 34, 118, glowCol, 0.26, 0.54, objects, glows);
   }
 
   // Dense organic enchanted forest ring strictly clear of portals, roads, ruins & bridges
@@ -218,7 +216,6 @@ const AETHERFALL_THEME: ScenicTilemapTheme = {
  * stone skybridges, twin seamless waterfalls, drifting clouds & sunlit crystal shrines.
  */
 export function renderAetherfall(scene: Phaser.Scene): ScenicRenderResult {
-  ensureScenicTexturesB(scene);
   const objects: Phaser.GameObjects.GameObject[] = [];
   const glows: Phaser.GameObjects.GameObject[] = [];
   const grid = buildScenicGrid('aetherfall');
@@ -233,51 +230,50 @@ export function renderAetherfall(scene: Phaser.Scene): ScenicRenderResult {
     );
   }
 
-  // Layered drifting cloud sea behind AND beneath the floating archipelago
-  for (let i = 0; i < 10; i += 1) {
-    const isFar = i < 4;
-    const cy = isFar ? 84 + i * 64 : 668 + ((i - 4) * 26) % 110;
-    const cx = Math.floor(scenicHash(i, 7, 41) * SCENIC_W);
-    const cloud = scene.add
-      .image(cx, cy, SCENIC_TEX_B.cloudPuff)
-      .setScale(isFar ? 1.15 : 1.72)
-      .setAlpha(isFar ? 0.52 : 0.9)
-      .setDepth(isFar ? DEPTH.floor - 1 : DEPTH.vfx + 1.5);
-    scene.tweens.add({
-      targets: cloud,
-      x: cx + (i % 2 === 0 ? 105 : -105),
-      duration: 12000 + i * 1600,
-      yoyo: true,
-      repeat: -1,
-      ease: 'Sine.InOut',
-    });
-    objects.push(cloud);
+  // Real pixel-art billowy cloud sea behind AND beneath the floating archipelago
+  if (scene.textures.exists(SCENIC_ART.cloud)) {
+    for (let i = 0; i < 10; i += 1) {
+      const isFar = i < 4;
+      const cy = isFar ? 84 + i * 64 : 676 + ((i - 4) * 24) % 92;
+      const cx = Math.floor(scenicHash(i, 7, 41) * SCENIC_W);
+      const cloud = scene.add
+        .image(cx, cy, SCENIC_ART.cloud)
+        .setScale(isFar ? 1.05 : 1.48)
+        .setAlpha(isFar ? 0.56 : 0.92)
+        .setDepth(isFar ? DEPTH.floor - 1 : DEPTH.vfx + 1.5);
+      scene.tweens.add({
+        targets: cloud,
+        x: cx + (i % 2 === 0 ? 95 : -95),
+        duration: 12000 + i * 1600,
+        yoyo: true,
+        repeat: -1,
+        ease: 'Sine.InOut',
+      });
+      objects.push(cloud);
+    }
   }
 
-  // Twin seamless animated sky waterfalls dropping from the crystal spring into the cloud sea
-  const wfKey = makeNearestTex(scene, '__sc_af_waterfall_col', 48, 240, (ctx) => {
-    ctx.fillStyle = '#0284c7';
-    ctx.fillRect(4, 0, 40, 240);
-    ctx.fillStyle = '#38bdf8';
-    ctx.fillRect(10, 0, 28, 240);
-    ctx.fillStyle = '#bae6fd';
-    ctx.fillRect(16, 0, 14, 240);
-    for (let y = 0; y < 240; y += 24) {
-      ctx.fillStyle = 'rgba(240, 249, 255, 0.78)';
-      ctx.fillRect(12 + (y % 16), y, 6, 14);
-      ctx.fillRect(28 - (y % 12), y + 10, 5, 10);
-    }
-  });
+  // Twin animated sky waterfalls using real Wave1 river surface & splash VFX + pixel cloud mist
   for (const wx of [560, 720]) {
-    objects.push(scene.add.image(wx, 540, wfKey).setOrigin(0.5, 0).setDepth(DEPTH.floor + 1.8));
-    for (const [my, sc, a] of [[540, 0.72, 0.9], [762, 1.48, 0.98]] as const) {
-      objects.push(
-        scene.add
-          .image(wx, my, SCENIC_TEX_B.cloudPuff)
-          .setScale(sc, sc * 0.78)
-          .setAlpha(a)
-          .setDepth(DEPTH.vfx + 1.8),
-      );
+    if (scene.textures.exists('w1_env_river') && scene.anims.exists('w1_env_river')) {
+      for (let wy = 556; wy <= 724; wy += 42) {
+        const stream = scene.add
+          .sprite(wx, wy, 'w1_env_river')
+          .setAngle(90)
+          .setScale(1.15, 1.35)
+          .setTint(0x7dd3fc)
+          .setAlpha(0.88)
+          .setDepth(DEPTH.floor + 1.8);
+        stream.play({ key: 'w1_env_river', startFrame: Math.floor(wy / 20) % 8 });
+        objects.push(stream);
+      }
+    }
+    if (scene.textures.exists(SCENIC_ART.cloud)) {
+      for (const [my, sc, a] of [[540, 0.58, 0.9], [748, 1.25, 0.98]] as const) {
+        objects.push(
+          scene.add.image(wx, my, SCENIC_ART.cloud).setScale(sc).setAlpha(a).setDepth(DEPTH.vfx + 1.8),
+        );
+      }
     }
     if (scene.textures.exists('vfx_water_splash') && scene.anims.exists('vfx_water_splash')) {
       const sp = scene.add

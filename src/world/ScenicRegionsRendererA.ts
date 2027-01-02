@@ -1,11 +1,10 @@
 import Phaser from 'phaser';
 import { DEEPWOOD_ATLAS_KEYS } from '../assets/EmeraldDeepwoodManifest';
-import { SCENIC_ATLAS } from '../assets/ScenicTilesetManifest';
+import { SCENIC_ART, SCENIC_ATLAS } from '../assets/ScenicTilesetManifest';
 import { WAVE4_ASSET_KEYS } from '../assets/Wave4SettlementManifest';
 import { computeYDepth, DEPTH } from '../config/constants';
 import { LAMP_GLOW_KEY, ensureLampGlowTexture } from './HavenfallRenderer';
-import { ensureScenicTexturesA, SCENIC_TEX_A } from './ScenicLandmarkTexturesA';
-import { buildScenicGrid, getScenicGridPortals, scenicHash } from './ScenicTilemapLayout';
+import { buildScenicGrid, getScenicGridPortals } from './ScenicTilemapLayout';
 import {
   renderScenicTilemap,
   scatterCozyFoliage,
@@ -107,13 +106,18 @@ export function spawnChimneySmoke(
   y: number,
   objects: Phaser.GameObjects.GameObject[],
 ): void {
+  if (!scene.textures.exists(SCENIC_ART.cloud)) return;
   for (let i = 0; i < 4; i += 1) {
-    const puff = scene.add.circle(x, y, 6, 0xf1f5f9, 0.42).setDepth(DEPTH.vfx + 2);
+    const puff = scene.add
+      .image(x, y, SCENIC_ART.cloud)
+      .setScale(0.14)
+      .setAlpha(0.55)
+      .setDepth(DEPTH.vfx + 2);
     scene.tweens.add({
       targets: puff,
       x: x + 28 + i * 5,
       y: y - 74,
-      scale: 2.2,
+      scale: 0.34,
       alpha: 0,
       duration: 3200,
       delay: i * 800,
@@ -132,18 +136,17 @@ const SAKURA_THEME: ScenicTilemapTheme = {
   cliffTint: 0xd8d2dc,
   stoneTint: 0xf5e6dc,
   bridgeTint: 0xf5d0ba,
-  treeTintA: 0xffb8d4,
-  treeTintB: 0xffd1e6,
+  treeTintA: 0xffffff,
+  treeTintB: 0xffe4f0,
   bushTint: 0xe2f5d8,
   hasLilyPads: true,
   hasCattails: true,
   hasMushrooms: true,
-  customTreeKeys: [SCENIC_TEX_A.sakuraTreeA, SCENIC_TEX_A.sakuraTreeB],
+  customTreeKeys: [SCENIC_ART.sakuraTree],
 };
 
-/** 1. SAKURA VALLEY — Real tilemap spring valley, 2.5D shrine cliff, koi river, petals & lanterns */
+/** 1. SAKURA VALLEY — Real pixel-art spring valley, 2.5D shrine cliff, koi river, petals & lanterns */
 export function renderSakuraValley(scene: Phaser.Scene): ScenicRenderResult {
-  ensureScenicTexturesA(scene);
   const objects: Phaser.GameObjects.GameObject[] = [];
   const glows: Phaser.GameObjects.GameObject[] = [];
   const grid = buildScenicGrid('sakura_valley');
@@ -151,8 +154,9 @@ export function renderSakuraValley(scene: Phaser.Scene): ScenicRenderResult {
 
   renderScenicTilemap(scene, grid, SAKURA_THEME, objects);
 
-  // Landmarks on the raised 2.5D north shrine plateau (Pagoda Tea House, Torii, ancient shrine stone)
+  // Real pixel-art landmarks on the raised 2.5D north shrine plateau
   const place = (x: number, y: number, key: string, scale = 1, bias = 0.2): void => {
+    if (!scene.textures.exists(key)) return;
     objects.push(
       scene.add
         .image(Math.round(x), Math.round(y), key)
@@ -161,13 +165,15 @@ export function renderSakuraValley(scene: Phaser.Scene): ScenicRenderResult {
         .setDepth(computeYDepth(y, SCENIC_H, bias)),
     );
   };
-  place(640, 210, SCENIC_TEX_A.pagodaTea, 1.25, 0.25);
+  place(640, 214, SCENIC_ART.pagoda, 1.15, 0.25);
   addScenicGlow(scene, 640, 168, 190, 0xfbbf24, 0.24, 0.56, objects, glows);
-  place(640, 316, SCENIC_TEX_A.toriiGate, 1.05, 0.25);
-  // Real vertical arched vermilion Moon Bridge spanning the central koi river crossing
-  objects.push(
-    scene.add.image(640, 424, SCENIC_TEX_A.moonBridgeV).setOrigin(0.5, 0.5).setScale(1.02).setDepth(DEPTH.floor + 2.2),
-  );
+  place(640, 316, SCENIC_ART.torii, 1.05, 0.25);
+  // Real pixel-art vertical arched vermilion Moon Bridge spanning the central koi river crossing
+  if (scene.textures.exists(SCENIC_ART.moonBridgeV)) {
+    objects.push(
+      scene.add.image(640, 424, SCENIC_ART.moonBridgeV).setOrigin(0.5, 0.5).setScale(1.22).setDepth(DEPTH.floor + 2.2),
+    );
+  }
 
   // Overgrown shrine ruins & statue tucked in west clearing (environmental storytelling!)
   const CP = DEEPWOOD_ATLAS_KEYS.cainosProps;
@@ -190,13 +196,13 @@ export function renderSakuraValley(scene: Phaser.Scene): ScenicRenderResult {
     }
   }
 
-  // Hanging warm paper lanterns flanking stairs, bridge approaches, and portals
+  // Real pixel-art Japanese stone garden lanterns flanking stairs, bridge approaches, and portals
   for (const [lx, ly] of [
     [572, 290], [708, 290], [572, 540], [708, 540],
     [224, 550], [1056, 550],
   ]) {
-    place(lx, ly, SCENIC_TEX_A.paperLantern, 1.08, 0.18);
-    addScenicGlow(scene, lx, ly - 22, 88, 0xfb923c, 0.24, 0.6, objects, glows);
+    place(lx, ly, SCENIC_ART.lantern, 0.95, 0.18);
+    addScenicGlow(scene, lx, ly - 24, 88, 0xfb923c, 0.24, 0.6, objects, glows);
   }
 
   // Dense organic blossom foliage strictly clear of portals, shrine, and bridges
@@ -215,24 +221,18 @@ export function renderSakuraValley(scene: Phaser.Scene): ScenicRenderResult {
     objects,
   );
 
-  // Drifting pink sakura petals
-  for (let i = 0; i < 34; i += 1) {
-    const px = Math.floor(scenicHash(i, 1, 11) * SCENIC_W);
-    const py = Math.floor(scenicHash(i, 2, 12) * SCENIC_H);
-    const petal = scene.add
-      .rectangle(px, py, 5, 3, i % 2 === 0 ? 0xf9a8d4 : 0xfce7f3, 0.84)
-      .setDepth(DEPTH.vfx + 1);
-    scene.tweens.add({
-      targets: petal,
-      x: px + 68 + scenicHash(i, 3, 13) * 44,
-      y: py + 82 + scenicHash(i, 4, 14) * 48,
-      angle: 140,
-      alpha: { from: 0.88, to: 0.16 },
-      duration: 4200 + Math.floor(scenicHash(i, 5, 15) * 2400),
-      repeat: -1,
-      delay: Math.floor(scenicHash(i, 6, 16) * 2200),
-    });
-    objects.push(petal);
+  // Real animated drifting sakura petals (Wave1 leaves sheet tinted soft sakura pink — zero rectangles!)
+  if (scene.textures.exists('w1_env_leaves') && scene.anims.exists('w1_env_leaves')) {
+    for (const [px, py] of [[240, 260], [640, 320], [1020, 280], [340, 580], [920, 580]]) {
+      const lv = scene.add
+        .sprite(px, py, 'w1_env_leaves')
+        .setScale(1.6)
+        .setTint(0xf9a8d4)
+        .setAlpha(0.75)
+        .setDepth(DEPTH.vfx + 1);
+      lv.play('w1_env_leaves');
+      objects.push(lv);
+    }
   }
   addSoftSunbeams(scene, [[320, 220], [640, 260], [960, 280]], 0xfde68a, objects);
   spawnSoaringBirds(scene, 4, objects);
@@ -247,19 +247,18 @@ const FROSTVEIL_THEME: ScenicTilemapTheme = {
   cliffTint: 0xb8d4eb,
   stoneTint: 0xdbeafe,
   bridgeTint: 0xcbd5e1,
-  treeTintA: 0xdbeafe,
+  treeTintA: 0xffffff,
   treeTintB: 0xe0f2fe,
   bushTint: 0xdbeafe,
   hasLilyPads: false,
   hasCattails: false,
   hasMushrooms: false,
-  customTreeKeys: [SCENIC_TEX_A.snowPineA, SCENIC_TEX_A.snowPineB],
+  customTreeKeys: [SCENIC_ART.snowPine],
   skipMossLogs: true,
 };
 
-/** 2. FROSTVEIL HIGHLANDS — Full Stealthix Snow tilemap, 2.5D alpine cabin terrace, frozen lake & real Aurora */
+/** 2. FROSTVEIL HIGHLANDS — Full Stealthix Snow tilemap, real pixel-art snow cabin & pines, frozen lake & Aurora */
 export function renderFrostveilHighlands(scene: Phaser.Scene): ScenicRenderResult {
-  ensureScenicTexturesA(scene);
   const objects: Phaser.GameObjects.GameObject[] = [];
   const glows: Phaser.GameObjects.GameObject[] = [];
   const grid = buildScenicGrid('frostveil_highlands');
@@ -267,14 +266,16 @@ export function renderFrostveilHighlands(scene: Phaser.Scene): ScenicRenderResul
 
   renderScenicTilemap(scene, grid, FROSTVEIL_THEME, objects);
 
-  // Warm timber log cabin perched on the raised NW 2.5D snow cliff terrace
-  objects.push(
-    scene.add
-      .image(408, 266, SCENIC_TEX_A.logCabin)
-      .setOrigin(0.5, 1)
-      .setScale(1.32)
-      .setDepth(computeYDepth(266, SCENIC_H, 0.25)),
-  );
+  // Real pixel-art snow-covered log cabin perched on the raised NW 2.5D snow cliff terrace
+  if (scene.textures.exists(SCENIC_ART.snowCabin)) {
+    objects.push(
+      scene.add
+        .image(408, 268, SCENIC_ART.snowCabin)
+        .setOrigin(0.5, 1)
+        .setScale(1.18)
+        .setDepth(computeYDepth(268, SCENIC_H, 0.25)),
+    );
+  }
   addScenicGlow(scene, 408, 226, 230, 0xf59e0b, 0.26, 0.65, objects, glows);
   spawnChimneySmoke(scene, 452, 148, objects);
 
@@ -290,16 +291,19 @@ export function renderFrostveilHighlands(scene: Phaser.Scene): ScenicRenderResul
     addScenicGlow(scene, 505, 238, 120, 0xf97316, 0.28, 0.62, objects, glows);
   }
 
-  // Runic ice cairns flanking the northern snowy meadow & eastern bank (never inside lake!)
-  for (const [cx, cy, sc] of [[864, 286, 1.32], [1048, 512, 1.2]] as const) {
-    objects.push(
-      scene.add
-        .image(cx, cy, SCENIC_TEX_A.iceCairn)
-        .setOrigin(0.5, 1)
-        .setScale(sc)
-        .setDepth(computeYDepth(cy, SCENIC_H, 0.2)),
-    );
-    addScenicGlow(scene, cx, cy - 32, 130, 0x38bdf8, 0.22, 0.56, objects, glows);
+  // Real glowing frost crystal spires flanking the northern snowy meadow & eastern bank
+  if (scene.textures.exists(WAVE4_ASSET_KEYS.aetherCrystal)) {
+    for (const [cx, cy, sc] of [[864, 286, 1.2], [1048, 512, 1.08]] as const) {
+      objects.push(
+        scene.add
+          .image(cx, cy, WAVE4_ASSET_KEYS.aetherCrystal)
+          .setOrigin(0.5, 1)
+          .setScale(sc)
+          .setTint(0xbae6fd)
+          .setDepth(computeYDepth(cy, SCENIC_H, 0.2)),
+      );
+      addScenicGlow(scene, cx, cy - 32, 130, 0x38bdf8, 0.22, 0.56, objects, glows);
+    }
   }
 
   // Real animated Aurora Borealis banner along the top ridge (from Wave1 sheets!)

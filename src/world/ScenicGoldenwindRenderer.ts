@@ -1,8 +1,8 @@
 import Phaser from 'phaser';
-import { SCENIC_ATLAS } from '../assets/ScenicTilesetManifest';
+import { DEEPWOOD_ATLAS_KEYS } from '../assets/EmeraldDeepwoodManifest';
+import { SCENIC_ART, SCENIC_ATLAS } from '../assets/ScenicTilesetManifest';
 import { WAVE4_ASSET_KEYS } from '../assets/Wave4SettlementManifest';
 import { computeYDepth, DEPTH } from '../config/constants';
-import { ensureScenicTexturesB, SCENIC_TEX_B } from './ScenicLandmarkTexturesB';
 import {
   addScenicGlow,
   addSoftSunbeams,
@@ -33,9 +33,8 @@ const GOLDENWIND_THEME: ScenicTilemapTheme = {
   hasMushrooms: true,
 };
 
-/** 04. GOLDENWIND PLAINS — Real Stealthix Autumn + Cainos tilemap, 2.5D windmill & farm terraces, sunlit brook */
+/** 04. GOLDENWIND PLAINS — Real pixel-art Stealthix Autumn + Cainos tilemap, real windmill & farmhouses */
 export function renderGoldenwindPlains(scene: Phaser.Scene): ScenicRenderResult {
-  ensureScenicTexturesB(scene);
   const objects: Phaser.GameObjects.GameObject[] = [];
   const glows: Phaser.GameObjects.GameObject[] = [];
   const grid = buildScenicGrid('goldenwind_plains');
@@ -50,47 +49,55 @@ export function renderGoldenwindPlains(scene: Phaser.Scene): ScenicRenderResult 
     );
   }
 
-  // Swaying terraced golden wheat fields tucked neatly on open meadows (strictly clear of roads, portals & pond!)
-  for (const [wx, wy, wt] of [
-    [220, 355, 0xfffbeb], [335, 370, 0xfef08a],
-    [220, 610, 0xfde68a], [345, 625, 0xfffbeb],
-    [480, 615, 0xfef08a], [1075, 360, 0xfffbeb],
-  ] as const) {
-    const patch = scene.add
-      .image(wx, wy, SCENIC_TEX_B.wheatPatch)
-      .setScale(1.12)
-      .setTint(wt)
-      .setDepth(DEPTH.floor + 1.2);
-    scene.tweens.add({
-      targets: patch,
-      x: wx + 3,
-      duration: 2400,
-      yoyo: true,
-      repeat: -1,
-      ease: 'Sine.InOut',
-    });
-    objects.push(patch);
+  // Organic pixel-art golden wheat clusters tucked neatly on open meadows (zero rigid squares!)
+  if (scene.textures.exists(SCENIC_ART.wheatPatch)) {
+    for (const [wx, wy, wt] of [
+      [220, 355, 0xffffff], [335, 370, 0xfef9c3],
+      [220, 610, 0xfef08a], [345, 625, 0xffffff],
+      [480, 615, 0xfef9c3], [1075, 360, 0xffffff],
+    ] as const) {
+      const patch = scene.add
+        .image(wx, wy, SCENIC_ART.wheatPatch)
+        .setScale(1.18)
+        .setTint(wt)
+        .setDepth(DEPTH.floor + 1.2);
+      scene.tweens.add({
+        targets: patch,
+        x: wx + 2,
+        duration: 2400,
+        yoyo: true,
+        repeat: -1,
+        ease: 'Sine.InOut',
+      });
+      objects.push(patch);
+    }
   }
 
-  for (const [hx, hy] of [[315, 232], [530, 236], [1025, 236]]) {
-    objects.push(
-      scene.add
-        .image(hx, hy, SCENIC_TEX_B.hayBale)
-        .setOrigin(0.5, 1)
-        .setScale(1.18)
-        .setDepth(computeYDepth(hy, SCENIC_H, 0.15)),
-    );
+  const CP = DEEPWOOD_ATLAS_KEYS.cainosProps;
+  if (scene.textures.exists(CP)) {
+    for (const [hx, hy, fr] of [
+      [315, 232, 'barrel_wood'],
+      [530, 236, 'crate_small'],
+      [1025, 236, 'barrel_wood'],
+    ] as const) {
+      if (scene.textures.get(CP).has(fr)) {
+        objects.push(
+          scene.add.image(hx, hy, CP, fr).setOrigin(0.5, 1).setScale(1.1).setDepth(computeYDepth(hy, SCENIC_H, 0.15)),
+        );
+      }
+    }
   }
 
   // Rustic yellow-roof farmhouses on the NE 2.5D terrace
-  const hasH1 = scene.textures.exists(WAVE4_ASSET_KEYS.yellowHouse1);
-  objects.push(
-    scene.add
-      .image(875, 235, hasH1 ? WAVE4_ASSET_KEYS.yellowHouse1 : SCENIC_TEX_B.farmHouse)
-      .setOrigin(0.5, 1)
-      .setScale(hasH1 ? 0.85 : 1.25)
-      .setDepth(computeYDepth(235, SCENIC_H, 0.25)),
-  );
+  if (scene.textures.exists(WAVE4_ASSET_KEYS.yellowHouse1)) {
+    objects.push(
+      scene.add
+        .image(875, 235, WAVE4_ASSET_KEYS.yellowHouse1)
+        .setOrigin(0.5, 1)
+        .setScale(0.85)
+        .setDepth(computeYDepth(235, SCENIC_H, 0.25)),
+    );
+  }
   addScenicGlow(scene, 875, 195, 170, 0xfbbf24, 0.22, 0.56, objects, glows);
   if (scene.textures.exists(WAVE4_ASSET_KEYS.yellowHouse2)) {
     objects.push(
@@ -102,18 +109,16 @@ export function renderGoldenwindPlains(scene: Phaser.Scene): ScenicRenderResult 
     );
   }
 
-  // Monumental Wooden Windmill perched on the NW 2.5D terrace with turning cloth sails
-  const mill = scene.add
-    .image(424, 236, SCENIC_TEX_B.windmillBody)
-    .setOrigin(0.5, 1)
-    .setScale(1.42)
-    .setDepth(computeYDepth(236, SCENIC_H, 0.25));
-  const sails = scene.add
-    .image(424, 158, SCENIC_TEX_B.windmillSails)
-    .setScale(1.34)
-    .setDepth(computeYDepth(236, SCENIC_H, 0.45));
-  scene.tweens.add({ targets: sails, angle: 360, duration: 9000, repeat: -1, ease: 'Linear' });
-  objects.push(mill, sails);
+  // Real pixel-art rustic Wooden Windmill perched on the NW 2.5D terrace
+  if (scene.textures.exists(SCENIC_ART.windmill)) {
+    objects.push(
+      scene.add
+        .image(424, 242, SCENIC_ART.windmill)
+        .setOrigin(0.5, 1)
+        .setScale(1.22)
+        .setDepth(computeYDepth(242, SCENIC_H, 0.25)),
+    );
+  }
 
   // Dense cozy golden-autumn trees, bushes, logs & mushrooms strictly clear of roads, fields & portals
   scatterCozyFoliage(
