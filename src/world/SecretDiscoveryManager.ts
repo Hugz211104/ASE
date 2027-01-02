@@ -6,6 +6,7 @@ import type { Player } from '../entities/Player';
 import { InventorySystem } from '../items/InventorySystem';
 import { rollGearItem } from '../items/ItemGenerator';
 import { UI_FONT } from '../ui/UiHelpers';
+import { EnvironmentalPuzzleManager } from './EnvironmentalPuzzleManager';
 import { buildFloorSecretNodes, isTimeSanctuaryOpen, type SecretNodeSpec } from './SecretDiscoveryModel';
 import { WorldManager } from './WorldManager';
 
@@ -29,6 +30,7 @@ interface LiveSecretNode {
  */
 export class SecretDiscoveryManager {
   private readonly nodes: LiveSecretNode[] = [];
+  private readonly puzzles: EnvironmentalPuzzleManager;
   private mapRevealed = false;
 
   constructor(
@@ -36,6 +38,7 @@ export class SecretDiscoveryManager {
     private readonly floor: number,
     solidGrid?: readonly (readonly boolean[])[],
   ) {
+    this.puzzles = new EnvironmentalPuzzleManager(scene, floor, solidGrid);
     const regionId = WorldManager.currentRegionId;
     const regionState = WorldManager.store.isInitialized ? WorldManager.store.getRegionState(regionId) : null;
     const specs = buildFloorSecretNodes(floor, Math.random, solidGrid);
@@ -172,10 +175,11 @@ export class SecretDiscoveryManager {
       if (n.spec.kind === 'shortcut') return n.unlocked ? 'ĐI LỐI TẮT [F]' : 'MỞ LỐI TẮT [F]';
       return n.spec.nameVi.toUpperCase();
     }
-    return null;
+    return this.puzzles.getInteractHint(player);
   }
 
   tryInteractF(player: Player): boolean {
+    if (this.puzzles.tryInteractF(player)) return true;
     const phase = WorldManager.clock.getCurrentPhase();
     const regionId = WorldManager.currentRegionId;
     for (const n of this.nodes) {
@@ -293,9 +297,11 @@ export class SecretDiscoveryManager {
       }
       n.prompt.setVisible(!n.claimed && dist <= 50);
     }
+    this.puzzles.update(_deltaMs, player);
   }
 
   destroy(): void {
+    this.puzzles.destroy();
     for (const n of this.nodes) {
       n.vfxSprite?.destroy();
       n.beacon?.destroy();
