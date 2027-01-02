@@ -265,7 +265,7 @@ export interface WeatherConfig {
 export const WEATHER_CONFIGS: Record<WeatherType, WeatherConfig> = {
   clear_sun: {
     id: 'clear_sun',
-    nameVi: 'Nắng Đẹp',
+    nameVi: 'Quang Đãng',
     nameEn: 'Sunny Clear',
     icon: '☀️',
     color: '#fde047',

@@ -36,6 +36,7 @@ import { generateWorldMap, type WorldMapData } from './WorldMapGenerator';
 import { renderWorld, type RenderedWorld } from './WorldRenderer';
 import { updateHavenfallLighting } from './HavenfallRenderer';
 import { FieldEventsManager } from './WorldShrines';
+import { SecretDiscoveryManager } from './SecretDiscoveryManager';
 
 export interface ZoneCallbacks {
   onEnemyKilled: (enemy: EnemyBase, kind: EnemyKind, isElite: boolean) => void;
@@ -68,6 +69,7 @@ export class ZoneManager {
   private camps?: CampSpawner;
   private harvest?: HarvestManager;
   private fieldEvents?: FieldEventsManager;
+  private secrets?: SecretDiscoveryManager;
   private worldEventEncounter?: WorldEventEncounterManager;
   private traps?: DungeonTrapManager;
   private interactables: WorldInteractable[] = [];
@@ -175,6 +177,7 @@ export class ZoneManager {
     this.camps?.destroy(); this.camps = undefined;
     this.harvest?.destroy(); this.harvest = undefined;
     this.fieldEvents?.destroy(); this.fieldEvents = undefined;
+    this.secrets?.destroy(); this.secrets = undefined;
     this.worldEventEncounter?.destroy(); this.worldEventEncounter = undefined;
     this.traps?.destroy(); this.traps = undefined;
     for (const i of this.interactables) i.destroy();
@@ -305,6 +308,7 @@ export class ZoneManager {
       if (isOverworldZone(this.zone, this.floor, this.activeLayer)) {
         biomeName = getOverworldZoneTitle('FIELD', this.floor);
         this.fieldEvents = new FieldEventsManager(this.scene, this.floor, (gob) => { this.totalKills += 1; this.callbacks?.onGoblinKilled?.(gob); }, this.map.shrineSpots, this.map.solidGrid, this.map.pathCoords);
+        if (this.activeLayer === 'overworld') this.secrets = new SecretDiscoveryManager(this.scene, this.floor);
         if (regionCtx) {
           this.worldEventEncounter = new WorldEventEncounterManager(this.scene, regionCtx.definition.id, this.floor, this.map, this.vfx, this.player?.getAttackDamage() ?? 0, (dead) => { this.totalKills += 1; this.callbacks?.onBossKilled(dead, this.floor); });
         }
@@ -415,6 +419,7 @@ export class ZoneManager {
   tryInteractF(player: Player): boolean {
     if (this.callbacks?.onTryPickupLoot(player)) return true;
     if (this.fieldEvents?.tryInteractF(player)) return true;
+    if (this.secrets?.tryInteractF(player)) return true;
     for (const i of this.interactables) if (i.tryInteract(player)) return true;
     return Boolean(this.harvest?.tryInteractF(player));
   }
@@ -431,6 +436,7 @@ export class ZoneManager {
     this.camps?.update(deltaMs, player, this.combat);
     this.harvest?.update(deltaMs, player);
     this.fieldEvents?.update(deltaMs, player, this.combat, this.vfx);
+    this.secrets?.update(deltaMs, player);
     this.worldEventEncounter?.update(deltaMs, player, this.combat);
     this.traps?.update(deltaMs, player);
     if (this.zone === 'BOSS_ARENA' && !this.bossTriggered && player.hitboxCenterY <= WORLD_CONFIG.bossArena.triggerRow * TILE_SIZE) this.spawnBoss();
@@ -463,7 +469,7 @@ export class ZoneManager {
       if (this.callbacks?.hasNearbyLoot?.()) {
         label = t('loot.pickup').replace('[F] ', '');
       } else {
-        const shrineHint = this.fieldEvents?.getInteractHint(player);
+        const shrineHint = this.fieldEvents?.getInteractHint(player) ?? this.secrets?.getInteractHint(player);
         if (shrineHint) {
           label = shrineHint;
         } else {

@@ -107,8 +107,8 @@ export class SaoHud {
       </div>
       <div class="as-float-group">
         <div class="as-act-slot as-act-cons" data-el="potbox"><img src="assets/icons/raven/potion.png" alt="HP Potion" /><span class="as-act-key">1</span><span class="as-act-qty" data-el="potqty">3</span><div class="as-act-cd" data-el="potcd"></div></div>
-        <div class="as-act-slot as-act-cons" data-el="atkbox" title="Thuốc Cuồng Chiến [2]: +30% CÔNG (15s)"><span style="font-size:18px">🔥</span><span class="as-act-key">2</span><span class="as-act-qty" data-el="atkqty">0</span></div>
-        <div class="as-act-slot as-act-cons" data-el="defbox" title="Thuốc Hộ Thể [3]: -35% Dmg & +40% Hồi Mana (15s)"><span style="font-size:18px">🛡</span><span class="as-act-key">3</span><span class="as-act-qty" data-el="defqty">0</span></div>
+        <div class="as-act-slot as-act-cons" data-el="atkbox" title="Thuốc Cuồng Chiến [2]: +30% CÔNG (15s)"><img src="assets/icons/raven/potion.png" style="filter:hue-rotate(-38deg) saturate(1.8)" alt="ATK Elixir" /><span class="as-act-key">2</span><span class="as-act-qty" data-el="atkqty">0</span></div>
+        <div class="as-act-slot as-act-cons" data-el="defbox" title="Thuốc Hộ Thể [3]: -35% Dmg & +35% Hồi Mana (15s)"><img src="assets/icons/raven/shield.png" alt="DEF Elixir" /><span class="as-act-key">3</span><span class="as-act-qty" data-el="defqty">0</span></div>
       </div>`;
 
     this.zoneEl = document.createElement('div');

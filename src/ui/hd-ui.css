@@ -28,7 +28,7 @@ html, body, #game-container, #ui-layer {
   display: flex;
   align-items: flex-start;
   gap: 8px;
-  width: 244px;
+  width: 266px;
   padding: 4px 7px 5px 5px;
   background: rgba(12, 9, 22, 0.78);
   border: 2px solid #7c6238;

@@ -222,12 +222,15 @@ export class WorldPortal implements WorldInteractable {
     this.radius = WORLD_CONFIG.town.interactRadius;
     this.labelText = label;
 
+    const hasPortalVfx = scene.textures.exists('vfx_magic_portal') && scene.anims.exists('vfx_magic_portal');
     this.sprite = scene.add
-      .sprite(this.x, this.y, TEXTURE_KEYS.portal)
+      .sprite(this.x, this.y, hasPortalVfx ? 'vfx_magic_portal' : TEXTURE_KEYS.portal)
       .setTint(tint)
-      .setAlpha(0.76)
-      .setScale(0.68)
+      .setAlpha(0.86)
+      .setScale(hasPortalVfx ? 0.72 : 0.68)
+      .setBlendMode(hasPortalVfx ? Phaser.BlendModes.ADD : Phaser.BlendModes.NORMAL)
       .setDepth(DEPTH.landmark + 0.4);
+    if (hasPortalVfx) this.sprite.play({ key: 'vfx_magic_portal', repeat: -1 });
     this.objects.push(this.sprite);
 
     if (scene.textures.exists(WAVE4_ASSET_KEYS.gateArchway)) {
