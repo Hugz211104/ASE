@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { DEPTH, SCENE_KEYS } from '../config/constants';
+import { renderGoldenwindPlains } from '../world/ScenicGoldenwindRenderer';
 import {
-  renderGoldenwindPlains,
   renderFrostveilHighlands,
   renderSakuraValley,
   SCENIC_H,
