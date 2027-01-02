@@ -1,6 +1,7 @@
 import { AudioManager } from '../audio/AudioManager';
 import { CloudAuthService } from '../core/CloudAuthService';
 import { I18n } from '../core/I18n';
+import { getRememberLogin, getSavedEmail, setRememberLogin, setSavedEmail } from '../core/SupabaseClient';
 import { bindClick, escHtml, getUiLayer } from './UiDom';
 
 type AuthTab = 'signin' | 'signup';
@@ -13,6 +14,7 @@ export class AuthModalOverlay {
   private infoMsg = '';
   private emailVal = '';
   private nameVal = '';
+  private rememberMe = true;
 
   constructor(private readonly onClose: () => void) {}
 
@@ -25,6 +27,8 @@ export class AuthModalOverlay {
     this.errorMsg = '';
     this.infoMsg = '';
     this.busy = false;
+    this.rememberMe = getRememberLogin();
+    if (!this.emailVal) this.emailVal = getSavedEmail();
     if (!this.root) {
       this.root = document.createElement('div');
       this.root.style.cssText =
@@ -96,6 +100,10 @@ export class AuthModalOverlay {
             <input name="password" type="password" required minlength="6" autocomplete="${isSignUp ? 'new-password' : 'current-password'}" placeholder="••••••"
               style="padding:7px 9px;background:#0b0f1e;border:1px solid #64748b;color:#f8fafc;font-family:inherit;font-size:13px;" />
           </label>
+          <label style="display:flex;align-items:center;gap:7px;font-size:11.5px;color:#cbd5e1;cursor:pointer;margin-top:2px;">
+            <input name="rememberMe" type="checkbox" ${this.rememberMe ? 'checked' : ''} style="accent-color:#facc15;cursor:pointer;" />
+            <span>${vi ? 'Ghi nhớ đăng nhập trên thiết bị này' : 'Remember login on this device'}</span>
+          </label>
           ${this.errorMsg ? `<div style="padding:6px 8px;background:rgba(127,29,29,0.55);border:1px solid #f87171;color:#fecaca;font-size:11.5px;">${escHtml(this.errorMsg)}</div>` : ''}
           ${this.infoMsg ? `<div style="padding:6px 8px;background:rgba(6,78,59,0.55);border:1px solid #34d399;color:#a7f3d0;font-size:11.5px;">${escHtml(this.infoMsg)}</div>` : ''}
           <button type="submit" class="as-btn gold" ${this.busy ? 'disabled' : ''} style="margin-top:4px;font-size:13px;padding:8px;">${escHtml(submitLabel)}</button>
@@ -128,8 +136,11 @@ export class AuthModalOverlay {
       const email = String(fd.get('email') ?? '').trim();
       const password = String(fd.get('password') ?? '');
       const displayName = String(fd.get('displayName') ?? '').trim();
+      const remember = fd.get('rememberMe') !== null;
       this.emailVal = email;
       this.nameVal = displayName;
+      this.rememberMe = remember;
+      setRememberLogin(remember);
       void this.handleSubmit(email, password, displayName);
     });
   }
@@ -152,12 +163,14 @@ export class AuthModalOverlay {
       return;
     }
     if (res.needsEmailConfirmation) {
+      setSavedEmail(email);
       this.infoMsg = vi
         ? 'Đăng ký thành công! Vui lòng mở email để xác nhận tài khoản rồi đăng nhập.'
         : 'Account created! Please check your email to confirm, then sign in.';
       this.render();
       return;
     }
+    setSavedEmail(email);
     AudioManager.playUiClick();
     this.hide();
   }

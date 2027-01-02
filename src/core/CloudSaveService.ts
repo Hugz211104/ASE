@@ -142,6 +142,35 @@ class CloudSaveController {
     return decision;
   }
 
+  async manualSyncNow(): Promise<boolean> {
+    if (!this.activeUserId) return false;
+    if (this.pendingSnapshot) {
+      const snap = this.pendingSnapshot;
+      this.cancelPending();
+      return this.upsertCloudSave(this.activeUserId, snap);
+    }
+    const localSnap = SaveSystem.loadSnapshot();
+    const cloudSnap = await this.fetchCloudSave(this.activeUserId);
+    if (localSnap && !cloudSnap) {
+      return this.upsertCloudSave(this.activeUserId, localSnap);
+    }
+    if (cloudSnap) {
+      SaveSystem.saveSnapshotLocalOnly(cloudSnap);
+      this.setStatus('synced', null);
+      return true;
+    }
+    this.setStatus('synced', null);
+    return true;
+  }
+
+  async flushPending(): Promise<void> {
+    if (!this.activeUserId || !this.pendingSnapshot) return;
+    const uid = this.activeUserId;
+    const snap = this.pendingSnapshot;
+    this.cancelPending();
+    await this.upsertCloudSave(uid, snap);
+  }
+
   scheduleCloudPush(snapshot: SaveSnapshot): void {
     if (!this.activeUserId) return;
     this.pendingSnapshot = snapshot;

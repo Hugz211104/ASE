@@ -10,11 +10,15 @@
     "typecheck": "tsc --noEmit",
     "lint": "node tools/check_hygiene.mjs",
     "test": "vitest run",
-    "check": "npm run typecheck && npm run lint && npm test && npm run build"
+    "check": "npm run typecheck && npm run lint && npm test && npm run build",
+    "host:mp": "node server/multiplayerServer.mjs",
+    "dev:lan": "vite --host 0.0.0.0 --port 5173",
+    "host:all": "node server/startHost.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.121.0",
-    "phaser": "^3.90.0"
+    "phaser": "^3.90.0",
+    "ws": "8.23.4"
   },
   "devDependencies": {
     "typescript": "^7.1.2",

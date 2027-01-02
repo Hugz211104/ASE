@@ -11,6 +11,7 @@ import { rollBossLootRarity } from '../combat/ElixirAndMana';
 import { BALANCE } from '../config/balance';
 import { DEPTH, SCENE_KEYS } from '../config/constants';
 import { BIOME_CONFIGS } from '../config/environmentConfig';
+import { CloudSaveService } from '../core/CloudSaveService';
 import { EventBus, type TravelPayload } from '../core/EventBus';
 import { t } from '../core/I18n';
 import { SaveSystem } from '../core/SaveSystem';
@@ -18,6 +19,8 @@ import { Player } from '../entities/Player';
 import { InventorySystem } from '../items/InventorySystem';
 import { rollEnemyDrops, rollGearItem } from '../items/ItemGenerator';
 import { LootDropManager } from '../items/LootDropManager';
+import { RemotePlayerManager } from '../net/RemotePlayerManager';
+import { MultiplayerHud } from '../ui/MultiplayerHud';
 import { AmbientVfxManager } from '../world/AmbientVfxManager';
 import { WeatherSystem } from '../world/WeatherSystem';
 import { dayPhaseToEnvironmentTime } from '../world/WorldClock';
@@ -35,6 +38,8 @@ export class GameScene extends Phaser.Scene {
   private weather!: WeatherSystem;
   private ambientVfx!: AmbientVfxManager;
   private ambientAudio!: AmbientAudioController;
+  private remotePlayers?: RemotePlayerManager;
+  private mpHud?: MultiplayerHud;
   private hitstopPaused = false;
   private cleanedUp = false;
   private leavingToTitle = false;
@@ -62,6 +67,7 @@ export class GameScene extends Phaser.Scene {
     if (this.leavingToTitle) return;
     this.leavingToTitle = true;
     SaveSystem.saveSnapshot(InventorySystem.toSnapshot());
+    void CloudSaveService.flushPending();
     this.ambientAudio?.stopAll();
     BgmSynth.stop();
     if (this.scene.isPaused()) this.scene.resume();
@@ -107,6 +113,8 @@ export class GameScene extends Phaser.Scene {
     this.player = new Player(this, 480, 384, this.combat, this.vfx, () =>
       this.zones.getEnemies(),
     );
+    this.remotePlayers = new RemotePlayerManager(this);
+    this.mpHud = new MultiplayerHud();
     this.combat.setHarvestProvider(() => this.zones.currentHarvest);
     this.combat.setCritChanceProvider(() => this.player.getCritChance());
     this.combat.setPlayerProvider(() => this.player);
@@ -341,6 +349,7 @@ export class GameScene extends Phaser.Scene {
     if (this.hitstopPaused) { this.physics.world.resume(); this.hitstopPaused = false; }
     WorldManager.clock.tickRealMs(dt);
     this.player.update(dt);
+    this.remotePlayers?.update(dt / 1000, this.player, this.zones.zone, this.zones.floor, this.physics.world.bounds.height);
     this.teleport.update(dt, this.player);
     this.zones.update(dt, this.player);
     this.loot.update(dt, this.player);
@@ -376,5 +385,9 @@ export class GameScene extends Phaser.Scene {
     this.vfx?.destroy();
     this.combat?.destroy();
     this.player?.destroy();
+    this.remotePlayers?.destroy();
+    this.remotePlayers = undefined;
+    this.mpHud?.destroy();
+    this.mpHud = undefined;
   }
 }

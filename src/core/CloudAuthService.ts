@@ -7,6 +7,8 @@ export interface CloudUser {
   readonly id: string;
   readonly email: string;
   readonly displayName: string;
+  readonly preferredClass?: string;
+  readonly preferredLang?: 'vi' | 'en';
 }
 
 export interface AuthResult {
@@ -94,16 +96,20 @@ class CloudAuthController {
     }
     const { data } = await sb
       .from('ase_profiles')
-      .select('display_name')
+      .select('display_name, preferred_class, preferred_lang')
       .eq('user_id', supaUser.id)
       .maybeSingle();
     const name = typeof data?.display_name === 'string' && data.display_name.trim()
       ? data.display_name.trim()
       : fallback;
+    const preferredClass = typeof data?.preferred_class === 'string' ? data.preferred_class : undefined;
+    const preferredLang = data?.preferred_lang === 'en' ? 'en' : data?.preferred_lang === 'vi' ? 'vi' : undefined;
     return {
       id: supaUser.id,
       email: supaUser.email ?? '',
       displayName: name,
+      preferredClass,
+      preferredLang,
     };
   }
 
