@@ -130,7 +130,8 @@ export class ScenicRegionsPreviewScene extends Phaser.Scene {
   private buildRegion(id: ScenicRegionKey): void {
     this.clearRegion();
     this.activeId = id;
-    const meta = REGION_LIST.find((r) => r.id === id) ?? REGION_LIST[0];
+    const idx = REGION_LIST.findIndex((r) => r.id === id);
+    const meta = REGION_LIST[idx >= 0 ? idx : 0];
     this.mood = meta.defaultMood;
 
     if (id === 'sakura_valley') this.rendered = renderSakuraValley(this);
@@ -138,6 +139,8 @@ export class ScenicRegionsPreviewScene extends Phaser.Scene {
     else if (id === 'goldenwind_plains') this.rendered = renderGoldenwindPlains(this);
     else if (id === 'luminara_grove') this.rendered = renderLuminaraGrove(this);
     else this.rendered = renderAetherfall(this);
+
+    this.addSequentialPortals(idx >= 0 ? idx : 0);
 
     this.moodOverlay = this.add
       .rectangle(SCENIC_W / 2, SCENIC_H / 2, SCENIC_W * 2, SCENIC_H * 2, 0x000000, 0)
@@ -162,6 +165,68 @@ export class ScenicRegionsPreviewScene extends Phaser.Scene {
 
     this.applyMood();
     this.applyCamera();
+  }
+
+  private addSequentialPortals(idx: number): void {
+    const prev = idx > 0 ? REGION_LIST[idx - 1] : null;
+    const next = idx < REGION_LIST.length - 1 ? REGION_LIST[idx + 1] : null;
+
+    const spawnPortal = (x: number, y: number, label: string, color: number, onClick: () => void): void => {
+      const outer = this.add
+        .circle(x, y, 28, color, 0.28)
+        .setStrokeStyle(3, color, 0.95)
+        .setDepth(DEPTH.popup + 2)
+        .setInteractive({ useHandCursor: true });
+      const inner = this.add
+        .circle(x, y, 16, 0xffffff, 0.55)
+        .setBlendMode(Phaser.BlendModes.ADD)
+        .setDepth(DEPTH.popup + 2.5);
+      const txt = this.add
+        .text(x, y - 40, label, {
+          fontFamily: 'monospace',
+          fontSize: '11px',
+          fontStyle: 'bold',
+          color: '#fef3c7',
+          backgroundColor: 'rgba(10, 14, 26, 0.88)',
+          stroke: '#050811',
+          strokeThickness: 2,
+          padding: { x: 6, y: 3 },
+        })
+        .setResolution(2)
+        .setOrigin(0.5)
+        .setDepth(DEPTH.popup + 3);
+      this.tweens.add({ targets: [outer, inner], scaleX: 1.12, scaleY: 1.12, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
+      outer.on('pointerdown', onClick);
+      this.rendered?.objects.push(outer, inner, txt);
+    };
+
+    if (prev) {
+      spawnPortal(82, SCENIC_H * 0.54, `← ${prev.label}`, 0x38bdf8, () => {
+        this.buildRegion(prev.id);
+        this.refreshToolbar();
+      });
+    } else {
+      spawnPortal(82, SCENIC_H * 0.54, this.returnToGame ? '← Về Havenfall' : '← Màn hình chính', 0xf472b6, () => {
+        if (this.returnToGame) {
+          this.scene.start(SCENE_KEYS.game);
+          this.scene.launch(SCENE_KEYS.ui);
+          this.scene.bringToTop(SCENE_KEYS.ui);
+        } else {
+          this.scene.start(SCENE_KEYS.title);
+        }
+      });
+    }
+
+    if (next) {
+      spawnPortal(SCENIC_W - 82, SCENIC_H * 0.54, `${next.label} →`, 0xfacc15, () => {
+        this.buildRegion(next.id);
+        this.refreshToolbar();
+      });
+    } else {
+      spawnPortal(SCENIC_W - 82, SCENIC_H * 0.54, 'Emerald Deepwood →', 0x34d399, () => {
+        this.scene.start('EmeraldDeepwoodPreviewScene');
+      });
+    }
   }
 
   private applyMood(): void {
