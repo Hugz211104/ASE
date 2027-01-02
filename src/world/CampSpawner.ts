@@ -79,11 +79,16 @@ export class CampSpawner {
   }
 
   private spawnSlot(slot: CampSlot): void {
+    const species = pickSpeciesForFloor(this.floor, Math.round(slot.spawnX + slot.spawnY));
+    const spHpScale = this.hpScale * species.hpMult;
+    const spAtkScale = this.atkScale * species.atkMult;
+    const effectiveKind = slot.isElite ? slot.kind : species.baseKind;
+
     const onDeath = (dead: EnemyBase): void => {
       this.enemiesGroup.remove(dead, false, false);
       this.vfx.spawnShatter(dead.hitboxCenterX, dead.hitboxCenterY, slot.isElite ? 22 : undefined);
       this.ecologyHooks?.onCampMemberDefeated(slot.camp.id);
-      this.onEnemyKilled(dead, slot.kind, slot.isElite);
+      this.onEnemyKilled(dead, effectiveKind, slot.isElite);
       dead.destroy();
       slot.enemy = undefined;
       slot.respawnTimerMs = slot.isElite ? WORLD_CONFIG.field.eliteRespawnMs : WORLD_CONFIG.field.respawnMs;
@@ -96,10 +101,6 @@ export class CampSpawner {
       onAggro: (source: EnemyBase) => this.alertNearbyCampmates(slot.camp.id, source),
     };
 
-    const species = pickSpeciesForFloor(this.floor, Math.round(slot.spawnX + slot.spawnY));
-    const spHpScale = this.hpScale * species.hpMult;
-    const spAtkScale = this.atkScale * species.atkMult;
-    const effectiveKind = slot.isElite ? slot.kind : species.baseKind;
     const eliteTexture = effectiveKind === 'ranged'
       ? 'w4_mob_monk_purple'
       : effectiveKind === 'shield'

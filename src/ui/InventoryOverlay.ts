@@ -107,7 +107,11 @@ export class InventoryOverlay {
         }
         const id = el.dataset.switchClass as HeroClassId;
         if (id === InventorySystem.heroClass) return;
-        InventorySystem.switchHeroClass(id);
+        const res = InventorySystem.switchHeroClass(id);
+        if (!res.ok) {
+          EventBus.emit('ui:toast', { message: res.reason ?? 'Không thể đổi Class!', color: '#f87171' });
+          return;
+        }
         const cls = getHeroClass(id);
         AudioManager.playLevelUp();
         EventBus.emit('ui:toast', { message: `⚔ Đã chuyển sang Class: ${cls.nameVi} (${cls.weaponLabelVi})!`, color: cls.accentCss });

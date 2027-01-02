@@ -172,7 +172,9 @@ export function computePlayerStats(equipped: EquippedGear, talents: TalentRanks 
 
   // PoE2 Expanded Outer Ring Nodes
   atk += rk('savage_cleave') * 7;
+  critDamageMult += rk('savage_cleave') * 0.05;
   critChance += rk('flame_conduit') * 0.04;
+  const outerCounterBonusPct = rk('flame_conduit') * 0.06;
   moveSpeedPct += rk('shadow_step') * 0.05;
   attackSpeedPct += rk('shadow_step') * 0.06;
   cdr += rk('arcane_echo') * 0.04 + rk('mana_well') * 0.03;
@@ -195,7 +197,8 @@ export function computePlayerStats(equipped: EquippedGear, talents: TalentRanks 
   thorns += poeTotals.thorns;
 
   const clsBonus = computeClassTalentBonus(mainWeaponType, talents);
-  if (clsBonus.atkPct > 0) atk = Math.round(atk * (1 + clsBonus.atkPct));
+  const totalBonusAtkPct = poeTotals.atkPct + clsBonus.atkPct;
+  if (totalBonusAtkPct > 0) atk = Math.round(atk * (1 + totalBonusAtkPct));
   maxHp += clsBonus.maxHp;
   maxGuard += clsBonus.maxGuard;
   critChance += clsBonus.critChance;
@@ -206,7 +209,9 @@ export function computePlayerStats(equipped: EquippedGear, talents: TalentRanks 
   lifesteal += clsBonus.lifesteal;
   parryBonusMs += clsBonus.parryBonusMs;
   thorns += clsBonus.thorns;
-  const totalCounterBonusPct = counterBonusPct + clsBonus.counterBonusPct;
+  const totalMagicFindPct = magicFindPct + poeTotals.magicFindPct;
+  const totalXpBonusPct = xpBonusPct + poeTotals.xpBonusPct;
+  const totalCounterBonusPct = counterBonusPct + outerCounterBonusPct + poeTotals.counterBonusPct + clsBonus.counterBonusPct;
 
   const mainLvl = equipped.mainHand?.upgradeLevel ?? 0;
   const offLvl = equipped.offHand?.upgradeLevel ?? 0;
@@ -225,8 +230,8 @@ export function computePlayerStats(equipped: EquippedGear, talents: TalentRanks 
     moveSpeedPct: Math.min(0.75, Number(moveSpeedPct.toFixed(2))),
     attackSpeedPct: Math.min(0.85, Number(attackSpeedPct.toFixed(2))),
     thorns: Math.min(1.5, Number(thorns.toFixed(2))),
-    magicFindPct: Number(magicFindPct.toFixed(2)),
-    xpBonusPct: Number(xpBonusPct.toFixed(2)),
+    magicFindPct: Number(totalMagicFindPct.toFixed(2)),
+    xpBonusPct: Number(totalXpBonusPct.toFixed(2)),
     counterBonusPct: Number(totalCounterBonusPct.toFixed(2)),
     chainLightningChance: Math.min(0.8, Number(chainLightningChance.toFixed(2))),
     dualBladesActive,

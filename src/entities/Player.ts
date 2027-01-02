@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { ATK_ELIXIR_MULT, DEF_ELIXIR_DMG_TAKEN_MULT, ELIXIR_BUFF_DURATION_MS, MANA_PER_BASIC_ATTACK, SKILL_DEBUFF_BY_ID, SKILL_MANA_COST, canSpendManaForSkill, getElixirRemainingSec } from '../combat/ElixirAndMana';
+import { DEF_ELIXIR_DMG_TAKEN_MULT, ELIXIR_BUFF_DURATION_MS, MANA_PER_BASIC_ATTACK, SKILL_DEBUFF_BY_ID, SKILL_MANA_COST, canSpendManaForSkill, computeEffectiveAttackDamage, getElixirRemainingSec } from '../combat/ElixirAndMana';
 import { AudioManager } from '../audio/AudioManager';
 import { getHeroAnimKey, getHeroSheetKey, type HeroAnimKind } from '../assets/Wave4ClassManifest';
 import { PlayerActionController, type PlayerActionHost } from '../combat/PlayerActions';
@@ -222,7 +222,7 @@ export class Player extends Phaser.GameObjects.Container implements PlayerAction
   get isDead(): boolean { return this.fsm.state === 'DEAD'; }
   get currentHp(): number { return this.hp; }
   get currentMaxHp(): number { return this.maxHp; }
-  getAttackDamage(): number { return this.atk; }
+  getAttackDamage(): number { return computeEffectiveAttackDamage(this.atk, this.atkElixirMs > 0); }
   getCritChance(): number {
     const shrineBonus = this.activeShrine === 'frenzy' ? 0.25 : 0;
     const momBonus = this.momentumStreak >= 20 ? 0.14 : this.momentumStreak >= 10 ? 0.07 : 0;
@@ -342,7 +342,7 @@ export class Player extends Phaser.GameObjects.Container implements PlayerAction
     // Tick Diablo Shrine timer & Conduit auto-lightning bolts!
     if (this.activeShrine) {
       this.shrineRemainingMs -= deltaMs;
-      if (this.activeShrine === 'conduit' && (this.conduitBoltTimerMs -= deltaMs) <= 0) { this.conduitBoltTimerMs = 680; this.combat.triggerConduitBolt(this.hitboxCenterX, this.hitboxCenterY, this.atk * 1.1, this.getEnemies()); }
+      if (this.activeShrine === 'conduit' && (this.conduitBoltTimerMs -= deltaMs) <= 0) { this.conduitBoltTimerMs = 680; this.combat.triggerConduitBolt(this.hitboxCenterX, this.hitboxCenterY, this.getAttackDamage() * 1.1, this.getEnemies()); }
       if (this.shrineRemainingMs <= 0) { this.activeShrine = null; this.shrineRemainingMs = 0; this.emitStats(true); }
     }
 
@@ -384,7 +384,7 @@ export class Player extends Phaser.GameObjects.Container implements PlayerAction
     }
     const attackHeld = this.lmbDown || Boolean(this.keys?.j?.isDown) || MobileInput.attackHeld;
     if (this.rangedCharge.isCharging && this.rangedCharge.tick(this, deltaMs, attackHeld)) {
-      this.attackCooldownMs = BALANCE.combo.attackCooldownMs / Math.max(0.6, this.getAttackSpeedMult());
+      this.defense.restoreMana(MANA_PER_BASIC_ATTACK); this.attackCooldownMs = BALANCE.combo.attackCooldownMs / Math.max(0.6, this.getAttackSpeedMult());
     }
     if (MobileInput.attackHeld && !this.rangedCharge.isCharging && (this.fsm.state === 'IDLE' || this.fsm.state === 'MOVE' || this.fsm.state === 'ATTACK')) {
       this.tryStartAttack();
@@ -521,7 +521,7 @@ export class Player extends Phaser.GameObjects.Container implements PlayerAction
     const cam = this.scene?.cameras?.main;
     const playerScreenY = cam && cam.height > 0 ? (this.hitboxCenterY - cam.scrollY) / cam.height : 0.5;
     EventBus.emit('player:stats', {
-      hp: this.hp, maxHp: this.maxHp, atk: Math.round(this.atk * (this.atkElixirMs > 0 ? ATK_ELIXIR_MULT : 1)), critChance: this.getCritChance(), cdr: this.cdr,
+      hp: this.hp, maxHp: this.maxHp, atk: this.getAttackDamage(), critChance: this.getCritChance(), cdr: this.cdr,
       potions: this.potions, maxPotions: BALANCE.potion.maxCount,
       atkPotions: InventorySystem.atkPotions, defPotions: InventorySystem.defPotions,
       atkBuffSec: getElixirRemainingSec(this.atkElixirMs), defBuffSec: getElixirRemainingSec(this.defElixirMs),

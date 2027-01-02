@@ -100,3 +100,7 @@ export function canSpendManaForSkill(
 export function getElixirRemainingSec(timerMs: number): number {
   return timerMs > 0 ? Math.ceil(timerMs / 1000) : 0;
 }
+
+export function computeEffectiveAttackDamage(baseAtk: number, atkElixirActive: boolean): number {
+  return Math.max(1, Math.round(baseAtk * (atkElixirActive ? ATK_ELIXIR_MULT : 1)));
+}

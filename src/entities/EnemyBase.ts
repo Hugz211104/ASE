@@ -214,7 +214,6 @@ export abstract class EnemyBase extends Phaser.GameObjects.Container {
         // Critical: burn DoT can kill & destroy this enemy (clearing this.body)!
         if (!this.isAlive || !this.active || !this.body) return;
       }
-      this.body.setVelocity(this.body.velocity.x * 0.6, this.body.velocity.y * 0.6);
     }
 
     if (this.eliteAura) {
@@ -297,6 +296,9 @@ export abstract class EnemyBase extends Phaser.GameObjects.Container {
     this.knockbackVx = 0;
     this.knockbackVy = 0;
     this.updateAI(deltaMs, player, combat, vfx);
+    if (this.burnSlowMs > 0 && this.isAlive && this.active && this.body) {
+      this.body.setVelocity(this.body.velocity.x * 0.6, this.body.velocity.y * 0.6);
+    }
     const moving = Math.hypot(this.body.velocity.x, this.body.velocity.y) > 10;
     this.animator.updateLocomotion(deltaMs, moving, moving ? (this.body.velocity.x < 0 ? -5 : 5) : 0);
   }

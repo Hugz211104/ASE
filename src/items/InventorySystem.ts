@@ -103,6 +103,8 @@ class InventoryStore {
     this.maxUnlockedFloor = 1;
     this.dualBladesUnlocked = false;
     this.potions = BALANCE.potion.startCount;
+    this.atkPotions = 0;
+    this.defPotions = 0;
     this.equipped = {
       mainHand: starter.mainHand,
       offHand: null,
@@ -135,34 +137,34 @@ class InventoryStore {
     this.emitChanged();
   }
 
-  switchHeroClass(classId: HeroClassId): void {
+  switchHeroClass(classId: HeroClassId): { ok: boolean; reason?: string } {
     const cls = getHeroClass(classId);
-    this.heroClass = cls.id;
-    // Ensure mainHand matches the newly locked class; stash incompatible weapons safely in bag
     const curMain = this.equipped.mainHand;
-    if (!curMain || getItemWeaponType(curMain) !== cls.id) {
-      const bagMatchIdx = this.bag.findIndex((i) => isWeaponSlot(i.slot) && getItemWeaponType(i) === cls.id);
-      if (curMain && this.bag.length < ITEMS_CONFIG.maxBagSize) this.bag.push(curMain);
-      if (bagMatchIdx >= 0) {
-        const picked = this.bag.splice(bagMatchIdx, 1)[0];
-        picked.slot = 'mainHand';
-        this.equipped.mainHand = picked;
-      } else {
-        this.equipped.mainHand = createStarterItems(cls.id).mainHand;
-      }
-    }
     const curOff = this.equipped.offHand;
-    if (curOff && getItemWeaponType(curOff) !== cls.id) {
-      this.equipped.offHand = null;
-      if (this.bag.length < ITEMS_CONFIG.maxBagSize) this.bag.push(curOff);
+    const stashMain = Boolean(curMain && getItemWeaponType(curMain) !== cls.id);
+    const stashOff = Boolean(curOff && getItemWeaponType(curOff) !== cls.id);
+    const bagMatchIdx = stashMain
+      ? this.bag.findIndex((i) => isWeaponSlot(i.slot) && getItemWeaponType(i) === cls.id)
+      : -1;
+    const netBagDelta = (stashMain ? 1 : 0) + (stashOff ? 1 : 0) - (bagMatchIdx >= 0 ? 1 : 0);
+    if (this.bag.length + netBagDelta > ITEMS_CONFIG.maxBagSize) {
+      return { ok: false, reason: 'Túi đầy — hãy dọn bớt trang bị trước khi đổi Class!' };
     }
-    // Activate the new class's starter Q/E/R skill tree loadout
+    this.heroClass = cls.id;
+    if (!curMain || stashMain) {
+      const picked = bagMatchIdx >= 0 ? this.bag.splice(bagMatchIdx, 1)[0] : null;
+      if (curMain) this.bag.push(curMain);
+      if (picked) { picked.slot = 'mainHand'; this.equipped.mainHand = picked; }
+      else this.equipped.mainHand = createStarterItems(cls.id).mainHand;
+    }
+    if (stashOff && curOff) { this.equipped.offHand = null; this.bag.push(curOff); }
     for (const sid of [cls.starterSkills.q, cls.starterSkills.e, cls.starterSkills.r]) {
       this.learnedSkills.add(sid);
       if (!this.skillRanks[sid]) this.skillRanks[sid] = 1;
     }
     this.equippedSkills = { ...cls.starterSkills };
     this.commitChange(true);
+    return { ok: true };
   }
 
   loadSnapshot(snap: SaveSnapshot): boolean {
