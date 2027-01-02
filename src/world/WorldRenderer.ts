@@ -8,6 +8,10 @@ import { renderEmeraldDeepwood } from './EmeraldDeepwoodRenderer';
 import { renderScenicOverworld } from './OverworldScenicRenderer';
 import { renderCustomMapProps } from './custom/CustomMapRenderer';
 import { renderGroundEdgeBlend } from './GroundEdgeBlender';
+import { isScenicPlayableMapId } from './ScenicPlayableMaps';
+import { renderGoldenwindPlains } from './ScenicGoldenwindRenderer';
+import { renderFrostveilHighlands, renderSakuraValley, type ScenicRenderResult } from './ScenicRegionsRendererA';
+import { renderAetherfall, renderLuminaraGrove } from './ScenicRegionsRendererB';
 import { tileHash } from './GroundEdgeMath';
 import { ensureLampGlowTexture, LAMP_GLOW_KEY, renderHavenfallDistricts } from './HavenfallRenderer';
 import {
@@ -167,9 +171,22 @@ function spawnMedievalProps(scene: Phaser.Scene, map: WorldMapData, out: Phaser.
   }
 }
 
+function renderPlayableScenicDiorama(scene: Phaser.Scene, mapId: string): ScenicRenderResult {
+  if (mapId.includes('frostveil_highlands')) return renderFrostveilHighlands(scene);
+  if (mapId.includes('goldenwind_plains')) return renderGoldenwindPlains(scene);
+  if (mapId.includes('luminara_grove')) return renderLuminaraGrove(scene);
+  if (mapId.includes('aetherfall')) return renderAetherfall(scene);
+  return renderSakuraValley(scene);
+}
+
 export function renderWorld(scene: Phaser.Scene, map: WorldMapData): RenderedWorld {
   const worldW = map.cols * TILE_SIZE;
   const worldH = map.rows * TILE_SIZE;
+  if (isScenicPlayableMapId(map.mapId)) {
+    const rt = scene.add.renderTexture(0, 0, worldW, worldH).setOrigin(0, 0).setDepth(DEPTH.floor).setVisible(false);
+    const scenic = renderPlayableScenicDiorama(scene, map.mapId);
+    return { wallGroup: buildMergedSolidColliders(scene, map), renderTexture: rt, overlayProps: scenic.objects };
+  }
   const rt = scene.add
     .renderTexture(0, 0, worldW, worldH)
     .setOrigin(0, 0)

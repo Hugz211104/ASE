@@ -6,6 +6,7 @@ import { generateEmeraldDeepwoodMap } from './EmeraldDeepwoodGenerator';
 import { generateFieldMap } from './FieldMazeGenerator';
 import { buildSolidGrid, carveLine, carveRect, collectPathCoords, makeGrid } from './MapGridUtils';
 import { generateScenicOverworldMap } from './OverworldScenicGenerator';
+import { buildScenicPlayableWorldMap, isScenicPlayableFloor } from './ScenicPlayableMaps';
 import { getSettlementStyle } from './WorldLayerRules';
 import {
   customMapToWorldMapData,
@@ -235,6 +236,7 @@ export function generateWorldMap(
       if (playtest) return customMapToWorldMapData(playtest, 99);
     }
     if (layer === 'overworld') {
+      if (isScenicPlayableFloor(floor)) return buildScenicPlayableWorldMap(floor);
       const assigned = loadAssignedOverworldMap(floor);
       if (assigned) return customMapToWorldMapData(assigned, floor);
     }

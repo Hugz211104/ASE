@@ -35,6 +35,7 @@ import { WorldManager } from './WorldManager';
 import { generateWorldMap, type WorldMapData } from './WorldMapGenerator';
 import { renderWorld, type RenderedWorld } from './WorldRenderer';
 import { updateHavenfallLighting } from './HavenfallRenderer';
+import { getScenicPlayableMeta, SCENIC_PORTAL_EAST, SCENIC_PORTAL_WEST } from './ScenicPlayableMaps';
 import { FieldEventsManager } from './WorldShrines';
 import { SecretDiscoveryManager } from './SecretDiscoveryManager';
 
@@ -254,7 +255,7 @@ export class ZoneManager {
       );
       if (style === 'walled_town') {
         for (const id of ['npc_guild_receptionist', 'npc_innkeeper', 'npc_town_guard', 'npc_river_angler', 'npc_event_bard']) this.interactables.push(new TownScheduleNpc(this.scene, id));
-        this.interactables.push(new WorldPortal(this.scene, 7, 13, '← Nhánh Tây: Khu Cảnh Quan', 0xf472b6, () => { this.scene.scene.stop('UIScene'); this.scene.scene.start('ScenicRegionsPreviewScene', { regionId: 'sakura_valley', returnToGame: true }); }));
+        this.interactables.push(new WorldPortal(this.scene, 7, 13, '← Nhánh Tây: Khu Cảnh Quan', 0xf472b6, () => { AudioManager.playPortalEnter(); this.loadZone('FIELD', 11, 'south', true, undefined, 'overworld'); }));
       }
       const roads = getTownRoadPortals(this.floor);
       if (roads.north) { const r = roads.north; this.interactables.push(new WorldPortal(this.scene, cx, 1, r.label, r.tint, () => this.loadZone(r.zone, r.floor, r.spawnKey, true, undefined, r.layer), true, true)); }
@@ -302,7 +303,9 @@ export class ZoneManager {
           return regionOpened || (this.callbacks?.isChestOpened(this.floor, tx, ty) ?? false);
         },
       );
-      if (isOverworldZone(this.zone, this.floor, this.activeLayer)) {
+      const scMeta = getScenicPlayableMeta(this.floor); if (scMeta) {
+        biomeName = scMeta.titleVi; const ep = spawnKey === 'north' ? SCENIC_PORTAL_EAST : SCENIC_PORTAL_WEST; spawnX = (ep.x + (spawnKey === 'north' ? -2.2 : 2.2)) * TILE_SIZE; spawnY = (ep.y + 0.5) * TILE_SIZE; this.interactables.push(new WorldPortal(this.scene, SCENIC_PORTAL_WEST.x, SCENIC_PORTAL_WEST.y, scMeta.prev.label, scMeta.prev.tint, () => { AudioManager.playPortalEnter(); this.loadZone(scMeta.prev.zone, scMeta.prev.floor, scMeta.prev.spawnKey, true, undefined, 'overworld'); }, false, true), new WorldPortal(this.scene, SCENIC_PORTAL_EAST.x, SCENIC_PORTAL_EAST.y, scMeta.next.label, scMeta.next.tint, () => { AudioManager.playPortalEnter(); this.loadZone(scMeta.next.zone, scMeta.next.floor, scMeta.next.spawnKey, true, undefined, 'overworld'); }, false, true));
+      } else if (isOverworldZone(this.zone, this.floor, this.activeLayer)) {
         biomeName = getOverworldZoneTitle('FIELD', this.floor);
         this.fieldEvents = new FieldEventsManager(this.scene, this.floor, (gob) => { this.totalKills += 1; this.callbacks?.onGoblinKilled?.(gob); }, this.map.shrineSpots, this.map.solidGrid, this.map.pathCoords);
         if (this.activeLayer === 'overworld') this.secrets = new SecretDiscoveryManager(this.scene, this.floor, this.map.solidGrid, this.map.tiles, this.map.mapId);
