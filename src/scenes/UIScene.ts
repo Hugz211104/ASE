@@ -13,6 +13,7 @@ import { MobileControls } from '../ui/MobileControls';
 import { NpcRelationshipModal } from '../ui/NpcRelationshipModal';
 import { SaoHud } from '../ui/SaoHud';
 import { SaoOverlays } from '../ui/SaoOverlays';
+import { TimeSkipModal } from '../ui/TimeSkipModal';
 import { hasSeenTutorial, markTutorialSeen, type GuideTab } from '../ui/TutorialGuideModel';
 import { TutorialGuideOverlay } from '../ui/TutorialGuideOverlay';
 import { getUiLayer } from '../ui/UiDom';
@@ -37,6 +38,7 @@ export class UIScene extends Phaser.Scene {
   private floorSelectOverlay!: FloorSelectOverlay;
   private tutorialGuideOverlay!: TutorialGuideOverlay;
   private npcRelationModal!: NpcRelationshipModal;
+  private timeSkipModal!: TimeSkipModal;
   private mobileControls!: MobileControls;
   private toastTimer?: number;
   private lastWheelSwapMs = 0;
@@ -73,6 +75,10 @@ export class UIScene extends Phaser.Scene {
       this.npcRelationModal.hide();
       this.setGamePaused(false);
     });
+    this.timeSkipModal = new TimeSkipModal(() => {
+      this.timeSkipModal.hide();
+      this.setGamePaused(false);
+    });
     this.overlays = new SaoOverlays(
       this,
       () => this.togglePause(false),
@@ -98,7 +104,11 @@ export class UIScene extends Phaser.Scene {
     this.clockEl = document.createElement('div');
     this.clockEl.id = 'as-world-clock';
     this.clockEl.className = 'as-world-clock';
+    this.clockEl.style.cursor = 'pointer';
+    this.clockEl.style.pointerEvents = 'auto';
+    this.clockEl.title = 'Bấm để tua thời gian (chọn giờ 24h)';
     this.clockEl.textContent = WorldManager.clock.getHudLabel();
+    this.clockEl.addEventListener('click', this.handleOpenTimeSkip);
     this.unsubClockTick = WorldManager.clock.onMinuteTick(() => {
       if (this.clockEl) this.clockEl.textContent = WorldManager.clock.getHudLabel();
     });
@@ -196,6 +206,18 @@ export class UIScene extends Phaser.Scene {
     this.npcRelationModal.show(p.npcId);
     this.setGamePaused(true);
   }
+  private handleOpenTimeSkip = (): void => {
+    if (this.overlays.isGameOver) return;
+    if (this.timeSkipModal.isOpen) {
+      this.timeSkipModal.hide();
+      this.setGamePaused(false);
+      return;
+    }
+    this.overlays.hidePause();
+    this.closeAllModals();
+    this.timeSkipModal.show();
+    this.setGamePaused(true);
+  };
   private handleWorldMapKey(): void {
     if (this.overlays.isGameOver) return;
     this.toggleModal('worldmap');
@@ -253,7 +275,8 @@ export class UIScene extends Phaser.Scene {
       this.floorSelectOverlay.isOpen ||
       this.worldMapOverlay.isOpen ||
       this.tutorialGuideOverlay.isOpen ||
-      this.npcRelationModal.isOpen
+      this.npcRelationModal.isOpen ||
+      this.timeSkipModal.isOpen
     );
   }
 
@@ -265,6 +288,7 @@ export class UIScene extends Phaser.Scene {
     this.worldMapOverlay.hide();
     this.tutorialGuideOverlay.hide();
     this.npcRelationModal.hide();
+    this.timeSkipModal.hide();
   }
 
   private handleEscKey(): void {
@@ -405,6 +429,7 @@ export class UIScene extends Phaser.Scene {
     WorldManager.clock.resume();
     this.controlsEl.remove();
     this.toastEl.remove();
+    this.clockEl?.removeEventListener('click', this.handleOpenTimeSkip);
     this.clockEl?.remove();
     this.worldMapBtnEl?.removeEventListener('click', this.handleOpenWorldMap);
     this.worldMapBtnEl?.remove();
@@ -412,6 +437,7 @@ export class UIScene extends Phaser.Scene {
     this.worldMapOverlay?.destroy();
     this.tutorialGuideOverlay?.destroy();
     this.npcRelationModal?.destroy();
+    this.timeSkipModal?.destroy();
     this.mobileControls.destroy();
     this.inventoryOverlay.destroy(); this.blacksmithOverlay.destroy(); this.floorSelectOverlay.destroy();
     this.minimap.destroy(); this.saoHud.destroy(); this.overlays.destroy();

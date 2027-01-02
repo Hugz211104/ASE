@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_TIME_SCALE,
   WorldClockController,
+  computeMinutesUntilHour,
   resolveDayPhase,
 } from './WorldClock';
 
@@ -65,5 +66,26 @@ describe('AS-008 WorldClock', () => {
     clockB.restore(saved);
     expect(clockB.getDayIndex()).toBe(3);
     expect(clockB.getCurrentTime().formattedTime).toBe('10:05');
+  });
+
+  it('skips forward to any chosen 24h hour (wrapping cleanly across midnight)', () => {
+    expect(computeMinutesUntilHour(8 * 60, 21)).toBe(13 * 60);
+    expect(computeMinutesUntilHour(21 * 60, 8)).toBe(11 * 60);
+    expect(computeMinutesUntilHour(8 * 60, 8)).toBe(24 * 60);
+
+    const clock = new WorldClockController(); // Day 1, 08:00
+    const days: number[] = [];
+    clock.onNewDay((d) => days.push(d));
+
+    clock.skipToHour(21);
+    expect(clock.getDayIndex()).toBe(1);
+    expect(clock.getCurrentTime().formattedTime).toBe('21:00');
+    expect(clock.getCurrentPhase()).toBe('night');
+
+    clock.skipToHour(8);
+    expect(clock.getDayIndex()).toBe(2);
+    expect(clock.getCurrentTime().formattedTime).toBe('08:00');
+    expect(clock.getCurrentPhase()).toBe('day');
+    expect(days).toEqual([2]);
   });
 });

@@ -269,12 +269,25 @@ export class NpcRelationshipModal {
     const footer = document.createElement('div');
     footer.style.cssText = 'display:flex;gap:8px;justify-content:flex-end;margin-top:4px;';
     if (npcId === 'npc_blacksmith') {
-      footer.appendChild(
-        mkBtn(canForge ? '🔨 Mở Lò Rèn' : '🌙 Lò Rèn Đóng (mở 07:00)', canForge, 'background:#7c2d12;color:#fed7aa;', () => {
-          this.onClose();
-          EventBus.emit('ui:open_blacksmith', {});
-        }),
-      );
+      if (canForge) {
+        footer.appendChild(
+          mkBtn('🔨 Mở Lò Rèn', true, 'background:#7c2d12;color:#fed7aa;', () => {
+            this.onClose();
+            EventBus.emit('ui:open_blacksmith', {});
+          }),
+        );
+      } else {
+        footer.appendChild(
+          mkBtn('⏩ Tua tới 08:00 & Mở Lò Rèn', true, 'background:#7c2d12;color:#fde047;', () => {
+            WorldManager.clock.skipToHour(8);
+            WorldManager.npcSchedules.reconcileAllForClock(WorldManager.clock.getMinuteOfDay(), true);
+            AudioManager.playUiClick();
+            EventBus.emit('ui:toast', { message: '⏩ Đã tua tới 08:00 — Lò rèn Brom đã mở cửa!', color: '#fde047' });
+            this.onClose();
+            EventBus.emit('ui:open_blacksmith', {});
+          }),
+        );
+      }
     }
     footer.appendChild(mkBtn('Đóng [ESC]', true, 'background:#1e293b;color:#f8fafc;', () => this.onClose()));
     card.appendChild(footer);

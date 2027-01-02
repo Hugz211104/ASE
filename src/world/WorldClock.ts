@@ -45,6 +45,14 @@ export function dayPhaseToEnvironmentTime(phase: DayPhase): TimeOfDay {
   return phase === 'sunset' ? 'dusk' : phase;
 }
 
+/** Returns positive forward game minutes from currentMinuteOfDay to next occurrence of targetHour (0..23). */
+export function computeMinutesUntilHour(currentMinuteOfDay: number, targetHour: number): number {
+  const cur = ((Math.trunc(currentMinuteOfDay) % MINUTES_PER_DAY) + MINUTES_PER_DAY) % MINUTES_PER_DAY;
+  const h = ((Math.trunc(targetHour) % 24) + 24) % 24;
+  const target = h * 60;
+  return target > cur ? target - cur : (MINUTES_PER_DAY - cur) + target;
+}
+
 export function createInitialClockState(nowWallMs = Date.now(), timeScale = DEFAULT_TIME_SCALE): WorldClockState {
   return {
     dayIndex: 1,
@@ -177,6 +185,13 @@ export class WorldClockController {
     }
     const view = this.getCurrentTime();
     for (const cb of this.minuteListeners) cb(view);
+  }
+
+  /** Fast-forwards to the next occurrence of targetHour (0..23), firing all clock/day/phase ticks. */
+  skipToHour(targetHour: number, nowWallMs = Date.now()): number {
+    const delta = computeMinutesUntilHour(this.getMinuteOfDay(), targetHour);
+    this.advanceGameMinutes(delta, nowWallMs);
+    return delta;
   }
 
   /**
