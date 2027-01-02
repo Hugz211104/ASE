@@ -43,13 +43,25 @@ export function generateEmeraldDeepwoodMap(floor = 1, customSeed = 6001): WorldM
   carveCircle(tiles, ng.tx, ng.ty + 1, 4.2, WorldTileKind.Grass, borderTiles);
   carveRect(tiles, ng.tx - 2, ng.ty - 1, ng.tx + 2, ng.ty + 2, WorldTileKind.Dirt);
 
-  // 2. Carve all 3 Reconnecting Exploration Routes (wide 4-5 tile grassy corridors + 2-tile dirt trail)
+  // 2. Ensure all 5 habitat camp clearings are open grass before carving trails so dirt roads stay continuous
+  const campCoords: ReadonlyArray<[number, number]> = [
+    [27, 45], // Green Meadow SW edge
+    [41, 44], // Green Meadow SE toward Creek
+    [16, 44], // Abandoned Camp outskirts
+    [54, 30], // East Creek overlook
+    [15, 22], // Ancient Woods Elite Grove
+  ];
+  for (const [cx, cy] of campCoords) {
+    carveCircle(tiles, cx, cy, 2.5, WorldTileKind.Grass, borderTiles);
+  }
+
+  // 3. Carve all 3 Reconnecting Exploration Routes (wide 4-5 tile grassy corridors + continuous dirt trail)
   let seed = (customSeed || 6001) >>> 0;
   const nextRand = (): number => {
     seed = (seed * 1664525 + 1013904223) >>> 0;
     return seed / 0xffffffff;
   };
-  const jitter = (): number => Math.floor(nextRand() * 5) - 2;
+  const jitter = (): number => Math.floor(nextRand() * 3) - 1;
 
   for (const route of DEEPWOOD_ROUTES) {
     for (let i = 0; i < route.waypoints.length - 1; i += 1) {
@@ -63,17 +75,6 @@ export function generateEmeraldDeepwoodMap(floor = 1, customSeed = 6001): WorldM
     }
   }
 
-  // Deterministic secondary forest footpaths (varying subtly by seed without altering POIs or routes)
-  for (let i = 0; i < 6; i += 1) {
-    const ax = 12 + Math.floor(nextRand() * 40);
-    const ay = 14 + Math.floor(nextRand() * 38);
-    const bx = Math.max(8, Math.min(54, ax + Math.floor(nextRand() * 17) - 8));
-    const by = Math.max(12, Math.min(54, ay + Math.floor(nextRand() * 17) - 8));
-    if (tiles[ay][ax] === WorldTileKind.Grass && tiles[by][bx] === WorldTileKind.Grass) {
-      carveLine(tiles, ax, ay, bx, by, 0, WorldTileKind.Dirt, borderTiles);
-    }
-  }
-
   // Extra cross-connection between Abandoned Camp & Green Meadow for open exploration
   carveLine(tiles, 18, 43, 28, 43, 2, WorldTileKind.Grass, borderTiles);
   carveLine(tiles, 18, 43, 28, 43, 0, WorldTileKind.Dirt, borderTiles);
@@ -84,18 +85,6 @@ export function generateEmeraldDeepwoodMap(floor = 1, customSeed = 6001): WorldM
   carveLine(tiles, ck.x1 - 6, ck.bridgeY1 + 1, ck.x1, ck.bridgeY1 + 1, 1, WorldTileKind.Dirt, borderTiles);
   carveLine(tiles, ck.x2, ck.bridgeY1 + 1, ck.x2 + 6, ck.bridgeY1 + 1, 1, WorldTileKind.Dirt, borderTiles);
   carveRect(tiles, ck.x1 - 1, ck.bridgeY1, ck.x2 + 1, ck.bridgeY2, WorldTileKind.Stone);
-
-  // Ensure all 5 habitat camp clearings are open & walkable before stamping water/ruin solids
-  const campCoords: ReadonlyArray<[number, number]> = [
-    [27, 45], // Green Meadow SW edge
-    [41, 44], // Green Meadow SE toward Creek
-    [16, 44], // Abandoned Camp outskirts
-    [54, 30], // East Creek overlook
-    [15, 22], // Ancient Woods Elite Grove
-  ];
-  for (const [cx, cy] of campCoords) {
-    carveCircle(tiles, cx, cy, 2.5, WorldTileKind.Grass, borderTiles);
-  }
 
   // 3. Build solidGrid & stamp water + modular ruin/trunk solids (bridge & doorways stay open!)
   const solidGrid = buildSolidGrid(tiles);

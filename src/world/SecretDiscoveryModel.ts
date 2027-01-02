@@ -1,4 +1,4 @@
-import type { TileCoord } from '../config/constants';
+import { WorldTileKind, type TileCoord } from '../config/constants';
 import { isScenicRiverTile } from './OverworldScenicGenerator';
 import type { DayPhase } from './WorldClock';
 
@@ -27,6 +27,36 @@ export function isTimeSanctuaryOpen(spec: SecretNodeSpec, phase: DayPhase): bool
   return spec.activePhases.includes(phase);
 }
 
+function hasRoadOrPlazaNearby(
+  tiles: readonly (readonly WorldTileKind[])[],
+  x: number,
+  y: number,
+  radius: number,
+): boolean {
+  if (tiles[y]?.[x] !== WorldTileKind.Grass) return true;
+  for (let dy = -radius; dy <= radius; dy += 1) {
+    for (let dx = -radius; dx <= radius; dx += 1) {
+      const k = tiles[y + dy]?.[x + dx];
+      if (k === WorldTileKind.Dirt || k === WorldTileKind.Stone) return true;
+    }
+  }
+  return false;
+}
+
+function hasTreeCoverNearby(
+  tiles: readonly (readonly WorldTileKind[])[],
+  x: number,
+  y: number,
+  radius: number,
+): boolean {
+  for (let dy = -radius; dy <= radius; dy += 1) {
+    for (let dx = -radius; dx <= radius; dx += 1) {
+      if (tiles[y + dy]?.[x + dx] === WorldTileKind.Tree) return true;
+    }
+  }
+  return false;
+}
+
 function pickRandomDryTile(
   floor: number,
   rng: () => number,
@@ -36,20 +66,31 @@ function pickRandomDryTile(
   minY: number,
   maxY: number,
   solidGrid?: readonly (readonly boolean[])[],
+  tiles?: readonly (readonly WorldTileKind[])[],
+  mapId?: string,
+  requireTreeCover = false,
 ): TileCoord {
-  for (let attempt = 0; attempt < 60; attempt += 1) {
+  const hasScenicRiver = !mapId || mapId.startsWith('overworld_scenic_');
+  const roadRadius = requireTreeCover ? 2 : 1;
+
+  for (let attempt = 0; attempt < 120; attempt += 1) {
     const x = minX + Math.floor(rng() * (maxX - minX + 1));
     const y = minY + Math.floor(rng() * (maxY - minY + 1));
-    if (isScenicRiverTile(x, y, floor)) continue;
+    if (hasScenicRiver && isScenicRiverTile(x, y, floor)) continue;
     if (solidGrid && solidGrid[y]?.[x]) continue;
+    if (tiles) {
+      if (hasRoadOrPlazaNearby(tiles, x, y, roadRadius)) continue;
+      if (requireTreeCover && !hasTreeCoverNearby(tiles, x, y, 2)) continue;
+    }
     if (used.some((u) => Math.hypot(u.x - x, u.y - y) < 6)) continue;
     return { x, y };
   }
-  // Safe fallback scanning dry perimeter tiles
-  for (let y = minY; y <= maxY; y += 2) {
-    for (let x = minX; x <= maxX; x += 2) {
-      if (isScenicRiverTile(x, y, floor)) continue;
+  // Safe fallback scanning dry off-road grass tiles (never drop hidden chest onto a road!)
+  for (let y = minY; y <= maxY; y += 1) {
+    for (let x = minX; x <= maxX; x += 1) {
+      if (hasScenicRiver && isScenicRiverTile(x, y, floor)) continue;
       if (solidGrid && solidGrid[y]?.[x]) continue;
+      if (tiles && hasRoadOrPlazaNearby(tiles, x, y, 1)) continue;
       if (used.some((u) => Math.hypot(u.x - x, u.y - y) < 4)) continue;
       return { x, y };
     }
@@ -60,24 +101,33 @@ function pickRandomDryTile(
 /**
  * Generates randomized Exploration & Secret Discovery sites per Overworld map visit:
  * each secret has a real spawn chance (present or absent!) and a randomized dry-land
- * non-overlapping coordinate. Ancient Maps dynamically report the real spawned hints.
+ * non-overlapping coordinate tucked AWAY from roads/plazas. Hidden Treasures require
+ * forest/tree cover so they never sit exposed on main avenues.
  */
 export function buildFloorSecretNodes(
   floor: number,
   rng: () => number = Math.random,
   solidGrid?: readonly (readonly boolean[])[],
+  tiles?: readonly (readonly WorldTileKind[])[],
+  mapId?: string,
 ): readonly SecretNodeSpec[] {
   const nodes: SecretNodeSpec[] = [];
   const used: TileCoord[] = [];
-  const reserve = (minX: number, maxX: number, minY: number, maxY: number): TileCoord => {
-    const p = pickRandomDryTile(floor, rng, used, minX, maxX, minY, maxY, solidGrid);
+  const reserve = (
+    minX: number,
+    maxX: number,
+    minY: number,
+    maxY: number,
+    requireTreeCover = false,
+  ): TileCoord => {
+    const p = pickRandomDryTile(floor, rng, used, minX, maxX, minY, maxY, solidGrid, tiles, mapId, requireTreeCover);
     used.push(p);
     return p;
   };
 
-  // Hidden Treasures: 75% first, 50% second
+  // Hidden Treasures tucked deep near forest cover (75% first, 50% second)
   if (rng() < 0.75) {
-    const p = reserve(7, 26, 8, 24);
+    const p = reserve(6, 25, 6, 25, true);
     nodes.push({
       id: `secret_treasure_1_f${floor}_${p.x}_${p.y}`,
       kind: 'hidden_treasure',
@@ -88,7 +138,7 @@ export function buildFloorSecretNodes(
     });
   }
   if (rng() < 0.5) {
-    const p = reserve(38, 56, 40, 56);
+    const p = reserve(39, 57, 39, 57, true);
     nodes.push({
       id: `secret_treasure_2_f${floor}_${p.x}_${p.y}`,
       kind: 'hidden_treasure',
@@ -101,7 +151,7 @@ export function buildFloorSecretNodes(
 
   // Secret Cave: 45% chance
   if (rng() < 0.45) {
-    const p = reserve(7, 24, 38, 56);
+    const p = reserve(7, 24, 38, 56, true);
     nodes.push({
       id: `secret_cave_f${floor}_${p.x}_${p.y}`,
       kind: 'secret_cave',

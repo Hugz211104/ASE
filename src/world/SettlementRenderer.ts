@@ -1,9 +1,10 @@
 import Phaser from 'phaser';
 import { WAVE4_ASSET_KEYS } from '../assets/Wave4SettlementManifest';
 import { HAVENFALL_ATLAS_KEYS } from '../assets/Wave2HavenfallManifest';
-import { computeYDepth, DEPTH, TILE_SIZE } from '../config/constants';
+import { computeYDepth, DEPTH, TILE_SIZE, WorldTileKind } from '../config/constants';
 import { renderHavenfallLifePass } from './HavenfallLifePass';
 import { updateHavenfallLighting } from './HavenfallRenderer';
+import { isScenicRiverTile } from './OverworldScenicGenerator';
 import type { WorldMapData } from './WorldMapGenerator';
 
 function placeScaledBuilding(
@@ -174,9 +175,44 @@ export function renderIronhavenCitadel(
   }
 }
 
+function isClearMeadowFootprint(map: WorldMapData, floor: number, tx: number, ty: number): boolean {
+  const isScenic = map.mapId.startsWith('overworld_scenic_');
+  for (let dy = -1; dy <= 1; dy += 1) {
+    for (let dx = -1; dx <= 1; dx += 1) {
+      const x = tx + dx;
+      const y = ty + dy;
+      if (x < 4 || y < 4 || x >= map.cols - 4 || y >= map.rows - 4) return false;
+      if (map.tiles[y]?.[x] !== WorldTileKind.Grass) return false;
+      if (map.solidGrid[y]?.[x]) return false;
+      if (isScenic && isScenicRiverTile(x, y, floor)) return false;
+    }
+  }
+  return true;
+}
+
+function findClearMeadowSpot(
+  map: WorldMapData,
+  floor: number,
+  prefTx: number,
+  prefTy: number,
+): { tx: number; ty: number } | null {
+  if (isClearMeadowFootprint(map, floor, prefTx, prefTy)) return { tx: prefTx, ty: prefTy };
+  for (let r = 1; r <= 7; r += 1) {
+    for (let dy = -r; dy <= r; dy += 1) {
+      for (let dx = -r; dx <= r; dx += 1) {
+        if (Math.abs(dx) !== r && Math.abs(dy) !== r) continue;
+        if (isClearMeadowFootprint(map, floor, prefTx + dx, prefTy + dy)) {
+          return { tx: prefTx + dx, ty: prefTy + dy };
+        }
+      }
+    }
+  }
+  return null;
+}
+
 /**
  * Adds unique handcrafted architectural landmarks to each of the 6 non-Deepwood Overworld route maps
- * (F2..F7) so NO two connecting maps ever look the same!
+ * (F2..F7) so NO two connecting maps ever look the same — strictly off roads, plazas & rivers!
  */
 export function renderOverworldRouteLandmarks(
   scene: Phaser.Scene,
@@ -187,32 +223,30 @@ export function renderOverworldRouteLandmarks(
   if (map.zone !== 'FIELD' || map.mapId.startsWith('emerald_deepwood_')) return;
   const worldH = map.rows * TILE_SIZE;
   const K = WAVE4_ASSET_KEYS;
+  const placeOnMeadow = (prefTx: number, prefTy: number, key: string, scale: number): void => {
+    const spot = findClearMeadowSpot(map, floor, prefTx, prefTy);
+    if (!spot) return;
+    placeScaledBuilding(scene, (spot.tx + 0.5) * TILE_SIZE, (spot.ty + 0.8) * TILE_SIZE, key, scale, worldH, out);
+  };
 
-  // Place all Overworld route landmarks strictly on dry north/south meadow clearings (never on rivers or roads!)
   if (floor === 2) {
-    // Whispering Glade: Ranger outpost overlooking the north pine glade
-    placeScaledBuilding(scene, 20 * TILE_SIZE, 16 * TILE_SIZE, K.yellowArchery, 0.62, worldH, out);
+    placeOnMeadow(20, 12, K.yellowArchery, 0.62);
   } else if (floor === 3) {
-    // Bramble Ridge: Wooden Ranger Watchtower on the southern hillside
-    placeScaledBuilding(scene, 22 * TILE_SIZE, 46 * TILE_SIZE, K.yellowTower, 0.65, worldH, out);
+    placeOnMeadow(20, 51, K.yellowTower, 0.65);
   } else if (floor === 4) {
-    // Amber Meadows: Rustic farmhouse on the southern dry meadow & archery cabin on north ridge
-    placeScaledBuilding(scene, 20 * TILE_SIZE, 46 * TILE_SIZE, K.yellowHouse3, 0.72, worldH, out);
-    placeScaledBuilding(scene, 42 * TILE_SIZE, 16 * TILE_SIZE, K.yellowArchery, 0.64, worldH, out);
+    placeOnMeadow(20, 51, K.yellowHouse3, 0.72);
+    placeOnMeadow(44, 12, K.yellowArchery, 0.64);
   } else if (floor === 5) {
-    // Stonebrook Crossing: Twin watchtowers well north and south of the brook
-    placeScaledBuilding(scene, 22 * TILE_SIZE, 18 * TILE_SIZE, K.yellowTower, 0.62, worldH, out);
-    placeScaledBuilding(scene, 42 * TILE_SIZE, 46 * TILE_SIZE, K.yellowTower, 0.62, worldH, out);
+    placeOnMeadow(20, 12, K.yellowTower, 0.62);
+    placeOnMeadow(44, 51, K.yellowTower, 0.62);
   } else if (floor === 6) {
-    // Iron Foothills: Fortified Red Orc War-Outpost on dry northern plateau
-    placeScaledBuilding(scene, 22 * TILE_SIZE, 16 * TILE_SIZE, K.redBarracks, 0.76, worldH, out);
-    placeScaledBuilding(scene, 42 * TILE_SIZE, 16 * TILE_SIZE, K.redTower, 0.64, worldH, out);
-    placeScaledBuilding(scene, 22 * TILE_SIZE, 46 * TILE_SIZE, K.redTower, 0.64, worldH, out);
+    placeOnMeadow(20, 12, K.redBarracks, 0.76);
+    placeOnMeadow(44, 12, K.redTower, 0.64);
+    placeOnMeadow(20, 51, K.redTower, 0.64);
   } else if (floor === 7) {
-    // King's Causeway: Royal Blue Watchtowers flanking the grand highway well clear of the brook
-    placeScaledBuilding(scene, 24 * TILE_SIZE, 16 * TILE_SIZE, K.blueTower, 0.66, worldH, out);
-    placeScaledBuilding(scene, 40 * TILE_SIZE, 16 * TILE_SIZE, K.blueTower, 0.66, worldH, out);
-    placeScaledBuilding(scene, 24 * TILE_SIZE, 46 * TILE_SIZE, K.blueTower, 0.62, worldH, out);
-    placeScaledBuilding(scene, 40 * TILE_SIZE, 46 * TILE_SIZE, K.blueTower, 0.62, worldH, out);
+    placeOnMeadow(25, 11, K.blueTower, 0.66);
+    placeOnMeadow(39, 11, K.blueTower, 0.66);
+    placeOnMeadow(25, 51, K.blueTower, 0.62);
+    placeOnMeadow(39, 51, K.blueTower, 0.62);
   }
 }

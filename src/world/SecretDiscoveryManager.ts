@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { AudioManager } from '../audio/AudioManager';
-import { DEPTH, TILE_SIZE } from '../config/constants';
+import { DEPTH, TILE_SIZE, type WorldTileKind } from '../config/constants';
 import { EventBus } from '../core/EventBus';
 import type { Player } from '../entities/Player';
 import { InventorySystem } from '../items/InventorySystem';
@@ -37,11 +37,13 @@ export class SecretDiscoveryManager {
     private readonly scene: Phaser.Scene,
     private readonly floor: number,
     solidGrid?: readonly (readonly boolean[])[],
+    tiles?: readonly (readonly WorldTileKind[])[],
+    mapId?: string,
   ) {
-    this.puzzles = new EnvironmentalPuzzleManager(scene, floor, solidGrid);
+    this.puzzles = new EnvironmentalPuzzleManager(scene, floor, solidGrid, tiles, mapId);
     const regionId = WorldManager.currentRegionId;
     const regionState = WorldManager.store.isInitialized ? WorldManager.store.getRegionState(regionId) : null;
-    const specs = buildFloorSecretNodes(floor, Math.random, solidGrid);
+    const specs = buildFloorSecretNodes(floor, Math.random, solidGrid, tiles, mapId);
 
     for (const spec of specs) {
       const x = (spec.tx + 0.5) * TILE_SIZE;
@@ -86,7 +88,7 @@ export class SecretDiscoveryManager {
             .setOrigin(0.5, 0.75)
             .setScale(spec.kind === 'secret_cave' ? 0.95 : 1.0)
             .setTint(spec.kind === 'secret_cave' ? 0x94a3b8 : 0xfde047)
-            .setAlpha(alreadyDone ? 0.35 : spec.kind === 'hidden_treasure' ? 0.45 : 0.92)
+            .setAlpha(alreadyDone ? 0.35 : spec.kind === 'hidden_treasure' ? 0 : 0.92)
             .setDepth(DEPTH.landmark + 1.4);
           extra.push(img);
         }
@@ -282,10 +284,10 @@ export class SecretDiscoveryManager {
     for (const n of this.nodes) {
       const dist = Math.hypot(player.hitboxCenterX - n.x, player.hitboxCenterY - n.y);
       if (n.spec.kind === 'hidden_treasure' && !n.claimed) {
-        const reveal = this.mapRevealed || dist <= 130;
+        const reveal = this.mapRevealed || dist <= 64;
         n.label.setVisible(reveal);
         for (const ex of n.extra) {
-          if (ex instanceof Phaser.GameObjects.Image) ex.setAlpha(reveal ? 0.96 : 0.35);
+          if (ex instanceof Phaser.GameObjects.Image) ex.setAlpha(reveal ? 0.96 : 0);
         }
       }
       if (n.spec.kind === 'time_sanctuary') {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { isScenicRiverTile } from './OverworldScenicGenerator';
+import { WorldTileKind } from '../config/constants';
+import { generateScenicOverworldMap, isScenicRiverTile } from './OverworldScenicGenerator';
 import { buildFloorSecretNodes, isTimeSanctuaryOpen } from './SecretDiscoveryModel';
 
 function makeSeededRng(seed: number): () => number {
@@ -48,5 +49,30 @@ describe('SecretDiscoveryModel (Randomized Presence & Locations)', () => {
     expect(isTimeSanctuaryOpen(duskSite, 'dawn')).toBe(true);
     expect(isTimeSanctuaryOpen(duskSite, 'sunset')).toBe(true);
     expect(isTimeSanctuaryOpen(duskSite, 'night')).toBe(false);
+  });
+
+  it('tucks hidden treasures off roads/plazas and beside tree cover on scenic maps', () => {
+    const map = generateScenicOverworldMap(2, 'emerald_forest', 2027);
+    const nodes = buildFloorSecretNodes(2, makeSeededRng(77), map.solidGrid, map.tiles, map.mapId);
+    for (const n of nodes) {
+      expect(map.tiles[n.ty][n.tx]).toBe(WorldTileKind.Grass);
+      expect(isScenicRiverTile(n.tx, n.ty, 2)).toBe(false);
+      for (let dy = -1; dy <= 1; dy += 1) {
+        for (let dx = -1; dx <= 1; dx += 1) {
+          const k = map.tiles[n.ty + dy]?.[n.tx + dx];
+          expect(k).not.toBe(WorldTileKind.Dirt);
+          expect(k).not.toBe(WorldTileKind.Stone);
+        }
+      }
+      if (n.kind === 'hidden_treasure') {
+        let nearTree = false;
+        for (let dy = -2; dy <= 2; dy += 1) {
+          for (let dx = -2; dx <= 2; dx += 1) {
+            if (map.tiles[n.ty + dy]?.[n.tx + dx] === WorldTileKind.Tree) nearTree = true;
+          }
+        }
+        expect(nearTree).toBe(true);
+      }
+    }
   });
 });
