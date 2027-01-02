@@ -82,7 +82,7 @@ export function renderTalentsTabHtml(selectedTalentId: TalentId): string {
     <div class="as-tree-wrap">
       <div class="as-tree-hdr">
         <div style="font-size:13.5px;font-weight:800;color:${heroCls.accentCss}">
-          ${isVi ? 'CÂY THIÊN PHÚ' : 'CLASS TREE'}: ${escHtml(isVi ? heroCls.nameVi : heroCls.nameEn)} • LV.${InventorySystem.level} &nbsp;•&nbsp;
+          ${isVi ? 'CÂY THIÊN PHÚ POE2 (22 Ô)' : 'CLASS TREE (22 NODES)'}: ${escHtml(isVi ? heroCls.nameVi : heroCls.nameEn)} • LV.${InventorySystem.level} &nbsp;•&nbsp;
           ${isVi ? 'ĐIỂM CHƯA CỘNG' : 'POINTS'}: <span style="font-size:16px;color:#ffffff">${tp}</span>
         </div>
         <div style="font-size:11px;color:#cbb9e0">${escHtml(clsTree.summaryVi)}</div>

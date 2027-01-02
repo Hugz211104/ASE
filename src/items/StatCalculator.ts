@@ -169,6 +169,16 @@ export function computePlayerStats(equipped: EquippedGear, talents: TalentRanks 
   const magicFindPct = rk('fortune_hunter') * 0.08;
   const xpBonusPct = rk('fortune_hunter') * 0.15;
 
+  // PoE2 Expanded Outer Ring Nodes
+  atk += rk('savage_cleave') * 7;
+  critChance += rk('flame_conduit') * 0.04;
+  moveSpeedPct += rk('shadow_step') * 0.05;
+  attackSpeedPct += rk('shadow_step') * 0.06;
+  cdr += rk('arcane_echo') * 0.04 + rk('mana_well') * 0.03;
+  maxGuard += rk('arcane_echo') * 10 + rk('mana_well') * 18;
+  maxHp += rk('iron_will') * 25;
+  parryBonusMs += rk('iron_will') * 20;
+
   // Apply Class-Specific Skill Tree Specialization Buffs
   const clsBonus = computeClassTalentBonus(mainWeaponType, talents);
   if (clsBonus.atkPct > 0) atk = Math.round(atk * (1 + clsBonus.atkPct));

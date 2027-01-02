@@ -1,27 +1,74 @@
+import type { ActiveSkillId } from '../config/skillsConfig';
 import type { Rarity } from '../items/ItemTypes';
 
 export const SKILL_MANA_COST = {
-  q: 22,
-  e: 30,
-  r: 45,
+  q: 20,
+  e: 28,
+  r: 42,
 } as const;
 
-export const MANA_REGEN_PER_SEC = 10;
-export const MANA_REGEN_DELAY_MS = 1200;
-export const MANA_PER_BASIC_ATTACK = 3;
-export const MANA_PER_DEFLECT = 16;
+// Deliberately slow regen (2 mana/s after 2.2s delay) so spamming skills drains you dry
+// and rewards skillful Deflect timing (+12 mana per deflect).
+export const MANA_REGEN_PER_SEC = 2;
+export const MANA_REGEN_DELAY_MS = 2200;
+export const MANA_PER_BASIC_ATTACK = 2;
+export const MANA_PER_DEFLECT = 12;
 
 export type SkillDebuffKind = 'armor_break' | 'burn_slow' | 'stun_weaken';
 
-export const SKILL_DEBUFF_BY_SLOT: Record<keyof typeof SKILL_MANA_COST, {
+export interface SkillDebuffDef {
   readonly kind: SkillDebuffKind;
   readonly durationMs: number;
   readonly labelVi: string;
   readonly color: string;
-}> = {
-  q: { kind: 'armor_break', durationMs: 4000, labelVi: 'PHÁ GIÁP +25%!', color: '#facc15' },
-  e: { kind: 'burn_slow', durationMs: 4000, labelVi: 'CHẬM & ĐỐT!', color: '#fb923c' },
-  r: { kind: 'stun_weaken', durationMs: 5000, labelVi: 'CHOÁNG & SUY YẾU!', color: '#c084fc' },
+}
+
+const BURN_SLOW: SkillDebuffDef = {
+  kind: 'burn_slow',
+  durationMs: 4000,
+  labelVi: 'THIÊU ĐỐT • CHẬM!',
+  color: '#fb923c',
+};
+const ARMOR_BREAK: SkillDebuffDef = {
+  kind: 'armor_break',
+  durationMs: 4000,
+  labelVi: 'PHÁ GIÁP +25%!',
+  color: '#facc15',
+};
+const STUN_WEAKEN: SkillDebuffDef = {
+  kind: 'stun_weaken',
+  durationMs: 4500,
+  labelVi: 'CHOÁNG • SUY YẾU!',
+  color: '#c084fc',
+};
+
+/**
+ * Per-skill debuff mapped directly from each skill's actual name, element, and VFX
+ * (instead of assigning fixed debuffs to Q / E / R slots).
+ */
+export const SKILL_DEBUFF_BY_ID: Readonly<Record<ActiveSkillId, SkillDebuffDef | null>> = {
+  // Fire / Solar / Crimson -> Burn + Slow
+  fireball_volley: BURN_SLOW,
+  molten_spear: BURN_SLOW,
+  meteor_cataclysm: BURN_SLOW,
+  crimson_tempest: BURN_SLOW,
+  solar_laser_beam: BURN_SLOW,
+  // Pierce / Wind / Void / Thunder / Arrow -> Armor Break
+  gale_dash: ARMOR_BREAK,
+  thunder_blink: ARMOR_BREAK,
+  whirlwind_tempest: ARMOR_BREAK,
+  quad_nova: ARMOR_BREAK,
+  abyssal_void_slash: ARMOR_BREAK,
+  arrow_barrage: ARMOR_BREAK,
+  rain_of_arrows: ARMOR_BREAK,
+  piercing_gale_shot: ARMOR_BREAK,
+  // Freeze / Root / Tsunami / Judgement -> Stun + Weaken
+  glacial_lotus: STUN_WEAKEN,
+  earth_spikes: STUN_WEAKEN,
+  tidal_cataclysm: STUN_WEAKEN,
+  judgement_of_heaven: STUN_WEAKEN,
+  // Pure Support Heal -> NO enemy debuff
+  healing_sanctuary: null,
 };
 
 export const ELIXIR_BUFF_DURATION_MS = 15_000;
@@ -32,10 +79,6 @@ export const ELIXIR_MAX_COUNT = 5;
 export const ATK_ELIXIR_COST = { healing_herb: 2, monster_fang: 2 } as const;
 export const DEF_ELIXIR_COST = { healing_herb: 2, iron_ore: 2 } as const;
 
-/**
- * Floor 20+ bosses ALWAYS drop at least Epic ('epic') gear, with Legendary
- * scaling sharply from 25% at F20 up to 45% at high floors.
- */
 export function rollBossLootRarity(floor: number, roll: number): Rarity {
   if (floor >= 20) {
     const legChance = Math.min(0.45, 0.25 + (floor - 20) * 0.01);

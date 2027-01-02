@@ -408,6 +408,13 @@ export const TALENT_NODES: readonly TalentNodeConfig[] = [
     descVi: 'ĐỈNH NHÁNH: +90 Max HP, +45 Max Guard, +45ms Phản Đòn & +25% Phản ST!',
     descEn: 'KEYSTONE: +90 Max HP, +45 Max Guard, +45ms Parry & +25% Thorns!',
   },
+  // ==================== POE 2 EXPANDED OUTER RING (+6 NODES = 22 TOTAL) ====================
+  { id: 'savage_cleave', branch: 'berserker', maxRank: 3, color: '#ef4444', iconUrl: 'assets/icons/talents/brutal_might.png', x: 105, y: 215, requires: ['blood_thirst'], nameVi: 'Trảm Sát Tàn Bạo', nameEn: 'Savage Cleave', descVi: '+7 CÔNG & +5% ST Chí Mạng mỗi bậc.', descEn: '+7 ATK & +5% Crit DMG per rank.' },
+  { id: 'flame_conduit', branch: 'berserker', maxRank: 3, color: '#f97316', iconUrl: 'assets/icons/talents/elemental_mastery.png', x: 250, y: 62, requires: ['lethal_edge'], nameVi: 'Huyết Mạch Nguyên Tố', nameEn: 'Elemental Vein', descVi: '+6% sát thương khắc hệ & +4% Chí Mạng mỗi bậc.', descEn: '+6% counter DMG & +4% Crit per rank.' },
+  { id: 'shadow_step', branch: 'bladedancer', maxRank: 3, color: '#22d3ee', iconUrl: 'assets/icons/talents/wind_runner.png', x: 650, y: 62, requires: ['storm_conduit'], nameVi: 'Ảnh Bộ Huyễn Ảnh', nameEn: 'Shadow Step', descVi: '+5% Tốc Chạy & +6% Tốc Đánh mỗi bậc.', descEn: '+5% Move SPD & +6% ASPD per rank.' },
+  { id: 'arcane_echo', branch: 'bladedancer', maxRank: 3, color: '#a855f7', iconUrl: 'assets/icons/talents/phantom_reflex.png', x: 795, y: 215, requires: ['phantom_reflex'], nameVi: 'Dư Âm Cổ Ngữ', nameEn: 'Arcane Echo', descVi: '+4% Giảm Hồi Chiêu & +10 Max Mana mỗi bậc.', descEn: '+4% CDR & +10 Max Mana per rank.' },
+  { id: 'iron_will', branch: 'juggernaut', maxRank: 3, color: '#eab308', iconUrl: 'assets/icons/talents/iron_counter.png', x: 215, y: 365, requires: ['iron_counter'], nameVi: 'Ý Chí Sắt Đá', nameEn: 'Iron Will', descVi: '+25 Max HP & +20ms cửa sổ Deflect mỗi bậc.', descEn: '+25 Max HP & +20ms Deflect window per rank.' },
+  { id: 'mana_well', branch: 'juggernaut', maxRank: 3, color: '#38bdf8', iconUrl: 'assets/icons/talents/titan_vitality.png', x: 450, y: 270, requires: ['origin_core'], nameVi: 'Suối Nguồn Ma Lực', nameEn: 'Mana Well', descVi: '+18 Max Mana & +3% Giảm Hồi Chiêu mỗi bậc.', descEn: '+18 Max Mana & +3% CDR per rank.' },
 ];
 
 export const TALENT_BY_ID: Record<TalentId, TalentNodeConfig> = Object.fromEntries(

@@ -99,7 +99,14 @@ export type TalentId =
   | 'iron_counter'
   | 'fortune_hunter'
   | 'aegis_ward'
-  | 'immortal_bastion';
+  | 'immortal_bastion'
+  // PoE2 Expanded Outer Ring Nodes
+  | 'savage_cleave'
+  | 'flame_conduit'
+  | 'shadow_step'
+  | 'arcane_echo'
+  | 'iron_will'
+  | 'mana_well';
 
 export type RuneBag = Record<RuneId, number>;
 export type TalentRanks = Partial<Record<TalentId, number>>;

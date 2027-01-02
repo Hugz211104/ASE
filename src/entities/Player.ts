@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { ATK_ELIXIR_MULT, DEF_ELIXIR_DMG_TAKEN_MULT, ELIXIR_BUFF_DURATION_MS, MANA_PER_BASIC_ATTACK, SKILL_DEBUFF_BY_SLOT, SKILL_MANA_COST, canSpendManaForSkill, getElixirRemainingSec } from '../combat/ElixirAndMana';
+import { ATK_ELIXIR_MULT, DEF_ELIXIR_DMG_TAKEN_MULT, ELIXIR_BUFF_DURATION_MS, MANA_PER_BASIC_ATTACK, SKILL_DEBUFF_BY_ID, SKILL_MANA_COST, canSpendManaForSkill, getElixirRemainingSec } from '../combat/ElixirAndMana';
 import { AudioManager } from '../audio/AudioManager';
 import { getHeroAnimKey, getHeroSheetKey, type HeroAnimKind } from '../assets/Wave4ClassManifest';
 import { PlayerActionController, type PlayerActionHost } from '../combat/PlayerActions';
@@ -430,7 +430,8 @@ export class Player extends Phaser.GameObjects.Container implements PlayerAction
     this.fsm.transition('PARRY', true);
   }
   private tagSkillDebuff(slot: 'q' | 'e' | 'r', radius: number): void {
-    const cfg = SKILL_DEBUFF_BY_SLOT[slot];
+    const cfg = SKILL_DEBUFF_BY_ID[InventorySystem.equippedSkills[slot]];
+    if (!cfg) return;
     for (const e of this.getEnemies()) {
       if (e.alive && Math.hypot(e.hitboxCenterX - this.hitboxCenterX, e.hitboxCenterY - this.hitboxCenterY) <= radius) { e.applyDebuff(cfg.kind, cfg.durationMs); this.vfx.spawnTextPopup(e.hitboxCenterX, e.y - 26, cfg.labelVi, cfg.color); }
     }
