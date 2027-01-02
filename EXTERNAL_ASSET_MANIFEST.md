@@ -50,3 +50,14 @@ All bitmap assets integrated into AS-ART-007 come from the repository's **alread
 | Interior Fantasy Tileset | S Frisk | https://sfrisk.itch.io/fantasy-tavern-tileset | Top-down pixel art: bar counter, barrels, wooden tables, chairs, rugs, bookshelves, stone/wood floors | Havenfall Adventurer Guild Hall Interior |
 | Gen XIA Interiors - 16x16 RPG Room Tileset | Gen XIA | https://gen-xia.itch.io/gen-xia-interiors-16x16-rpg-room-tileset-floors-walls-furniture | 16x16 RPG room tileset: 13 furniture items, rugs, lamps, barrels, chests, 8 floor materials | Havenfall Adventurer Guild Hall Interior |
 | Free Tavern Starter (4 Animated Props) | Aurum Nocturne | https://usasori-data.itch.io/free-tavern-starter | Animated Notice/Bounty Board, tavern sign, barrel, grain sack | Havenfall Adventurer Guild Hall Interior |
+
+
+## Newly Integrated Free External Assets (`public/assets/external/scenic/` — 238.8 KB total)
+
+All packs below were downloaded directly from itch.io free downloads, license-verified on 2027-01-02, optimized into compact PNGs/horizontal spritesheets, and rendered strictly with `NEAREST` texture filtering.
+
+| Pack | Author | Source URL | License | Attribution | Integrated Files | Modifications | Target Regions |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| Ninja Adventure - Asset Pack | Pixel-Boy & AAA | https://pixel-boy.itch.io/ninja-adventure-asset-pack | CC0 1.0 Universal (Public Domain) | Optional (credited in repo) | `ninja_nature.png`, `ninja_element.png`, `ninja_floordetail.png`, `ninja_temple.png`, `ninja_water.png`, `ninja_mill_propeller_64x64_4f.png`, `ninja_flag_blue/yellow/red_16x16_4f.png`, `ninja_plant_sway_16x16_4f.png`, `ninja_water_ripples_16x16_4f.png`, `ninja_leaf_pink.png`, `ninja_leaf_green.png`, `ninja_snow_flake.png` | Subset copy only (14 files, 82 KB); exact 16px-grid frame definitions in `ScenicExtraFrames.ts` | All 6 regions |
+| Animated Waterfalls - Pixel Art Water Sprites | Heosphorus | https://heosphorus.itch.io/animated-waterfalls | Free Personal & Commercial | Appreciated | `heo_waterfall_blue_48x48_8f.png`, `heo_waterfall_glow_48x48_8f.png` | Packed 8 individual `48×48` PNG frames into horizontal `384×48` spritesheet strips (`82.5 KB`) | Luminara Grove, Aetherfall, Sakura Valley, Goldenwind Plains, Emerald Deepwood |
+| Free Sky with Clouds Background Pixel Art Set | Free Game Assets (CraftPix) | https://free-game-assets.itch.io/free-sky-with-clouds-background-pixel-art-set | CraftPix Free File License (https://craftpix.net/file-licenses/, personal & commercial, no standalone redistribution) | Optional | `sky_aether_day.png`, `sky_aether_sunset.png`, `sky_aether_night.png`, `sky_aether_clouds_mid.png`, `sky_aether_clouds_near.png` | Composited `Clouds 1/2/3` multi-layer PNGs (`576×324`) and preserved alpha cloud layers (`51.6 KB`) | Aetherfall |

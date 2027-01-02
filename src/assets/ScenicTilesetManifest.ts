@@ -1,4 +1,19 @@
 import Phaser from 'phaser';
+import {
+  CAINOS_STONE_CLEAN_FRAMES,
+  NINJA_ELEMENT_FRAMES,
+  NINJA_FLOORDETAIL_FRAMES,
+  NINJA_NATURE_FRAMES,
+  NINJA_TEMPLE_FRAMES,
+  NINJA_WATER_FRAMES,
+  registerScenicAnimations,
+  SCENIC_EXT,
+  SCENIC_EXT_IMAGES,
+  SCENIC_EXT_SHEETS,
+  type ScenicRectFrame,
+} from './ScenicExtraFrames';
+
+export { SCENIC_ANIMS, SCENIC_EXT } from './ScenicExtraFrames';
 
 export const SCENIC_ATLAS = {
   cainosGrass: 'w1_cainos_grass',
@@ -45,15 +60,22 @@ export function preloadScenicArtAssets(scene: Phaser.Scene): void {
       scene.load.image(key, path);
     }
   }
+  for (const [key, path] of SCENIC_EXT_IMAGES) {
+    if (!scene.textures.exists(key)) {
+      scene.load.image(key, path);
+    }
+  }
+  for (const s of SCENIC_EXT_SHEETS) {
+    if (!scene.textures.exists(s.key)) {
+      scene.load.spritesheet(s.key, s.path, {
+        frameWidth: s.frameWidth,
+        frameHeight: s.frameHeight,
+      });
+    }
+  }
 }
 
-interface RectFrame {
-  readonly name: string;
-  readonly x: number;
-  readonly y: number;
-  readonly w: number;
-  readonly h: number;
-}
+type RectFrame = ScenicRectFrame;
 
 /**
  * Shared 32x32 frame layout for Stealthix Nature (Spring 641x288, Autumn 480x288, Snow 640x288).
@@ -189,14 +211,18 @@ export function registerScenicTilesetFrames(scene: Phaser.Scene): void {
     registerRects(scene, SCENIC_ATLAS.cainosGrass, stonePaths);
   }
 
-  // Register 32x32 stone ground tiles from Cainos Stone (256x256)
+  // Register clean interior & 3x3 beveled border frames from Cainos Stone (256x256)
   if (scene.textures.exists(SCENIC_ATLAS.cainosStone)) {
     const tex = scene.textures.get(SCENIC_ATLAS.cainosStone);
     tex.setFilter(Phaser.Textures.FilterMode.NEAREST);
     for (let i = 0; i < 8; i += 1) {
       const name = `st_${i}`;
-      if (!tex.has(name)) tex.add(name, 0, (i % 4) * 32, Math.floor(i / 4) * 32, 32, 32);
+      if (!tex.has(name)) {
+        const cleanX = i % 2 === 0 ? 32 : 160;
+        tex.add(name, 0, cleanX, 32, 32, 32);
+      }
     }
+    registerRects(scene, SCENIC_ATLAS.cainosStone, CAINOS_STONE_CLEAN_FRAMES);
   }
 
   registerRects(scene, SCENIC_ATLAS.stealthixSpring, STEALTHIX_CORE_FRAMES);
@@ -206,6 +232,25 @@ export function registerScenicTilesetFrames(scene: Phaser.Scene): void {
   registerRects(scene, SCENIC_ATLAS.aamatTiles, AAMAT_TILE_FRAMES);
   registerRects(scene, SCENIC_ATLAS.cainosWall, CAINOS_WALL_25D_FRAMES);
   registerRects(scene, 'w1_cainos_struct', CAINOS_STRUCT_25D_FRAMES);
+
+  // Register verified external pixel-art packs (NEAREST filtering + named frames + animations)
+  registerRects(scene, SCENIC_EXT.ninjaNature, NINJA_NATURE_FRAMES);
+  registerRects(scene, SCENIC_EXT.ninjaElement, NINJA_ELEMENT_FRAMES);
+  registerRects(scene, SCENIC_EXT.ninjaFloorDetail, NINJA_FLOORDETAIL_FRAMES);
+  registerRects(scene, SCENIC_EXT.ninjaTemple, NINJA_TEMPLE_FRAMES);
+  registerRects(scene, SCENIC_EXT.ninjaWater, NINJA_WATER_FRAMES);
+  for (const [key] of SCENIC_EXT_IMAGES) {
+    if (scene.textures.exists(key)) {
+      scene.textures.get(key).setFilter(Phaser.Textures.FilterMode.NEAREST);
+    }
+  }
+  for (const s of SCENIC_EXT_SHEETS) {
+    if (scene.textures.exists(s.key)) {
+      scene.textures.get(s.key).setFilter(Phaser.Textures.FilterMode.NEAREST);
+    }
+  }
+  registerScenicAnimations(scene);
+
   for (const [key] of SCENIC_ART_FILES) {
     if (scene.textures.exists(key)) {
       scene.textures.get(key).setFilter(Phaser.Textures.FilterMode.NEAREST);
