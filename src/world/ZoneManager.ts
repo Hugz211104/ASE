@@ -254,6 +254,7 @@ export class ZoneManager {
       );
       if (style === 'walled_town') {
         for (const id of ['npc_guild_receptionist', 'npc_innkeeper', 'npc_town_guard', 'npc_river_angler', 'npc_event_bard']) this.interactables.push(new TownScheduleNpc(this.scene, id));
+        this.interactables.push(new WorldPortal(this.scene, 7, 13, '← Nhánh Tây: Khu Cảnh Quan', 0xf472b6, () => { this.scene.scene.stop('UIScene'); this.scene.scene.start('ScenicRegionsPreviewScene', { regionId: 'sakura_valley', returnToGame: true }); }));
       }
       const roads = getTownRoadPortals(this.floor);
       if (roads.north) { const r = roads.north; this.interactables.push(new WorldPortal(this.scene, cx, 1, r.label, r.tint, () => this.loadZone(r.zone, r.floor, r.spawnKey, true, undefined, r.layer), true, true)); }

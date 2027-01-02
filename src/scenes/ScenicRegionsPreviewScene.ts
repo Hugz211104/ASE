@@ -94,6 +94,7 @@ export class ScenicRegionsPreviewScene extends Phaser.Scene {
   private mood: LightingMood = 'sunset';
   private fitOverview = true;
   private showLabels = false;
+  private returnToGame = false;
   private rendered?: ScenicRenderResult;
   private moodOverlay?: Phaser.GameObjects.Rectangle;
   private labelObjects: Phaser.GameObjects.Text[] = [];
@@ -103,10 +104,11 @@ export class ScenicRegionsPreviewScene extends Phaser.Scene {
     super('ScenicRegionsPreviewScene');
   }
 
-  init(data?: { regionId?: ScenicRegionKey }): void {
+  init(data?: { regionId?: ScenicRegionKey; returnToGame?: boolean }): void {
     if (data?.regionId && REGION_LIST.some((r) => r.id === data.regionId)) {
       this.activeId = data.regionId;
     }
+    this.returnToGame = Boolean(data?.returnToGame);
   }
 
   create(): void {
@@ -236,7 +238,15 @@ export class ScenicRegionsPreviewScene extends Phaser.Scene {
         for (const l of this.labelObjects) l.setVisible(this.showLabels);
         this.refreshToolbar();
       }),
-      mkBtn('EXIT TITLE', () => { this.scene.start(SCENE_KEYS.title); }),
+      mkBtn(this.returnToGame ? '← VỀ HAVENFALL' : 'EXIT TITLE', () => {
+        if (this.returnToGame) {
+          this.scene.start(SCENE_KEYS.game);
+          this.scene.launch(SCENE_KEYS.ui);
+          this.scene.bringToTop(SCENE_KEYS.ui);
+        } else {
+          this.scene.start(SCENE_KEYS.title);
+        }
+      }),
     );
     document.body.appendChild(bar);
     this.toolbarEl = bar;
