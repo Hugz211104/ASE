@@ -76,10 +76,7 @@ const LUMINARA_THEME: ScenicTilemapTheme = {
   hasMushrooms: true,
 };
 
-/**
- * 05. LUMINARA GROVE — Real tilemap bioluminescent sanctuary with 2.5D mossy terraces,
- * autotiled glowing lagoon, 3 stone bridges, World-Tree, ruins, giant mushrooms & fireflies.
- */
+/** 05. LUMINARA GROVE (64x40) — World-Tree Sanctuary Island, NW Ancient Ruins, NE Crystal Glade & Glowing Lagoon */
 export function renderLuminaraGrove(scene: Phaser.Scene): ScenicRenderResult {
   const objects: Phaser.GameObjects.GameObject[] = [];
   const glows: Phaser.GameObjects.GameObject[] = [];
@@ -88,108 +85,81 @@ export function renderLuminaraGrove(scene: Phaser.Scene): ScenicRenderResult {
 
   renderScenicTilemap(scene, grid, LUMINARA_THEME, objects);
 
-  // Real arched mossy bridges over West, East & South lagoon crossings
-  for (const [bx, by] of [[384, 448], [896, 448]]) {
-    objects.push(
-      scene.add.image(bx, by, W4.w5Bridge1).setOrigin(0.5, 0.5).setScale(1.22).setTint(0xb8f0e4).setDepth(DEPTH.floor + 2.2),
-    );
+  // 3 Real Arched Mossy Bridges spanning West, East & South lagoon channels
+  for (const [bx, by] of [[656, 688], [1392, 688]]) {
+    objects.push(scene.add.image(bx, by, W4.w5Bridge1).setOrigin(0.5, 0.5).setScale(1.38).setTint(0xb8f0e4).setDepth(DEPTH.floor + 2.2));
   }
   if (scene.textures.exists(W4.w5Bridge1)) {
-    objects.push(
-      scene.add.image(640, 560, W4.w5Bridge1).setOrigin(0.5, 0.5).setAngle(90).setScale(1.15).setTint(0xb8f0e4).setDepth(DEPTH.floor + 2.2),
-    );
+    objects.push(scene.add.image(1024, 912, W4.w5Bridge1).setOrigin(0.5, 0.5).setAngle(90).setScale(1.3).setTint(0xb8f0e4).setDepth(DEPTH.floor + 2.2));
   }
 
-  // Central Sanctuary Island: Glowing Sigil + Sacred World-Tree + Rune Altar + North Mossy Arch
+  // Landmark 1 (Center Island): Colossal Sacred World-Tree + Rune Altar + Glowing Seal
   if (scene.textures.exists('genshin_healing_seal') && scene.anims.exists('genshin_healing_seal')) {
-    const seal = scene.add
-      .sprite(640, 442, 'genshin_healing_seal')
-      .setDisplaySize(176, 176)
-      .setTint(0x2dd4bf)
-      .setAlpha(0.76)
-      .setBlendMode(Phaser.BlendModes.ADD)
-      .setDepth(DEPTH.floor + 2.1);
+    const seal = scene.add.sprite(1024, 688, 'genshin_healing_seal').setDisplaySize(210, 210).setTint(0x2dd4bf).setAlpha(0.76).setBlendMode(Phaser.BlendModes.ADD).setDepth(DEPTH.floor + 2.1);
     seal.play('genshin_healing_seal');
     objects.push(seal);
   }
-  addShadow(scene, 640, 448, 150, 38, objects);
-  placeReal(scene, 640, 454, W4.sacredWorldTree, undefined, 1.55, objects, 0xbffcf0, 0.35);
-  addScenicGlow(scene, 640, 390, 270, 0x2dd4bf, 0.3, 0.62, objects, glows);
-  placeReal(scene, 640, 472, CP, 'rune_altar', 1.15, objects, 0xa7f3d0, -0.05);
-  placeReal(scene, 640, 224, CS, 'arch_mossy', 1.3, objects, 0x99f6e4, 0.25);
+  addShadow(scene, 1024, 696, 170, 42, objects);
+  placeReal(scene, 1024, 704, W4.sacredWorldTree, undefined, 1.72, objects, 0xbffcf0, 0.35);
+  addScenicGlow(scene, 1024, 636, 310, 0x2dd4bf, 0.32, 0.64, objects, glows);
+  placeReal(scene, 1024, 732, CP, 'rune_altar', 1.25, objects, 0xa7f3d0, -0.05);
+  placeReal(scene, 1024, 336, CS, 'arch_mossy', 1.4, objects, 0x99f6e4, 0.25);
 
-  // Ancient ruins & statues flanking the sanctuary (strictly off paths & bridge mouths!)
+  // Landmark 2 (NW Terrace) & Landmark 3 (NE Terrace): Ancient Forest Ruins & Arcane Well
   for (const [rx, ry, fr] of [
-    [536, 398, 'pillar_intact'], [744, 398, 'pillar_intact'],
-    [320, 286, 'goddess_statue'], [960, 286, 'ruined_well'],
-    [432, 650, 'rune_stone'], [848, 650, 'rune_stone'],
+    [352, 232, 'goddess_statue'], [268, 256, 'pillar_intact'], [436, 256, 'pillar_ruined'],
+    [1664, 240, 'ruined_well'], [1580, 256, 'pillar_intact'], [1748, 256, 'pillar_ruined'],
+    [872, 640, 'pillar_intact'], [1176, 640, 'pillar_intact'],
+    [710, 1020, 'rune_stone'], [1338, 1020, 'rune_stone'],
   ] as const) {
-    addShadow(scene, rx, ry - 4, 38, 12, objects);
-    placeReal(scene, rx, ry, CP, fr, 1.22, objects, 0xbde8e4, 0.2);
+    addShadow(scene, rx, ry - 4, 40, 14, objects);
+    placeReal(scene, rx, ry, CP, fr, 1.25, objects, 0xbde8e4, 0.2);
   }
 
-  // Glowing Aether Crystal Spires & Giant Bioluminescent Mushrooms on scenic clearings
+  // Glowing Aether Crystal Spires & Giant Bioluminescent Mushrooms
   for (const [cx, cy, sc, tint] of [
-    [256, 344, 1.2, 0x5eead4], [1024, 344, 1.2, 0xc4b5fd],
-    [480, 220, 1.05, 0x67e8f9], [800, 220, 1.05, 0xa78bfa],
+    [352, 480, 1.25, 0x5eead4], [1696, 480, 1.25, 0xc4b5fd],
+    [780, 320, 1.15, 0x67e8f9], [1268, 320, 1.15, 0xa78bfa],
   ] as const) {
     placeReal(scene, cx, cy, W4.aetherCrystal, undefined, sc, objects, 0xffffff, 0.25);
-    addScenicGlow(scene, cx, cy - 32, 145, tint, 0.26, 0.58, objects, glows);
+    addScenicGlow(scene, cx, cy - 34, 165, tint, 0.26, 0.58, objects, glows);
   }
   for (const [mx, my, sc, tint, glowCol] of [
-    [224, 576, 1.1, 0xd8b4fe, 0xc084fc],
-    [1056, 576, 1.12, 0xffffff, 0x5eead4],
+    [340, 960, 1.22, 0xd8b4fe, 0xc084fc],
+    [1708, 960, 1.24, 0xffffff, 0x5eead4],
+    [600, 310, 1.05, 0xffffff, 0x5eead4],
+    [1448, 310, 1.08, 0xd8b4fe, 0xc084fc],
   ] as const) {
     placeReal(scene, mx, my, SCENIC_ART.shroomGlow, undefined, sc, objects, tint, 0.28);
-    addScenicGlow(scene, mx, my - 34, 118, glowCol, 0.26, 0.54, objects, glows);
+    addScenicGlow(scene, mx, my - 38, 130, glowCol, 0.26, 0.56, objects, glows);
   }
 
-  // Dense organic enchanted forest ring strictly clear of portals, roads, ruins & bridges
   scatterCozyFoliage(
     scene,
     grid,
     LUMINARA_THEME,
     [
-      [portals.west.x * 32 + 16, portals.west.y * 32 + 16, 110],
-      [portals.east.x * 32 + 16, portals.east.y * 32 + 16, 110],
-      [640, 440, 175],
-      [640, 224, 90],
-      [256, 344, 80],
-      [1024, 344, 80],
-      [224, 576, 80],
-      [1056, 576, 80],
+      [portals.west.x * 32 + 16, portals.west.y * 32 + 16, 130],
+      [portals.east.x * 32 + 16, portals.east.y * 32 + 16, 130],
+      [1024, 688, 220],
+      [352, 240, 170],
+      [1664, 240, 170],
+      [1024, 336, 100],
+      [340, 960, 100],
+      [1708, 960, 100],
     ],
     404,
     objects,
   );
 
-  // Real animated Wave1 fireflies & drifting mist wisps
   if (scene.textures.exists('w1_env_fireflies') && scene.anims.exists('w1_env_fireflies')) {
-    for (const [fx, fy] of [[280, 380], [640, 360], [1000, 380], [360, 620], [920, 620]]) {
-      const ff = scene.add
-        .sprite(fx, fy, 'w1_env_fireflies')
-        .setScale(1.8)
-        .setAlpha(0.78)
-        .setBlendMode(Phaser.BlendModes.ADD)
-        .setDepth(DEPTH.vfx + 2);
+    for (const [fx, fy] of [[420, 560], [1024, 540], [1620, 560], [560, 960], [1480, 960]]) {
+      const ff = scene.add.sprite(fx, fy, 'w1_env_fireflies').setScale(2.0).setAlpha(0.8).setBlendMode(Phaser.BlendModes.ADD).setDepth(DEPTH.vfx + 2);
       ff.play('w1_env_fireflies');
       objects.push(ff);
     }
   }
-  if (scene.textures.exists('w1_wx_fog') && scene.anims.exists('w1_wx_fog')) {
-    for (const fx of [320, 960]) {
-      const fg = scene.add
-        .sprite(fx, 690, 'w1_wx_fog')
-        .setDisplaySize(520, 120)
-        .setTint(0x99f6e4)
-        .setAlpha(0.28)
-        .setBlendMode(Phaser.BlendModes.ADD)
-        .setDepth(DEPTH.vfx + 1);
-      fg.play('w1_wx_fog');
-      objects.push(fg);
-    }
-  }
-  addSoftSunbeams(scene, [[420, 220], [640, 260], [860, 220]], 0x99f6e4, objects);
+  addSoftSunbeams(scene, [[520, 280], [1024, 340], [1520, 280]], 0x99f6e4, objects);
   return { objects, glowObjects: glows };
 }
 
@@ -211,10 +181,7 @@ const AETHERFALL_THEME: ScenicTilemapTheme = {
   skyBotHex: '#e0f2fe',
 };
 
-/**
- * 06. AETHERFALL — Real tilemap 2.5D floating sky-cliff islands, Tiny Swords Sky Citadel,
- * stone skybridges, twin seamless waterfalls, drifting clouds & sunlit crystal shrines.
- */
+/** 06. AETHERFALL (64x40) — Grand Floating Sky Citadel, Twin Skybridges, Satellite Crystal Shrines & Twin Waterfalls */
 export function renderAetherfall(scene: Phaser.Scene): ScenicRenderResult {
   const objects: Phaser.GameObjects.GameObject[] = [];
   const glows: Phaser.GameObjects.GameObject[] = [];
@@ -223,102 +190,74 @@ export function renderAetherfall(scene: Phaser.Scene): ScenicRenderResult {
 
   renderScenicTilemap(scene, grid, AETHERFALL_THEME, objects);
 
-  // Real arched stone skybridges spanning West & East gaps between satellite islands and central citadel
-  for (const bx of [304, 976]) {
-    objects.push(
-      scene.add.image(bx, 448, W4.w5Bridge1).setOrigin(0.5, 0.5).setScale(1.18).setTint(0xe2e8f0).setDepth(DEPTH.floor + 2.2),
-    );
+  // Twin Arched Stone Skybridges spanning West & East gaps
+  for (const bx of [476, 1572]) {
+    objects.push(scene.add.image(bx, 672, W4.w5Bridge1).setOrigin(0.5, 0.5).setScale(1.36).setTint(0xe2e8f0).setDepth(DEPTH.floor + 2.2));
   }
 
   // Real pixel-art billowy cloud sea behind AND beneath the floating archipelago
   if (scene.textures.exists(SCENIC_ART.cloud)) {
-    for (let i = 0; i < 10; i += 1) {
-      const isFar = i < 4;
-      const cy = isFar ? 84 + i * 64 : 676 + ((i - 4) * 24) % 92;
+    for (let i = 0; i < 14; i += 1) {
+      const isFar = i < 6;
+      const cy = isFar ? 96 + i * 74 : 1040 + ((i - 6) * 30) % 140;
       const cx = Math.floor(scenicHash(i, 7, 41) * SCENIC_W);
       const cloud = scene.add
         .image(cx, cy, SCENIC_ART.cloud)
-        .setScale(isFar ? 1.05 : 1.48)
-        .setAlpha(isFar ? 0.56 : 0.92)
+        .setScale(isFar ? 1.25 : 1.78)
+        .setAlpha(isFar ? 0.52 : 0.92)
         .setDepth(isFar ? DEPTH.floor - 1 : DEPTH.vfx + 1.5);
-      scene.tweens.add({
-        targets: cloud,
-        x: cx + (i % 2 === 0 ? 95 : -95),
-        duration: 12000 + i * 1600,
-        yoyo: true,
-        repeat: -1,
-        ease: 'Sine.InOut',
-      });
+      scene.tweens.add({ targets: cloud, x: cx + (i % 2 === 0 ? 110 : -110), duration: 13000 + i * 1600, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
       objects.push(cloud);
     }
   }
 
-  // Twin animated sky waterfalls using real Wave1 river surface & splash VFX + pixel cloud mist
-  for (const wx of [560, 720]) {
+  // Twin animated sky waterfalls plunging from the crystal spring into the cloud sea
+  for (const wx of [900, 1148]) {
     if (scene.textures.exists('w1_env_river') && scene.anims.exists('w1_env_river')) {
-      for (let wy = 556; wy <= 724; wy += 42) {
-        const stream = scene.add
-          .sprite(wx, wy, 'w1_env_river')
-          .setAngle(90)
-          .setScale(1.15, 1.35)
-          .setTint(0x7dd3fc)
-          .setAlpha(0.88)
-          .setDepth(DEPTH.floor + 1.8);
+      for (let wy = 860; wy <= 1140; wy += 44) {
+        const stream = scene.add.sprite(wx, wy, 'w1_env_river').setAngle(90).setScale(1.3, 1.5).setTint(0x7dd3fc).setAlpha(0.88).setDepth(DEPTH.floor + 1.8);
         stream.play({ key: 'w1_env_river', startFrame: Math.floor(wy / 20) % 8 });
         objects.push(stream);
       }
     }
     if (scene.textures.exists(SCENIC_ART.cloud)) {
-      for (const [my, sc, a] of [[540, 0.58, 0.9], [748, 1.25, 0.98]] as const) {
-        objects.push(
-          scene.add.image(wx, my, SCENIC_ART.cloud).setScale(sc).setAlpha(a).setDepth(DEPTH.vfx + 1.8),
-        );
+      for (const [my, sc, a] of [[846, 0.72, 0.9], [1166, 1.55, 0.98]] as const) {
+        objects.push(scene.add.image(wx, my, SCENIC_ART.cloud).setScale(sc).setAlpha(a).setDepth(DEPTH.vfx + 1.8));
       }
     }
     if (scene.textures.exists('vfx_water_splash') && scene.anims.exists('vfx_water_splash')) {
-      const sp = scene.add
-        .sprite(wx, 550, 'vfx_water_splash')
-        .setScale(0.92)
-        .setAlpha(0.72)
-        .setBlendMode(Phaser.BlendModes.ADD)
-        .setDepth(DEPTH.vfx + 2);
+      const sp = scene.add.sprite(wx, 858, 'vfx_water_splash').setScale(1.05).setAlpha(0.75).setBlendMode(Phaser.BlendModes.ADD).setDepth(DEPTH.vfx + 2);
       sp.play({ key: 'vfx_water_splash', repeat: -1 });
       objects.push(sp);
     }
   }
 
-  // Real Sky Citadel Architecture (Tiny Swords Castle, Monastery, Barracks, Towers & Villas)
-  addShadow(scene, 640, 326, 210, 40, objects);
-  placeReal(scene, 640, 336, W4.blueCastle, undefined, 0.9, objects, 0xffffff, 0.3);
-  placeReal(scene, 476, 344, W4.blueMonastery, undefined, 0.7, objects, 0xffffff, 0.25);
-  placeReal(scene, 804, 344, W4.blueBarracks, undefined, 0.72, objects, 0xffffff, 0.25);
-  placeReal(scene, 540, 366, W4.blueTower, undefined, 0.54, objects, 0xffffff, 0.28);
-  placeReal(scene, 740, 366, W4.blueTower, undefined, 0.54, objects, 0xffffff, 0.28);
-  placeReal(scene, 444, 488, W4.blueHouse1, undefined, 0.66, objects, 0xffffff, 0.26);
-  placeReal(scene, 836, 488, W4.blueHouse2, undefined, 0.66, objects, 0xffffff, 0.26);
+  // Grand Sky Citadel Architecture (Tiny Swords Castle, Monastery, Barracks, Towers & Villas)
+  addShadow(scene, 1024, 496, 240, 44, objects);
+  placeReal(scene, 1024, 512, W4.blueCastle, undefined, 1.05, objects, 0xffffff, 0.3);
+  placeReal(scene, 800, 520, W4.blueMonastery, undefined, 0.84, objects, 0xffffff, 0.25);
+  placeReal(scene, 1248, 520, W4.blueBarracks, undefined, 0.86, objects, 0xffffff, 0.25);
+  placeReal(scene, 892, 548, W4.blueTower, undefined, 0.64, objects, 0xffffff, 0.28);
+  placeReal(scene, 1156, 548, W4.blueTower, undefined, 0.64, objects, 0xffffff, 0.28);
+  placeReal(scene, 780, 756, W4.blueHouse1, undefined, 0.78, objects, 0xffffff, 0.26);
+  placeReal(scene, 1268, 756, W4.blueHouse2, undefined, 0.78, objects, 0xffffff, 0.26);
 
   // Courtyard Fountain, Magic Sigil & Street Lamps
-  placeReal(scene, 640, 438, H, 'fountain', 1.12, objects, 0xffffff, 0.2);
+  placeReal(scene, 1024, 656, H, 'fountain', 1.24, objects, 0xffffff, 0.2);
   if (scene.textures.exists('genshin_sigil_2') && scene.anims.exists('genshin_sigil_2')) {
-    const sigil = scene.add
-      .sprite(640, 426, 'genshin_sigil_2')
-      .setDisplaySize(156, 156)
-      .setTint(0x38bdf8)
-      .setAlpha(0.66)
-      .setBlendMode(Phaser.BlendModes.ADD)
-      .setDepth(DEPTH.floor + 2.1);
+    const sigil = scene.add.sprite(1024, 642, 'genshin_sigil_2').setDisplaySize(180, 180).setTint(0x38bdf8).setAlpha(0.68).setBlendMode(Phaser.BlendModes.ADD).setDepth(DEPTH.floor + 2.1);
     sigil.play('genshin_sigil_2');
     objects.push(sigil);
   }
-  for (const [lx, ly] of [[566, 444], [714, 444], [442, 478], [838, 478]]) {
-    placeReal(scene, lx, ly, H, 'street_lamp', 1.0, objects, 0xffffff, 0.22);
-    addScenicGlow(scene, lx, ly - 58, 90, 0xfef08a, 0.14, 0.54, objects, glows);
+  for (const [lx, ly] of [[936, 668], [1112, 668], [740, 720], [1308, 720]]) {
+    placeReal(scene, lx, ly, H, 'street_lamp', 1.08, objects, 0xffffff, 0.22);
+    addScenicGlow(scene, lx, ly - 62, 100, 0xfef08a, 0.16, 0.56, objects, glows);
   }
 
-  // Satellite Island Crystal Sanctuaries placed north of bridge-to-portal paths
-  for (const [cx, cy] of [[126, 404], [1154, 404]]) {
-    placeReal(scene, cx, cy, W4.aetherCrystal, undefined, 1.22, objects, 0xffffff, 0.3);
-    addScenicGlow(scene, cx, cy - 34, 150, 0x38bdf8, 0.26, 0.58, objects, glows);
+  // Satellite Island Crystal Sanctuaries
+  for (const [cx, cy] of [[248, 592], [1800, 592]]) {
+    placeReal(scene, cx, cy, W4.aetherCrystal, undefined, 1.38, objects, 0xffffff, 0.3);
+    addScenicGlow(scene, cx, cy - 38, 175, 0x38bdf8, 0.28, 0.62, objects, glows);
   }
 
   scatterCozyFoliage(
@@ -328,16 +267,16 @@ export function renderAetherfall(scene: Phaser.Scene): ScenicRenderResult {
     [
       [portals.west.x * 32 + 16, portals.west.y * 32 + 16, 120],
       [portals.east.x * 32 + 16, portals.east.y * 32 + 16, 120],
-      [640, 380, 275],
-      [126, 404, 80],
-      [1154, 404, 80],
+      [1024, 590, 320],
+      [248, 592, 90],
+      [1800, 592, 90],
     ],
     505,
     objects,
   );
 
-  addScenicGlow(scene, 640, 260, 220, 0xfef08a, 0.16, 0.42, objects, glows);
-  addSoftSunbeams(scene, [[320, 180], [640, 150], [960, 180]], 0xfef9c3, objects);
-  spawnSoaringBirds(scene, 6, objects);
+  addScenicGlow(scene, 1024, 410, 250, 0xfef08a, 0.16, 0.42, objects, glows);
+  addSoftSunbeams(scene, [[520, 240], [1024, 200], [1520, 240]], 0xfef9c3, objects);
+  spawnSoaringBirds(scene, 7, objects);
   return { objects, glowObjects: glows };
 }

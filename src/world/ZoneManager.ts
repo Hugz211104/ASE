@@ -35,7 +35,7 @@ import { WorldManager } from './WorldManager';
 import { generateWorldMap, type WorldMapData } from './WorldMapGenerator';
 import { renderWorld, type RenderedWorld } from './WorldRenderer';
 import { updateHavenfallLighting } from './HavenfallRenderer';
-import { getScenicPlayableMeta } from './ScenicPlayableMaps';
+import { getScenicPlayableMeta } from './ScenicPlayableMaps'; import { spawnScenicLivingContent } from './ScenicLivingEvents';
 import { FieldEventsManager } from './WorldShrines';
 import { SecretDiscoveryManager } from './SecretDiscoveryManager';
 
@@ -304,7 +304,7 @@ export class ZoneManager {
         },
       );
       const scMeta = getScenicPlayableMeta(this.floor); if (scMeta) {
-        biomeName = scMeta.titleVi; const wp = scMeta.westPortal; const ep = scMeta.eastPortal; const sp = spawnKey === 'north' ? ep : wp; spawnX = (sp.x + (spawnKey === 'north' ? -1.8 : 1.8)) * TILE_SIZE; spawnY = (sp.y + 0.5) * TILE_SIZE; this.interactables.push(new WorldPortal(this.scene, wp.x, wp.y, scMeta.prev.label, scMeta.prev.tint, () => { AudioManager.playPortalEnter(); this.loadZone(scMeta.prev.zone, scMeta.prev.floor, scMeta.prev.spawnKey, true, undefined, 'overworld'); }, false, true), new WorldPortal(this.scene, ep.x, ep.y, scMeta.next.label, scMeta.next.tint, () => { AudioManager.playPortalEnter(); this.loadZone(scMeta.next.zone, scMeta.next.floor, scMeta.next.spawnKey, true, undefined, 'overworld'); }, false, true));
+        biomeName = scMeta.titleVi; const wp = scMeta.westPortal; const ep = scMeta.eastPortal; const sp = spawnKey === 'north' ? ep : wp; spawnX = (sp.x + (spawnKey === 'north' ? -1.8 : 1.8)) * TILE_SIZE; spawnY = (sp.y + 0.5) * TILE_SIZE; this.interactables.push(new WorldPortal(this.scene, wp.x, wp.y, scMeta.prev.label, scMeta.prev.tint, () => { AudioManager.playPortalEnter(); this.loadZone(scMeta.prev.zone, scMeta.prev.floor, scMeta.prev.spawnKey, true, undefined, 'overworld'); }, false, true), new WorldPortal(this.scene, ep.x, ep.y, scMeta.next.label, scMeta.next.tint, () => { AudioManager.playPortalEnter(); this.loadZone(scMeta.next.zone, scMeta.next.floor, scMeta.next.spawnKey, true, undefined, 'overworld'); }, false, true), ...spawnScenicLivingContent(this.scene, scMeta.id));
       } else if (isOverworldZone(this.zone, this.floor, this.activeLayer)) {
         biomeName = getOverworldZoneTitle('FIELD', this.floor);
         this.fieldEvents = new FieldEventsManager(this.scene, this.floor, (gob) => { this.totalKills += 1; this.callbacks?.onGoblinKilled?.(gob); }, this.map.shrineSpots, this.map.solidGrid, this.map.pathCoords);

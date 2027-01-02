@@ -107,18 +107,22 @@ function inTileRect(x: number, y: number, x1: number, y1: number, x2: number, y2
 }
 
 function isBuildingFootprint(id: ScenicPlayableId, x: number, y: number): boolean {
-  if (id === 'sakura_valley') return inTileRect(x, y, 18, 3, 21, 5);
-  if (id === 'frostveil_highlands') return inTileRect(x, y, 11, 5, 14, 7);
+  if (id === 'sakura_valley') {
+    return inTileRect(x, y, 30, 5, 33, 8) || inTileRect(x, y, 48, 6, 51, 9) || inTileRect(x, y, 54, 6, 57, 9);
+  }
+  if (id === 'frostveil_highlands') {
+    return inTileRect(x, y, 13, 9, 17, 12) || inTileRect(x, y, 47, 9, 50, 12);
+  }
   if (id === 'goldenwind_plains') {
-    return inTileRect(x, y, 12, 5, 14, 6) || inTileRect(x, y, 26, 5, 31, 6);
+    return inTileRect(x, y, 14, 7, 17, 10) || inTileRect(x, y, 42, 7, 52, 10);
   }
   if (id === 'aetherfall') {
     return (
-      inTileRect(x, y, 17, 7, 22, 9) ||
-      inTileRect(x, y, 13, 8, 16, 10) ||
-      inTileRect(x, y, 23, 8, 26, 10) ||
-      inTileRect(x, y, 13, 14, 14, 15) ||
-      inTileRect(x, y, 25, 14, 26, 15)
+      inTileRect(x, y, 29, 12, 34, 15) ||
+      inTileRect(x, y, 23, 13, 27, 16) ||
+      inTileRect(x, y, 36, 13, 40, 16) ||
+      inTileRect(x, y, 23, 21, 25, 23) ||
+      inTileRect(x, y, 38, 21, 40, 23)
     );
   }
   return false;

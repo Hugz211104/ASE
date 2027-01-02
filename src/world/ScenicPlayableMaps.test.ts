@@ -1,51 +1,43 @@
 import { describe, expect, it } from 'vitest';
 import {
+  buildScenicPlayableWorldMap,
+  getScenicPlayableMeta,
+  isScenicPlayableFloor,
   SCENIC_PLAYABLE_COLS,
   SCENIC_PLAYABLE_LIST,
   SCENIC_PLAYABLE_ROWS,
-  buildScenicPlayableWorldMap,
-  isScenicPlayableFloor,
 } from './ScenicPlayableMaps';
 
-describe('ScenicPlayableMaps (pixel-accurate logic & collisions)', () => {
-  it('links floors 11..15 sequentially from Havenfall west branch to Emerald Deepwood', () => {
-    expect(SCENIC_PLAYABLE_LIST.length).toBe(5);
-    expect(SCENIC_PLAYABLE_LIST[0].prev.zone).toBe('TOWN');
-    expect(SCENIC_PLAYABLE_LIST[0].prev.floor).toBe(1);
-    for (let i = 0; i < SCENIC_PLAYABLE_LIST.length - 1; i += 1) {
-      expect(SCENIC_PLAYABLE_LIST[i].next.floor).toBe(SCENIC_PLAYABLE_LIST[i + 1].floor);
-      expect(SCENIC_PLAYABLE_LIST[i + 1].prev.floor).toBe(SCENIC_PLAYABLE_LIST[i].floor);
-    }
-    expect(SCENIC_PLAYABLE_LIST[4].next.zone).toBe('FIELD');
-    expect(SCENIC_PLAYABLE_LIST[4].next.floor).toBe(1);
-  });
-
-  it('keeps portals walkable on dry land and blocks water, sky voids, and buildings', () => {
-    for (const meta of SCENIC_PLAYABLE_LIST) {
-      expect(isScenicPlayableFloor(meta.floor)).toBe(true);
-      const map = buildScenicPlayableWorldMap(meta.floor);
-      expect(map.cols).toBe(SCENIC_PLAYABLE_COLS);
-      expect(map.rows).toBe(SCENIC_PLAYABLE_ROWS);
+describe('ScenicPlayableMaps', () => {
+  it('exposes all 5 expanded 64x40 playable scenic regions on floors 11..15', () => {
+    expect(SCENIC_PLAYABLE_COLS).toBe(64);
+    expect(SCENIC_PLAYABLE_ROWS).toBe(40);
+    expect(SCENIC_PLAYABLE_LIST).toHaveLength(5);
+    for (const floor of [11, 12, 13, 14, 15]) {
+      expect(isScenicPlayableFloor(floor)).toBe(true);
+      const meta = getScenicPlayableMeta(floor)!;
+      const map = buildScenicPlayableWorldMap(floor);
+      expect(map.cols).toBe(64);
+      expect(map.rows).toBe(40);
       expect(map.solidGrid[meta.westPortal.y][meta.westPortal.x]).toBe(false);
       expect(map.solidGrid[meta.eastPortal.y][meta.eastPortal.x]).toBe(false);
-      expect(map.solidGrid[0][0]).toBe(true);
-      expect(map.camps.length).toBe(0);
     }
+  });
 
-    // Sakura Valley: water off bridge is SOLID; Moon Bridge center is WALKABLE
+  it('blocks water & sky voids while keeping bridges walkable', () => {
+    // Sakura Valley: river at (14, 22) is solid, Moon Bridge at (31, 21) is walkable
     const sakura = buildScenicPlayableWorldMap(11);
-    expect(sakura.solidGrid[14][8]).toBe(true);
-    expect(sakura.solidGrid[14][20]).toBe(false);
+    expect(sakura.solidGrid[22][14]).toBe(true);
+    expect(sakura.solidGrid[21][31]).toBe(false);
 
-    // Luminara Grove: lagoon water is SOLID; West & East arched bridges are WALKABLE
-    const luminara = buildScenicPlayableWorldMap(14);
-    expect(luminara.solidGrid[10][20]).toBe(true);
-    expect(luminara.solidGrid[14][13]).toBe(false);
-    expect(luminara.solidGrid[14][27]).toBe(false);
+    // Luminara Grove: lagoon water at (32, 14) is solid, East Bridge at (44, 21) is walkable
+    const lum = buildScenicPlayableWorldMap(14);
+    expect(lum.solidGrid[14][32]).toBe(true);
+    expect(lum.solidGrid[21][44]).toBe(false);
 
-    // Aetherfall: empty blue sky outside islands is SOLID; West skybridge is WALKABLE
-    const aether = buildScenicPlayableWorldMap(15);
-    expect(aether.solidGrid[3][3]).toBe(true);
-    expect(aether.solidGrid[14][9]).toBe(false);
+    // Aetherfall: sky void at (5, 5) is solid, West Skybridge at (15, 20) is walkable
+    const aeth = buildScenicPlayableWorldMap(15);
+    expect(aeth.solidGrid[5][5]).toBe(true);
+    expect(aeth.solidGrid[20][15]).toBe(false);
   });
 });

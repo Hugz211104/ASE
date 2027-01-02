@@ -19,8 +19,8 @@ export type ScenicCell =
   | 'bridge'
   | 'void';
 
-export const SCENIC_GRID_COLS = 40;
-export const SCENIC_GRID_ROWS = 25;
+export const SCENIC_GRID_COLS = 64;
+export const SCENIC_GRID_ROWS = 40;
 
 export function scenicHash(x: number, y: number, seed = 17): number {
   const n = Math.sin(x * 127.1 + y * 311.7 + seed * 74.7) * 43758.5453123;
@@ -56,7 +56,7 @@ function fillEllipse(
     for (let x = Math.floor(cx - rx - 2); x <= Math.ceil(cx + rx + 2); x += 1) {
       const dx = (x - cx) / rx;
       const dy = (y - cy) / ry;
-      const w = Math.sin(x * 0.65 + y * 0.55) * wobble;
+      const w = Math.sin(x * 0.55 + y * 0.48) * wobble;
       if (dx * dx + dy * dy + w <= 1) setCell(g, x, y, c);
     }
   }
@@ -84,6 +84,13 @@ function fillPlateauWithCliff(
   }
 }
 
+function carveStairs(g: ScenicCell[][], x1: number, y1: number, rows = 2): void {
+  for (let dy = 0; dy < rows; dy += 1) {
+    setCell(g, x1, y1 + dy, 'stairs');
+    setCell(g, x1 + 1, y1 + dy, 'stairs');
+  }
+}
+
 function sprinkleFlowers(g: ScenicCell[][], seed: number, chance = 0.24): void {
   for (let y = 1; y < SCENIC_GRID_ROWS - 1; y += 1) {
     for (let x = 1; x < SCENIC_GRID_COLS - 1; x += 1) {
@@ -95,101 +102,116 @@ function sprinkleFlowers(g: ScenicCell[][], seed: number, chance = 0.24): void {
 }
 
 /**
- * Handcrafted 40x25 cozy RPG tilemap layouts for all 5 scenic regions.
- * Single source of truth for BOTH rendering and collision/minimap.
+ * Handcrafted 64x40 (2048x1280px) multi-landmark RPG tilemap layouts for all 5 scenic regions.
+ * Single source of truth for rendering, collision, minimap, NPCs, puzzles, and treasure chests.
  */
 export function buildScenicGrid(id: ScenicRegionKey): ScenicCell[][] {
   if (id === 'sakura_valley') {
     const g = makeGrid('grass');
-    // Raised 2.5D shrine terrace in north-center (for Pagoda & Torii)
-    fillPlateauWithCliff(g, 14, 2, 25, 7, 2);
-    // Mossy stone stairs climbing up to the shrine terrace
-    for (let y = 8; y <= 9; y += 1) {
-      setCell(g, 19, y, 'stairs');
-      setCell(g, 20, y, 'stairs');
-    }
-    // Winding koi stream flowing west -> east through middle
+    // 1. North-Center Pagoda Shrine Terrace (2.5D cliff + stairs)
+    fillPlateauWithCliff(g, 24, 3, 39, 10, 2);
+    carveStairs(g, 31, 11, 2);
+    // 2. NW Ancient Goddess Temple Terrace (Secret Puzzle Landmark)
+    fillPlateauWithCliff(g, 5, 4, 16, 10, 2);
+    carveStairs(g, 10, 11, 2);
+    // 3. NE Riverside Tea Village Terrace (Cozy Cottages & Well)
+    fillPlateauWithCliff(g, 46, 4, 58, 11, 2);
+    carveStairs(g, 51, 12, 2);
+    // Winding Koi River flowing across mid-valley
     for (let x = 0; x < SCENIC_GRID_COLS; x += 1) {
-      const cy = Math.round(13.5 + Math.sin(x * 0.19) * 1.6);
+      const cy = Math.round(21 + Math.sin(x * 0.13) * 2.2);
       setCell(g, x, cy - 1, 'water');
       setCell(g, x, cy, 'water');
       setCell(g, x, cy + 1, 'water');
     }
-    // Main south-bank winding dirt & stepping-stone trail (West Portal y=18 -> East Portal y=18)
-    for (let x = 1; x < SCENIC_GRID_COLS - 1; x += 1) {
-      const py = Math.round(18 + Math.sin(x * 0.16) * 0.7);
+    // Main South-Bank East-West stone/dirt avenue linking West Portal -> Moon Bridge -> East Portal
+    for (let x = 2; x < SCENIC_GRID_COLS - 2; x += 1) {
+      const py = Math.round(29 + Math.sin(x * 0.11) * 0.9);
       setCell(g, x, py, 'dirt');
       setCell(g, x, py + 1, 'dirt');
     }
-    // North-south shrine road from south trail -> central bridge -> stairs -> pagoda
-    for (let y = 6; y <= 23; y += 1) {
-      for (const bx of [19, 20]) {
+    // North-Bank scenic promenade linking NW Temple <-> Center Pagoda <-> NE Tea Village
+    for (let x = 10; x <= 53; x += 1) {
+      setCell(g, x, 14, 'dirt');
+      setCell(g, x, 15, 'dirt');
+    }
+    // Central North-South Shrine Avenue crossing the Koi River via the Moon Bridge
+    for (let y = 9; y <= 35; y += 1) {
+      for (const bx of [31, 32]) {
         if (g[y][bx] === 'water') setCell(g, bx, y, 'bridge');
         else if (g[y][bx] !== 'stairs') setCell(g, bx, y, 'stone');
       }
     }
-    // Small scenic garden pond in SE meadow
-    fillEllipse(g, 31, 21, 3.2, 1.8, 'water', 0.1);
+    // Scenic Lotus Zen Pond in SE Blossom Garden
+    fillEllipse(g, 51, 34, 4.5, 2.5, 'water', 0.1);
     sprinkleFlowers(g, 11, 0.28);
     return g;
   }
 
   if (id === 'frostveil_highlands') {
     const g = makeGrid('grass');
-    // Raised 2.5D snowy cliff ridge across north & NW cabin terrace
-    fillPlateauWithCliff(g, 2, 1, 37, 4, 2);
-    fillPlateauWithCliff(g, 8, 5, 17, 8, 2);
-    // Stairs down from cabin terrace to main snowy trail
-    for (let y = 9; y <= 10; y += 1) {
-      setCell(g, 12, y, 'stairs');
-      setCell(g, 13, y, 'stairs');
-    }
-    // Winding East-West snowy stone trail along north shore (West Portal y=11 -> East Portal y=11)
-    for (let x = 1; x < SCENIC_GRID_COLS - 1; x += 1) {
-      const py = Math.round(11 + Math.sin(x * 0.17) * 0.7);
+    // 1. High Alpine Snow Cliff Backdrop across far north
+    fillPlateauWithCliff(g, 2, 1, 61, 4, 2);
+    // 2. NW Cozy Log Cabin Terrace + Stairs
+    fillPlateauWithCliff(g, 9, 8, 22, 14, 2);
+    carveStairs(g, 15, 15, 2);
+    // 3. NE Frozen Watchtower & Ancient Shrine Terrace + Stairs
+    fillPlateauWithCliff(g, 42, 8, 55, 14, 2);
+    carveStairs(g, 48, 15, 2);
+    // Winding East-West snow-stone trade road (West Portal y=18 -> East Portal y=18)
+    for (let x = 2; x < SCENIC_GRID_COLS - 2; x += 1) {
+      const py = Math.round(18 + Math.sin(x * 0.12) * 0.9);
       setCell(g, x, py, 'dirt');
       setCell(g, x, py + 1, 'dirt');
     }
-    // Organic frozen mirror lake in lower center (clean, unbroken alpine ice)
-    fillEllipse(g, 20, 17.5, 9.5, 4.2, 'water', 0.12);
-    sprinkleFlowers(g, 22, 0.1);
+    // Expansive Frozen Mirror Lake in lower center
+    fillEllipse(g, 32, 28, 14, 6.2, 'water', 0.12);
+    // Scenic Southern Lakeside Trail looping cleanly around south shore
+    for (let x = 14; x <= 50; x += 1) {
+      setCell(g, x, 36, 'dirt');
+    }
+    for (let y = 19; y <= 36; y += 1) {
+      setCell(g, 14, y, 'dirt');
+      setCell(g, 50, y, 'dirt');
+    }
+    sprinkleFlowers(g, 22, 0.08);
     return g;
   }
 
   if (id === 'goldenwind_plains') {
     const g = makeGrid('grass');
-    // Raised 2.5D windmill hill in NW & rustic farm terrace in NE
-    fillPlateauWithCliff(g, 8, 3, 17, 7, 2);
-    fillPlateauWithCliff(g, 24, 3, 33, 7, 2);
-    for (let y = 8; y <= 9; y += 1) {
-      setCell(g, 13, y, 'stairs');
-      setCell(g, 14, y, 'stairs');
-      setCell(g, 27, y, 'stairs');
-      setCell(g, 28, y, 'stairs');
-    }
-    // Main East-West sunlit country dirt road (West Portal y=14 -> East Portal y=14)
-    for (let x = 1; x < SCENIC_GRID_COLS - 1; x += 1) {
-      const py = Math.round(14 + Math.sin(x * 0.15) * 0.8);
+    // 1. NW Windmill Hilltop Terrace
+    fillPlateauWithCliff(g, 9, 5, 22, 12, 2);
+    carveStairs(g, 15, 13, 2);
+    // 2. NE Harvest Farmstead Terrace (3 Farmhouses + Barn)
+    fillPlateauWithCliff(g, 39, 5, 55, 12, 2);
+    carveStairs(g, 46, 13, 2);
+    // 3. SW Scenic Overlook Shrine Hill
+    fillPlateauWithCliff(g, 6, 27, 17, 33, 2);
+    carveStairs(g, 11, 34, 2);
+    // Main East-West sunlit country dirt road (West Portal y=20 -> East Portal y=20)
+    for (let x = 2; x < SCENIC_GRID_COLS - 2; x += 1) {
+      const py = Math.round(20 + Math.sin(x * 0.11) * 1.0);
       setCell(g, x, py, 'dirt');
       setCell(g, x, py + 1, 'dirt');
     }
-    // Spur dirt paths up to windmill stairs & farmhouse stairs
-    for (let y = 10; y <= 14; y += 1) {
-      setCell(g, 13, y, 'dirt');
-      setCell(g, 14, y, 'dirt');
-      setCell(g, 27, y, 'dirt');
-      setCell(g, 28, y, 'dirt');
+    // Spur dirt roads linking Windmill & Farmstead stairs to main road
+    for (let y = 15; y <= 21; y += 1) {
+      setCell(g, 15, y, 'dirt');
+      setCell(g, 16, y, 'dirt');
+      setCell(g, 46, y, 'dirt');
+      setCell(g, 47, y, 'dirt');
     }
-    // Organic sunlit spring pond & winding brook in SE meadow
-    fillEllipse(g, 22, 19.5, 3.2, 2.0, 'water', 0.12);
-    for (let x = 23; x < SCENIC_GRID_COLS; x += 1) {
-      const cy = Math.round(19.5 + Math.sin(x * 0.32) * 1.3);
+    // Sunlit Spring Pond & Winding Brook across SE Meadow
+    fillEllipse(g, 36, 30, 4.5, 2.8, 'water', 0.12);
+    for (let x = 38; x < SCENIC_GRID_COLS; x += 1) {
+      const cy = Math.round(30 + Math.sin(x * 0.22) * 1.8);
       setCell(g, x, cy, 'water');
       setCell(g, x, cy + 1, 'water');
     }
-    // South spur road crossing the brook over a real bridge at x=29..30
-    for (let y = 15; y <= 23; y += 1) {
-      for (const bx of [29, 30]) {
+    // South spur road crossing the brook over a real wooden bridge at x=47..48
+    for (let y = 21; y <= 37; y += 1) {
+      for (const bx of [47, 48]) {
         if (g[y][bx] === 'water') setCell(g, bx, y, 'bridge');
         else setCell(g, bx, y, 'dirt');
       }
@@ -200,43 +222,45 @@ export function buildScenicGrid(id: ScenicRegionKey): ScenicCell[][] {
 
   if (id === 'luminara_grove') {
     const g = makeGrid('grass');
-    // Outer raised 2.5D mossy ancient forest terraces (NW & NE)
-    fillPlateauWithCliff(g, 2, 1, 12, 4, 2);
-    fillPlateauWithCliff(g, 27, 1, 37, 4, 2);
-    // Crescent bioluminescent lagoon wrapping around the central sanctuary island
-    fillEllipse(g, 20, 14, 11.5, 5.8, 'water', 0.12);
-    // Central sanctuary island (raised lush meadow)
-    fillEllipse(g, 20, 13.5, 5.8, 3.2, 'grass', 0.08);
-    // East-West mossy cobblestone path cleanly crossing West & East bridges
-    for (let x = 1; x < SCENIC_GRID_COLS - 1; x += 1) {
-      for (const py of [13, 14]) {
+    // 1. NW Ancient Ruin Terrace + Stairs
+    fillPlateauWithCliff(g, 4, 3, 18, 9, 2);
+    carveStairs(g, 10, 10, 2);
+    // 2. NE Arcane Crystal Glade Terrace + Stairs
+    fillPlateauWithCliff(g, 45, 3, 59, 9, 2);
+    carveStairs(g, 51, 10, 2);
+    // Expansive Bioluminescent Lagoon ringing the central sanctuary island
+    fillEllipse(g, 32, 22, 16, 8.8, 'water', 0.12);
+    // Central World-Tree Sanctuary Island
+    fillEllipse(g, 32, 21.5, 8.2, 4.8, 'grass', 0.08);
+    // Main East-West Mossy Stone Avenue crossing West & East bridges
+    for (let x = 2; x < SCENIC_GRID_COLS - 2; x += 1) {
+      for (const py of [21, 22]) {
         if (g[py][x] === 'water') setCell(g, x, py, 'bridge');
         else setCell(g, x, py, 'stone');
       }
     }
-    // South stone path crossing vertical South bridge up to World-Tree sanctuary
-    for (let y = 15; y <= 23; y += 1) {
-      for (const px of [19, 20]) {
+    // South Stone Avenue crossing vertical South bridge up to World-Tree
+    for (let y = 24; y <= 37; y += 1) {
+      for (const px of [31, 32]) {
         if (g[y][px] === 'water') setCell(g, px, y, 'bridge');
         else setCell(g, px, y, 'stone');
       }
     }
-    // Northern mossy arch plaza (stops cleanly at the arch, no dead-end tail!)
-    setCell(g, 19, 6, 'stone');
-    setCell(g, 20, 6, 'stone');
-    setCell(g, 19, 7, 'stone');
-    setCell(g, 20, 7, 'stone');
-    sprinkleFlowers(g, 44, 0.26);
+    // Northern mossy arch plaza on dry north bank
+    for (let y = 9; y <= 11; y += 1) {
+      setCell(g, 31, y, 'stone');
+      setCell(g, 32, y, 'stone');
+    }
+    sprinkleFlowers(g, 44, 0.25);
     return g;
   }
 
-  // AETHERFALL — Floating sky-cliff archipelago suspended above clouds
+  // AETHERFALL — Grand 64x40 Floating Sky-Cliff Citadel Archipelago
   const g = makeGrid('void');
-  // Main central floating island with sculpted 2.5D rocky cliff undersides
-  fillEllipse(g, 20, 12.5, 11.2, 6.2, 'grass', 0.07);
-  // Add rocky cliff band along southern underside of main island
-  for (let x = 9; x <= 31; x += 1) {
-    for (let y = 19; y >= 10; y -= 1) {
+  // Main Central Sky Citadel Island
+  fillEllipse(g, 32, 19, 17, 9.5, 'grass', 0.06);
+  for (let x = 14; x <= 50; x += 1) {
+    for (let y = 30; y >= 15; y -= 1) {
       if (g[y][x] === 'grass' && g[y + 1]?.[x] === 'void') {
         setCell(g, x, y + 1, 'cliff');
         setCell(g, x, y + 2, 'cliff');
@@ -244,17 +268,17 @@ export function buildScenicGrid(id: ScenicRegionKey): ScenicCell[][] {
       }
     }
   }
-  // White-slate citadel courtyard plaza inside main island
-  fillEllipse(g, 20, 12.5, 7.6, 3.8, 'stone', 0.04);
+  // White-slate royal plaza inside main island
+  fillEllipse(g, 32, 18.5, 11.5, 5.8, 'stone', 0.04);
   // Crystal spring basin at south edge feeding twin waterfalls
-  fillEllipse(g, 20, 16.5, 3.6, 1.3, 'water', 0.05);
+  fillEllipse(g, 32, 25.5, 5.2, 2.0, 'water', 0.05);
 
-  // West & East satellite floating islands
-  fillEllipse(g, 5, 14, 3.8, 2.6, 'grass', 0.06);
-  fillEllipse(g, 34, 14, 3.8, 2.6, 'grass', 0.06);
-  for (const [x1, x2] of [[1, 9], [30, 38]] as const) {
+  // West & East Satellite Islands (with cobblestone welcome paths!)
+  fillEllipse(g, 8, 21, 5.8, 4.2, 'grass', 0.06);
+  fillEllipse(g, 56, 21, 5.8, 4.2, 'grass', 0.06);
+  for (const [x1, x2] of [[2, 14], [50, 62]] as const) {
     for (let x = x1; x <= x2; x += 1) {
-      for (let y = 18; y >= 11; y -= 1) {
+      for (let y = 27; y >= 16; y -= 1) {
         if (g[y][x] === 'grass' && g[y + 1]?.[x] === 'void') {
           setCell(g, x, y + 1, 'cliff');
           setCell(g, x, y + 2, 'cliff');
@@ -263,11 +287,15 @@ export function buildScenicGrid(id: ScenicRegionKey): ScenicCell[][] {
       }
     }
   }
-  // Twin stone skybridges linking satellite islands -> central citadel
-  for (const [bx1, bx2] of [[8, 10], [29, 31]] as const) {
-    for (let x = bx1; x <= bx2; x += 1) {
-      setCell(g, x, 13, 'bridge');
-      setCell(g, x, 14, 'bridge');
+  // Twin Stone Skybridges + cobblestone approach paths to both portals
+  for (let x = 5; x <= 18; x += 1) {
+    for (const y of [20, 21]) {
+      setCell(g, x, y, g[y][x] === 'void' ? 'bridge' : 'stone');
+    }
+  }
+  for (let x = 46; x <= 59; x += 1) {
+    for (const y of [20, 21]) {
+      setCell(g, x, y, g[y][x] === 'void' ? 'bridge' : 'stone');
     }
   }
   sprinkleFlowers(g, 55, 0.22);
@@ -275,9 +303,9 @@ export function buildScenicGrid(id: ScenicRegionKey): ScenicCell[][] {
 }
 
 export function getScenicGridPortals(id: ScenicRegionKey): { west: TileCoord; east: TileCoord } {
-  if (id === 'sakura_valley') return { west: { x: 4, y: 18 }, east: { x: 35, y: 18 } };
-  if (id === 'frostveil_highlands') return { west: { x: 4, y: 11 }, east: { x: 35, y: 11 } };
-  if (id === 'goldenwind_plains') return { west: { x: 4, y: 14 }, east: { x: 35, y: 14 } };
-  if (id === 'luminara_grove') return { west: { x: 4, y: 14 }, east: { x: 35, y: 14 } };
-  return { west: { x: 5, y: 14 }, east: { x: 34, y: 14 } };
+  if (id === 'sakura_valley') return { west: { x: 5, y: 29 }, east: { x: 58, y: 29 } };
+  if (id === 'frostveil_highlands') return { west: { x: 5, y: 18 }, east: { x: 58, y: 18 } };
+  if (id === 'goldenwind_plains') return { west: { x: 5, y: 20 }, east: { x: 58, y: 20 } };
+  if (id === 'luminara_grove') return { west: { x: 5, y: 21 }, east: { x: 58, y: 21 } };
+  return { west: { x: 6, y: 21 }, east: { x: 57, y: 21 } };
 }
