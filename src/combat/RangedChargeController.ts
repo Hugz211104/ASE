@@ -1,5 +1,4 @@
 import Phaser from 'phaser';
-import { GENSHIN_VFX_KEYS } from '../assets/GenshinVfxManifest';
 import { AudioManager } from '../audio/AudioManager';
 import { DEPTH } from '../config/constants';
 import { ELEMENT_META } from '../config/elementConfig';
@@ -34,7 +33,7 @@ export class RangedChargeController {
   private currentTier: ChargeTier = 0;
 
   constructor(
-    private readonly scene: Phaser.Scene,
+    scene: Phaser.Scene,
     private readonly combat: CombatSystem,
     private readonly vfx: VfxManager,
   ) {
@@ -174,17 +173,7 @@ export class RangedChargeController {
       customColor: color,
     });
     if (tier >= 3) {
-      if (this.scene.textures.exists(GENSHIN_VFX_KEYS.speedRadial) && this.scene.anims.exists(GENSHIN_VFX_KEYS.speedRadial)) {
-        const sp = this.scene.add
-          .sprite(cx, cy, GENSHIN_VFX_KEYS.speedRadial)
-          .setScale(1.35)
-          .setTint(color)
-          .setAlpha(0.75)
-          .setDepth(DEPTH.vfx + 4)
-          .setBlendMode(Phaser.BlendModes.ADD);
-        sp.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => sp.destroy());
-        sp.play(GENSHIN_VFX_KEYS.speedRadial);
-      }
+      this.vfx.spawnShockwave(cx, cy, 3.2, color, 260, 12);
       AudioManager.playHeavySlam();
       this.vfx.shakeCamera(110, 0.005);
     } else {
