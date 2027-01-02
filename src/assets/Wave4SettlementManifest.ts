@@ -45,6 +45,9 @@ export const WAVE4_ASSET_KEYS = {
   w5Bridge3: 'w5_bridge_3',
   w5Torch: 'w5_torch',
   w5Candle: 'w5_candle',
+  guiPortraitFrame: 'gui_portrait_frame',
+  guiPanelGold: 'gui_panel_gold',
+  guiPanelCrimson: 'gui_panel_crimson',
 } as const;
 
 const WAVE4_IMAGES: ReadonlyArray<readonly [string, string]> = [
@@ -92,6 +95,9 @@ const WAVE4_IMAGES: ReadonlyArray<readonly [string, string]> = [
   [WAVE4_ASSET_KEYS.w5Bridge3, 'assets/wave5/w5_bridge_3.png'],
   [WAVE4_ASSET_KEYS.w5Torch, 'assets/wave5/pc_torch.png'],
   [WAVE4_ASSET_KEYS.w5Candle, 'assets/wave5/pc_candle.png'],
+  [WAVE4_ASSET_KEYS.guiPortraitFrame, 'assets/gui/portrait_frame.png'],
+  [WAVE4_ASSET_KEYS.guiPanelGold, 'assets/gui/panel_gold.png'],
+  [WAVE4_ASSET_KEYS.guiPanelCrimson, 'assets/gui/panel_crimson.png'],
 ];
 
 export function preloadWave4SettlementAssets(scene: Phaser.Scene): void {

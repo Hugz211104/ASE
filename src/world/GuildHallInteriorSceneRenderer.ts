@@ -1,5 +1,7 @@
 import Phaser from 'phaser';
+import { SCENIC_ATLAS } from '../assets/ScenicTilesetManifest';
 import { HAVENFALL_ATLAS_KEYS } from '../assets/Wave2HavenfallManifest';
+import { WAVE4_COMBAT_KEYS } from '../assets/Wave4CombatManifest';
 import { WAVE4_ASSET_KEYS } from '../assets/Wave4SettlementManifest';
 import { AudioManager } from '../audio/AudioManager';
 import { computeYDepth, DEPTH, TILE_SIZE } from '../config/constants';
@@ -14,7 +16,6 @@ import {
   GUILD_TAVERN_TABLES,
   SEVEN_APEX_BOUNTIES,
 } from './GuildHallInteriorData';
-import { ensureGuildHallTextures, GUILD_TEX } from './GuildHallTextures';
 import { ensureLampGlowTexture, LAMP_GLOW_KEY } from './HavenfallRenderer';
 
 const WORLD_W = GUILD_INTERIOR_COLS * TILE_SIZE;
@@ -90,40 +91,45 @@ const SEATED_TAVERN_NPCS: readonly SeatedNpcSpec[] = [
   {
     tx: 5.5, ty: 11.2, name: 'Thợ Săn Kaelen',
     texKey: HAVENFALL_ATLAS_KEYS.lnCaptain, animKey: 'ln_captain_idle',
-    line: '🍺 Kaelen: "Ta từng thấy đôi mắt lam của Lycaron trong sương mù... Nhanh đến mức chém hụt cả không khí!"',
+    line: 'Kaelen: "Ta từng thấy đôi mắt lam của Lycaron trong sương mù... Nhanh đến mức chém hụt cả không khí!"',
   },
   {
     tx: 10.5, ty: 11.2, name: 'Học Giả Selene',
     texKey: HAVENFALL_ATLAS_KEYS.lnBarmaid, animKey: 'ln_barmaid_idle',
-    line: '🍷 Selene: "Sáu cái tên kia trên sân khấu đều bị xóa khỏi tàng thư sau đêm Havenfall rơi xuống..."',
+    line: 'Selene: "Sáu cái tên kia trên sân khấu đều bị xóa khỏi tàng thư sau đêm Havenfall rơi xuống..."',
   },
   {
     tx: 5.5, ty: 15.2, name: 'Lão Garrick',
     texKey: HAVENFALL_ATLAS_KEYS.lnBlacksmith, animKey: 'ln_blacksmith_idle',
-    line: '🍺 Garrick: "Cạn ly đi người anh em! Nếu nhận nhiệm vụ của Aria thì nhớ kiểm tra vũ khí trước nhé."',
+    line: 'Garrick: "Cạn ly đi người anh em! Nếu nhận nhiệm vụ của Aria thì nhớ kiểm tra vũ khí trước nhé."',
   },
   {
     tx: 22.5, ty: 12.2, name: 'Lữ Khách Riven',
     texKey: HAVENFALL_ATLAS_KEYS.ansimuzNpc,
-    line: '🥂 Riven: "Nghe nói ngoài cổng Tây Havenfall có cả 6 vùng đất bí ẩn — ta vừa uống xong chén này sẽ đi!"',
+    line: 'Riven: "Nghe nói ngoài cổng Tây Havenfall có cả 6 vùng đất bí ẩn — ta vừa uống xong chén này sẽ đi!"',
   },
 ];
 
 /**
- * Renders the playable Adventurer's Guild Hall interior (32x22):
- * - Grand North Raised Bounty Stage displaying the 7 Mysterious Apex Species (Lycaron + 6 ???)
- * - West Quest Bulletin Board
- * - East Reception Counter with Lễ Tân Hội Aria
- * - 6 Tavern Drinking Tables with tankards, barrels, candles & seated adventurer NPCs
+ * Renders the playable Adventurer's Guild Hall interior (32x22) using 100% real pixel-art sprites:
+ * - Cainos Stone flagstones & Hyptosis Castle stone walls
+ * - Raised 2.5D Grand Bounty Stage with 7 real pixel-art portrait plaques (Lycaron boss sprite + 6 ???)
+ * - Real Wave 5 medieval hearth/fireplace, wooden tavern tables, candles, torches & Hyptosis benches/barrels
  */
 export function renderGuildHallInterior(scene: Phaser.Scene): {
   renderTexture: Phaser.GameObjects.RenderTexture;
   objects: Phaser.GameObjects.GameObject[];
 } {
-  ensureGuildHallTextures(scene);
   ensureLampGlowTexture(scene);
   const objects: Phaser.GameObjects.GameObject[] = [];
   const rt = scene.add.renderTexture(0, 0, WORLD_W, WORLD_H).setOrigin(0, 0).setDepth(DEPTH.floor);
+
+  const stoneKey = SCENIC_ATLAS.cainosStone;
+  const wallKey = SCENIC_ATLAS.cainosWall;
+  const H = HAVENFALL_ATLAS_KEYS.hyptosis;
+  const hasStone = scene.textures.exists(stoneKey);
+  const hasWall = scene.textures.exists(wallKey);
+  const hasHyp = scene.textures.exists(H);
 
   rt.beginDraw();
   for (let row = 0; row < GUILD_INTERIOR_ROWS; row += 1) {
@@ -131,31 +137,49 @@ export function renderGuildHallInterior(scene: Phaser.Scene): {
       const px = col * TILE_SIZE;
       const py = row * TILE_SIZE;
       const isBorder = row === 0 || col === 0 || col === GUILD_INTERIOR_COLS - 1 || row === GUILD_INTERIOR_ROWS - 1;
-      if (isBorder) rt.batchDrawFrame(GUILD_TEX.wallTop, undefined, px, py);
-      else if (row === 1 || row === 2) rt.batchDrawFrame(GUILD_TEX.wallFace, undefined, px, py);
-      else rt.batchDrawFrame((row * 17 + col * 31) % 7 < 2 ? GUILD_TEX.floorAlt : GUILD_TEX.floor, undefined, px, py);
+      if (isBorder && hasHyp) {
+        rt.batchDrawFrame(H, 'wall_top_dark', px, py);
+      } else if ((row === 1 || row === 2) && hasHyp) {
+        if (row === 1) rt.batchDrawFrame(H, 'wall_body_strip', px, py);
+      } else if (hasStone) {
+        const stFrame = `st_${(row * 7 + col * 13) % 8}`;
+        rt.batchDrawFrame(stoneKey, stFrame, px, py);
+      }
     }
   }
-  // Royal crimson-and-gold runner carpets leading from entrance -> Grand Bounty Stage & Wings
-  for (let r = 6; r < GUILD_INTERIOR_ROWS - 1; r += 1) {
-    rt.batchDrawFrame(GUILD_TEX.carpetV, undefined, 15 * TILE_SIZE, r * TILE_SIZE);
-    rt.batchDrawFrame(GUILD_TEX.carpetV, undefined, 16 * TILE_SIZE, r * TILE_SIZE);
+  // Royal crimson stone runner carpets (tinted real Cainos stone tiles)
+  if (hasStone) {
+    for (let r = 6; r < GUILD_INTERIOR_ROWS - 1; r += 1) {
+      rt.batchDrawFrame(stoneKey, 'st_0', 15 * TILE_SIZE, r * TILE_SIZE, 1, 0x991b1b);
+      rt.batchDrawFrame(stoneKey, 'st_1', 16 * TILE_SIZE, r * TILE_SIZE, 1, 0x991b1b);
+    }
+    for (let c = 4; c <= 27; c += 1) {
+      rt.batchDrawFrame(stoneKey, 'st_2', c * TILE_SIZE, 9 * TILE_SIZE, 1, 0x991b1b);
+    }
+    // Raised Grand Bounty Stage stone dais (x=10..21, y=3..5) with crisp stone texture
+    for (let r = 3; r <= 5; r += 1) {
+      for (let c = 10; c <= 21; c += 1) {
+        rt.batchDrawFrame(stoneKey, `st_${(r + c) % 8}`, c * TILE_SIZE, r * TILE_SIZE, 1, r === 4 ? 0xe7d3b0 : 0xcbb692);
+      }
+    }
   }
-  for (let c = 4; c <= 27; c += 1) {
-    rt.batchDrawFrame(GUILD_TEX.carpetH, undefined, c * TILE_SIZE, 9 * TILE_SIZE);
+  if (hasWall) {
+    for (let c = 10; c <= 21; c += 1) {
+      rt.batchDrawFrame(wallKey, 'wall_top_edge', c * TILE_SIZE, 3 * TILE_SIZE);
+      rt.batchDrawFrame(wallKey, 'wall_top_edge', c * TILE_SIZE, 6 * TILE_SIZE - 10);
+    }
   }
   rt.endDraw();
+  rt.setTint(0xd8ccb8);
 
-  const place = (tx: number, ty: number, key: string, bias = 0.05): Phaser.GameObjects.Image => {
-    const footY = Math.round((ty + 1) * TILE_SIZE);
-    const img = scene.add.image(Math.round((tx + 0.5) * TILE_SIZE), footY, key).setOrigin(0.5, 1).setDepth(computeYDepth(footY, WORLD_H, bias));
+  const addProp = (x: number, y: number, key: string, frame?: string, scale = 1, bias = 0.08): Phaser.GameObjects.Image | null => {
+    if (!scene.textures.exists(key)) return null;
+    const img = scene.add.image(Math.round(x), Math.round(y), key, frame).setOrigin(0.5, 1).setScale(scale).setDepth(computeYDepth(y, WORLD_H, bias));
     objects.push(img);
     return img;
   };
 
-  // 1. GRAND BOUNTY STAGE (North-Center raised platform x=10..21, y=3..5)
-  const stageBg = scene.add.rectangle(16 * TILE_SIZE, 4.5 * TILE_SIZE, 12 * TILE_SIZE, 3 * TILE_SIZE, 0x3b2316).setStrokeStyle(3, 0xd97706).setDepth(DEPTH.floor + 1.5);
-  const stageCarpet = scene.add.rectangle(16 * TILE_SIZE, 4.5 * TILE_SIZE, 11.2 * TILE_SIZE, 2.3 * TILE_SIZE, 0x7f1d1d, 0.92).setDepth(DEPTH.floor + 1.6);
+  // 1. GRAND BOUNTY STAGE (7 real pixel-art portrait plaques + Lycaron boss sprite)
   const stageTitle = scene.add
     .text(16 * TILE_SIZE, 2.55 * TILE_SIZE, '★ SÂN KHẤU TREO THƯỞNG — THẤT CHỦNG ĐẶC BIỆT ★', {
       fontFamily: UI_FONT, fontSize: '10px', fontStyle: 'bold', color: '#fde047',
@@ -164,77 +188,108 @@ export function renderGuildHallInterior(scene: Phaser.Scene): {
     .setResolution(2)
     .setOrigin(0.5)
     .setDepth(DEPTH.wall + 4);
-  objects.push(stageBg, stageCarpet, stageTitle);
+  objects.push(stageTitle);
 
-  // Mount 7 physical Bounty Posters across the Grand Stage (Lycaron highlighted in cyan + 6 mysterious ???)
   SEVEN_APEX_BOUNTIES.forEach((b, idx) => {
     const bx = Math.round((10.9 + idx * 1.7) * TILE_SIZE);
-    const by = Math.round(4.15 * TILE_SIZE);
-    const frame = scene.add
-      .rectangle(bx, by, 44, 52, b.known ? 0x0f2942 : 0x1e1b2e)
-      .setStrokeStyle(2, b.known ? 0x38bdf8 : 0xd97706)
-      .setDepth(DEPTH.floor + 2.2);
-    const glyph = scene.add
-      .text(bx, by - 6, b.known ? '🐺' : '?', {
-        fontFamily: UI_FONT, fontSize: b.known ? '15px' : '18px', fontStyle: 'bold', color: b.known ? '#7dd3fc' : '#94a3b8',
-      })
-      .setResolution(2)
-      .setOrigin(0.5)
-      .setDepth(DEPTH.floor + 2.3);
-    const nameLbl = scene.add
-      .text(bx, by + 16, b.name, {
-        fontFamily: UI_FONT, fontSize: '6px', fontStyle: 'bold', color: b.known ? '#7dd3fc' : '#fde68a', stroke: '#050811', strokeThickness: 2,
-      })
-      .setResolution(2)
-      .setOrigin(0.5)
-      .setDepth(DEPTH.floor + 2.3);
-    objects.push(frame, glyph, nameLbl);
+    const by = Math.round(4.35 * TILE_SIZE);
+    const frameKey = b.known ? WAVE4_ASSET_KEYS.guiPanelGold : WAVE4_ASSET_KEYS.guiPanelCrimson;
+    if (scene.textures.exists(frameKey)) {
+      const plaque = scene.add.image(bx, by, frameKey).setDisplaySize(48, 56).setDepth(DEPTH.floor + 2.2);
+      objects.push(plaque);
+    }
+    if (b.known && scene.textures.exists(WAVE4_COMBAT_KEYS.bossAlphaWolf)) {
+      const wolf = scene.add.image(bx, by - 5, WAVE4_COMBAT_KEYS.bossAlphaWolf).setDisplaySize(32, 32).setDepth(DEPTH.floor + 2.3);
+      objects.push(wolf);
+    } else {
+      const q = scene.add.text(bx, by - 6, '?', {
+        fontFamily: UI_FONT, fontSize: '16px', fontStyle: 'bold', color: '#fde68a', stroke: '#090d1a', strokeThickness: 2,
+      }).setResolution(2).setOrigin(0.5).setDepth(DEPTH.floor + 2.3);
+      objects.push(q);
+    }
+    const nameLbl = scene.add.text(bx, by + 18, b.name, {
+      fontFamily: UI_FONT, fontSize: '6px', fontStyle: 'bold', color: b.known ? '#7dd3fc' : '#fde68a', stroke: '#050811', strokeThickness: 2,
+    }).setResolution(2).setOrigin(0.5).setDepth(DEPTH.floor + 2.4);
+    objects.push(nameLbl);
   });
-  const stageGlow = scene.add.image(16 * TILE_SIZE, 4.4 * TILE_SIZE, LAMP_GLOW_KEY).setDisplaySize(420, 160).setTint(0xfbbf24).setAlpha(0.28).setBlendMode(Phaser.BlendModes.ADD).setDepth(DEPTH.vfx + 3);
-  objects.push(stageGlow);
+  objects.push(
+    scene.add.image(16 * TILE_SIZE, 4.4 * TILE_SIZE, LAMP_GLOW_KEY).setDisplaySize(420, 160).setTint(0xfbbf24).setAlpha(0.28).setBlendMode(Phaser.BlendModes.ADD).setDepth(DEPTH.vfx + 3),
+  );
 
-  // 2. West Quest Bulletin Board + Fireplace Hearth + Archive Bookshelves
-  place(4.0, 5.0, GUILD_TEX.questBoard, 0.1);
-  place(7.5, 2.9, GUILD_TEX.hearth, 0.05);
-  place(2.2, 2.9, GUILD_TEX.bookshelf, 0.05);
-  place(29.2, 2.9, GUILD_TEX.bookshelf, 0.05);
+  // 2. West Quest Board (real gilded UI panel sprite + banners + hearth fireplace)
+  if (scene.textures.exists(WAVE4_ASSET_KEYS.guiPanelGold)) {
+    const board = scene.add.image(4.5 * TILE_SIZE, 4.8 * TILE_SIZE, WAVE4_ASSET_KEYS.guiPanelGold).setDisplaySize(90, 56).setDepth(computeYDepth(5.4 * TILE_SIZE, WORLD_H, 0.1));
+    const boardLbl = scene.add.text(4.5 * TILE_SIZE, 4.75 * TILE_SIZE, 'BẢNG\nNHIỆM VỤ', {
+      fontFamily: UI_FONT, fontSize: '7px', fontStyle: 'bold', color: '#fef08a', align: 'center', stroke: '#090d1a', strokeThickness: 2,
+    }).setResolution(2).setOrigin(0.5).setDepth(computeYDepth(5.5 * TILE_SIZE, WORLD_H, 0.12));
+    objects.push(board, boardLbl);
+  }
+  addProp(7.6 * TILE_SIZE, 3.6 * TILE_SIZE, WAVE4_ASSET_KEYS.w5Furnace1, undefined, 1.35, 0.06);
+  addProp(7.6 * TILE_SIZE, 3.9 * TILE_SIZE, WAVE4_ASSET_KEYS.w5Bonfire1, undefined, 0.85, 0.1);
+  if (hasHyp) {
+    addProp(2.2 * TILE_SIZE, 3.8 * TILE_SIZE, H, 'crate_stack', 0.9, 0.06);
+    addProp(29.0 * TILE_SIZE, 3.8 * TILE_SIZE, H, 'crate_2stack', 0.95, 0.06);
+    addProp(9.5 * TILE_SIZE, 3.4 * TILE_SIZE, H, 'banner_red', 1.1, 0.06);
+    addProp(22.5 * TILE_SIZE, 3.4 * TILE_SIZE, H, 'banner_red', 1.1, 0.06);
+    addProp(2.8 * TILE_SIZE, 5.2 * TILE_SIZE, H, 'banner_blue', 1.0, 0.08);
+    addProp(6.2 * TILE_SIZE, 5.2 * TILE_SIZE, H, 'banner_blue', 1.0, 0.08);
+  }
 
-  // 3. East Reception Counter & Lễ Tân Hội Aria behind counter
-  place(26.0, 7.8, GUILD_TEX.counter, 0.12);
+  // 3. East Reception Counter (waist-high oak guild counters + candle + Lễ Tân Hội Aria clearly visible behind)
+  const A = HAVENFALL_ATLAS_KEYS.ansimuz;
+  const hasAnsimuz = scene.textures.exists(A);
+  if (hasHyp) {
+    addProp(25.3 * TILE_SIZE, 8.5 * TILE_SIZE, H, 'bench', 1.0, 0.14);
+    addProp(27.5 * TILE_SIZE, 8.5 * TILE_SIZE, H, 'bench', 1.0, 0.14);
+    addProp(29.2 * TILE_SIZE, 8.5 * TILE_SIZE, H, 'gold_bin', 1.0, 0.1);
+  }
+  addProp(25.3 * TILE_SIZE, 7.95 * TILE_SIZE, WAVE4_ASSET_KEYS.w5Candle, undefined, 0.9, 0.2);
+  addProp(27.5 * TILE_SIZE, 7.95 * TILE_SIZE, WAVE4_ASSET_KEYS.w5Candle, undefined, 0.9, 0.2);
   if (scene.textures.exists(HAVENFALL_ATLAS_KEYS.lnPriestess)) {
-    const aria = scene.add.sprite(26.5 * TILE_SIZE, 7.1 * TILE_SIZE, HAVENFALL_ATLAS_KEYS.lnPriestess).setOrigin(0.5, 1).setScale(1.18).setDepth(computeYDepth(7.1 * TILE_SIZE, WORLD_H));
+    const aria = scene.add.sprite(26.4 * TILE_SIZE, 7.75 * TILE_SIZE, HAVENFALL_ATLAS_KEYS.lnPriestess).setOrigin(0.5, 1).setScale(1.22).setDepth(computeYDepth(7.75 * TILE_SIZE, WORLD_H, 0.05));
     if (scene.anims.exists('ln_priestess_idle')) aria.play('ln_priestess_idle');
-    const ariaLbl = scene.add.text(26.5 * TILE_SIZE, 5.7 * TILE_SIZE, 'Lễ Tân Hội Aria', { fontFamily: UI_FONT, fontSize: '8px', fontStyle: 'bold', color: '#93c5fd', stroke: '#050811', strokeThickness: 2 }).setResolution(2).setOrigin(0.5).setDepth(DEPTH.popup - 1);
+    const ariaLbl = scene.add.text(26.4 * TILE_SIZE, 6.2 * TILE_SIZE, 'Lễ Tân Hội Aria', { fontFamily: UI_FONT, fontSize: '8px', fontStyle: 'bold', color: '#93c5fd', stroke: '#050811', strokeThickness: 2 }).setResolution(2).setOrigin(0.5).setDepth(DEPTH.popup - 1);
     objects.push(aria, ariaLbl);
   }
 
-  // 4. Six Tavern Drinking Tables with Benches, Ale Barrels & Candles
-  const H = HAVENFALL_ATLAS_KEYS.hyptosis;
+  // 4. Six Tavern Drinking Tables (low-profile wooden tables + candles + ale barrels so seated NPCs remain 100% visible)
   for (const tb of GUILD_TAVERN_TABLES) {
-    place(tb.x + 0.5, tb.y + 0.2, GUILD_TEX.table, 0.12);
-    place(tb.x + 0.5, tb.y - 0.85, GUILD_TEX.bench, 0.04);
-    place(tb.x + 0.5, tb.y + 1.1, GUILD_TEX.bench, 0.04);
-    if (scene.textures.exists(WAVE4_ASSET_KEYS.w5Candle)) {
-      const cImg = scene.add.image((tb.x + 1.0) * TILE_SIZE, (tb.y + 0.35) * TILE_SIZE, WAVE4_ASSET_KEYS.w5Candle).setScale(0.9).setDepth(computeYDepth((tb.y + 0.5) * TILE_SIZE, WORLD_H, 0.2));
-      objects.push(cImg);
+    const cx = (tb.x + 1.0) * TILE_SIZE;
+    const cy = (tb.y + 0.95) * TILE_SIZE;
+    if (hasHyp) {
+      const tbl = addProp(cx, cy, H, 'bench', 1.05, 0.12);
+      tbl?.setTint(0xe8c39e);
     }
-    const gl = scene.add.image((tb.x + 1.0) * TILE_SIZE, (tb.y + 0.3) * TILE_SIZE, LAMP_GLOW_KEY).setDisplaySize(96, 96).setTint(0xf59e0b).setAlpha(0.24).setBlendMode(Phaser.BlendModes.ADD).setDepth(DEPTH.vfx + 3);
-    objects.push(gl);
+    if (hasAnsimuz) {
+      addProp(cx - 26, cy - 4, A, 'wood_barrel', 1.45, 0.14);
+    }
+    addProp(cx + 4, (tb.y + 0.45) * TILE_SIZE, WAVE4_ASSET_KEYS.w5Candle, undefined, 0.9, 0.22);
+    objects.push(
+      scene.add.image(cx, (tb.y + 0.4) * TILE_SIZE, LAMP_GLOW_KEY).setDisplaySize(96, 96).setTint(0xf59e0b).setAlpha(0.24).setBlendMode(Phaser.BlendModes.ADD).setDepth(DEPTH.vfx + 3),
+    );
   }
-  if (scene.textures.exists(H)) {
+  if (hasAnsimuz) {
     for (const [bx, by] of [[2.5, 13], [2.5, 17], [29.2, 14], [29.2, 15.2]]) {
-      objects.push(scene.add.image(bx * TILE_SIZE, by * TILE_SIZE, H, 'barrel').setOrigin(0.5, 1).setDepth(computeYDepth(by * TILE_SIZE, WORLD_H)));
+      addProp(bx * TILE_SIZE, by * TILE_SIZE, A, 'wood_barrel', 1.85, 0.1);
     }
+  }
+  if (hasHyp) {
+    addProp(2.5 * TILE_SIZE, 14.3 * TILE_SIZE, H, 'apple_bin', 1.0, 0.1);
+    addProp(29.2 * TILE_SIZE, 16.5 * TILE_SIZE, H, 'crate_single', 1.0, 0.1);
   }
 
-  // 5. Pillars, Banners, South Double Oak Door & Wall Torch Glows
-  place(15.5, GUILD_INTERIOR_ROWS - 0.6, GUILD_TEX.doorDouble, 0.2);
-  place(9.5, 2.5, GUILD_TEX.banner, 0.1);
-  place(21.5, 2.5, GUILD_TEX.banner, 0.1);
-  for (const [cx, cy] of [[13, 10], [18, 10], [13, 16], [18, 16]]) place(cx, cy, GUILD_TEX.pillar, 0.2);
-  for (const [tx, ty] of [[4, 2], [11, 2], [20, 2], [27, 2]]) {
-    const tGlow = scene.add.image((tx + 0.5) * TILE_SIZE, (ty + 0.5) * TILE_SIZE, LAMP_GLOW_KEY).setDisplaySize(140, 140).setTint(0xf97316).setAlpha(0.32).setBlendMode(Phaser.BlendModes.ADD).setDepth(DEPTH.vfx + 3);
-    objects.push(tGlow);
+  // 5. Grand Hall Pillars (real Hyptosis statues), Torches & South Exit Archway
+  if (hasHyp) {
+    addProp(16.0 * TILE_SIZE, (GUILD_INTERIOR_ROWS - 0.1) * TILE_SIZE, H, 'gate_arch', 0.95, 0.2);
+    for (const [cx, cy] of [[13.5, 10.9], [18.5, 10.9], [13.5, 16.9], [18.5, 16.9]]) {
+      addProp(cx * TILE_SIZE, cy * TILE_SIZE, H, 'statue', 0.95, 0.2);
+    }
+  }
+  for (const [tx, ty] of [[4, 2.8], [10.2, 3.0], [21.8, 3.0], [27.5, 2.8]]) {
+    addProp(tx * TILE_SIZE, ty * TILE_SIZE, WAVE4_ASSET_KEYS.w5Torch, undefined, 1.15, 0.15);
+    objects.push(
+      scene.add.image(tx * TILE_SIZE, (ty - 0.4) * TILE_SIZE, LAMP_GLOW_KEY).setDisplaySize(140, 140).setTint(0xf97316).setAlpha(0.32).setBlendMode(Phaser.BlendModes.ADD).setDepth(DEPTH.vfx + 3),
+    );
   }
 
   // 6. Seated Adventurer NPCs enjoying drinks at the tavern tables
