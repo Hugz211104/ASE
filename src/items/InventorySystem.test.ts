@@ -226,6 +226,14 @@ describe('InventorySystem & Economy Logic', () => {
     expect(InventorySystem.spendTalent('origin_core')).toBe(true);
     expect(InventorySystem.spendTalent('brutal_might')).toBe(true);
     expect(InventorySystem.resetTalents()).toBe(true);
+    expect(InventorySystem.talentPoints).toBeGreaterThanOrEqual(InventorySystem.level);
+
+    // High-level save missing points after tree migration -> reset restores full level points!
+    InventorySystem.level = 15;
+    InventorySystem.talents = {};
+    InventorySystem.talentPoints = 2;
+    expect(InventorySystem.resetTalents()).toBe(true);
+    expect(InventorySystem.talentPoints).toBe(15);
   });
 
   it('supports bulk salvage by max rarity & batch selection while refunding socketed runes', () => {

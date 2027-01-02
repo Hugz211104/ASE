@@ -1,6 +1,6 @@
 import { ATK_ELIXIR_COST, DEF_ELIXIR_COST, ELIXIR_MAX_COUNT } from '../combat/ElixirAndMana';
 import { TALENT_BY_ID, xpRequiredForLevel } from '../config/arpgConfig';
-import { buildClassTalentTree, getPoeNode } from '../config/poeTalentTree';
+import { getPoeNode } from '../config/poeTalentTree';
 import { BALANCE } from '../config/balance';
 import { getHeroClass, isSkillAllowedForClass, isWeaponAllowedForClass, type HeroClassId } from '../config/heroClasses';
 import { ITEMS_CONFIG, MATERIAL_META } from '../config/itemsConfig';
@@ -243,17 +243,12 @@ class InventoryStore {
 
   resetTalents(): boolean {
     const rankMap = this.talents as Record<string, number | undefined>;
-    const seen = new Set<string>();
     let spent = 0;
-    for (const n of buildClassTalentTree(this.heroClass)) {
-      if (!seen.has(n.id)) { seen.add(n.id); spent += rankMap[n.id] ?? 0; }
-    }
-    for (const k of Object.keys(rankMap)) {
-      if (!seen.has(k)) { seen.add(k); spent += rankMap[k] ?? 0; }
-    }
-    if (spent <= 0) return false;
+    for (const v of Object.values(rankMap)) spent += v ?? 0;
+    const restored = Math.max(spent + this.talentPoints, this.level);
+    if (spent <= 0 && restored === this.talentPoints) return false;
     this.talents = {};
-    this.talentPoints += spent;
+    this.talentPoints = restored;
     this.commitChange(true);
     return true;
   }

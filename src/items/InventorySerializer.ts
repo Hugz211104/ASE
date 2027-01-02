@@ -175,6 +175,10 @@ export function applySnapshotToState(state: InventoryPersistState, snap: SaveSna
       if (v > 0) tOut[k] = Math.min(3, v);
     }
   }
+  const spentTotal = Object.values(state.talents).reduce((sum, v) => sum + (v ?? 0), 0);
+  if (spentTotal + state.talentPoints < state.level) {
+    state.talentPoints = state.level - spentTotal;
+  }
   state.learnedSkills = new Set<ActiveSkillId>(['gale_dash', 'quad_nova', 'crimson_tempest']);
   if (Array.isArray(snap.learnedSkills)) {
     for (const sid of snap.learnedSkills) {
