@@ -49,7 +49,7 @@ const HYPTOSIS_FRAMES: readonly FrameRect[] = [
   { name: 'banner_blue', x: 224, y: 224, w: 32, h: 64 },
   { name: 'banner_red', x: 256, y: 224, w: 32, h: 64 },
   { name: 'fountain', x: 288, y: 384, w: 64, h: 64 },
-  { name: 'bench', x: 448, y: 288, w: 64, h: 32 },
+  { name: 'bench', x: 448, y: 313, w: 64, h: 38 },
   { name: 'street_lamp', x: 480, y: 352, w: 32, h: 96 },
   { name: 'stone_well', x: 448, y: 448, w: 64, h: 64 },
   { name: 'crate_stack', x: 224, y: 448, w: 96, h: 64 },
