@@ -14,13 +14,18 @@ import { EventBus } from '../core/EventBus';
 import {
   brewPotionItem,
   chaosReforgeItem,
+  craftRuneItem,
   exaltedPromoteItem,
   forgeBasicWeaponItem,
   forgeSpecialItem,
+  fuseThreeItemsForStar,
+  listFusionGroups,
   salvageBatchFromBag,
   salvageItemFromBag,
+  unlockSocketOnEquipped,
   upgradeEquippedItem,
   vaalCorruptItem,
+  type FusionGroup,
 } from './InventoryCrafting';
 import { applySnapshotToState, buildSnapshotFromState } from './InventorySerializer';
 import { createStarterItems, isWeaponSlot } from './ItemGenerator';
@@ -444,8 +449,24 @@ class InventoryStore {
     return salvageBatchFromBag(this, itemIds);
   }
 
-  upgradeEquipped(slot: EquipSlot): { ok: boolean; newLevel?: number; reason?: string } {
+  upgradeEquipped(slot: EquipSlot): { ok: boolean; newLevel?: number; failed?: boolean; chancePct?: number; pityPct?: number; reason?: string } {
     return upgradeEquippedItem(this, slot);
+  }
+
+  unlockSocket(slot: EquipSlot): { ok: boolean; reason?: string } {
+    return unlockSocketOnEquipped(this, slot);
+  }
+
+  craftRune(runeId: RuneId): { ok: boolean; reason?: string } {
+    return craftRuneItem(this, runeId);
+  }
+
+  getFusionGroups(): FusionGroup[] {
+    return listFusionGroups(this);
+  }
+
+  fuseThreeForStar(fusionKey: string): { ok: boolean; newStars?: number; itemName?: string; runesReturned?: number; reason?: string } {
+    return fuseThreeItemsForStar(this, fusionKey);
   }
 
   chaosReforge(slot: EquipSlot): { ok: boolean; reason?: string } {

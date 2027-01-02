@@ -26,19 +26,35 @@ export function getItemElement(item: GearItem | null | undefined): ElementType {
 }
 
 export function getEffectiveGearStats(item: GearItem): GearStats {
-  const mult = 1 + item.upgradeLevel * ITEMS_CONFIG.upgradeStatBonusPerLevel;
+  const stars = Math.max(0, Math.min(5, item.stars ?? 0));
+  const starBaseMult = 1 + stars * 0.18;
+  const starPassiveMult = 1 + stars * 0.15;
+  const mult = (1 + item.upgradeLevel * ITEMS_CONFIG.upgradeStatBonusPerLevel) * starBaseMult;
   const s = item.stats;
   const rune = item.socketRune ? RUNES_CONFIG[item.socketRune]?.stats : undefined;
   const atk = (s.atk ? Math.round(s.atk * mult) : 0) + (rune?.atk ?? 0);
   const maxHp = (s.maxHp ? Math.round(s.maxHp * mult) : 0) + (rune?.maxHp ?? 0);
-  const critChance = (s.critChance ? s.critChance * (1 + item.upgradeLevel * 0.04) : 0) + (rune?.critChance ?? 0);
+  const critChance =
+    (s.critChance ? s.critChance * (1 + item.upgradeLevel * 0.04) * starPassiveMult : 0) +
+    (stars >= 2 ? 0.03 : 0) +
+    (rune?.critChance ?? 0);
   const maxGuard = s.maxGuard ? Math.round(s.maxGuard * mult) : 0;
-  const cdr = (s.cdr ? s.cdr * (1 + item.upgradeLevel * 0.03) : 0) + (rune?.cdr ?? 0);
-  const parryBonusMs = (s.parryBonusMs ?? 0) + (rune?.parryBonusMs ?? 0);
-  const lifesteal = (s.lifesteal ?? 0) + (rune?.lifesteal ?? 0);
-  const moveSpeedPct = (s.moveSpeedPct ?? 0) + (rune?.moveSpeedPct ?? 0);
-  const attackSpeedPct = (s.attackSpeedPct ?? 0) + (rune?.attackSpeedPct ?? 0);
-  const thorns = s.thorns ?? 0;
+  const cdr =
+    (s.cdr ? s.cdr * (1 + item.upgradeLevel * 0.03) * starPassiveMult : 0) +
+    (stars >= 5 ? 0.08 : 0) +
+    (rune?.cdr ?? 0);
+  const parryBonusMs =
+    (s.parryBonusMs ? Math.round(s.parryBonusMs * starPassiveMult) : 0) + (rune?.parryBonusMs ?? 0);
+  const lifesteal =
+    (s.lifesteal ? s.lifesteal * starPassiveMult : 0) +
+    (stars >= 3 ? 0.04 : 0) +
+    (rune?.lifesteal ?? 0);
+  const moveSpeedPct = (s.moveSpeedPct ? s.moveSpeedPct * starPassiveMult : 0) + (rune?.moveSpeedPct ?? 0);
+  const attackSpeedPct =
+    (s.attackSpeedPct ? s.attackSpeedPct * starPassiveMult : 0) +
+    (stars >= 4 ? 0.05 : 0) +
+    (rune?.attackSpeedPct ?? 0);
+  const thorns = s.thorns ? s.thorns * starPassiveMult : 0;
 
   return {
     atk: atk > 0 ? atk : undefined,

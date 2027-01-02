@@ -8,8 +8,10 @@ import type {
   EquippedGear,
   GearItem,
   MaterialBag,
+  MaterialId,
   Rarity,
   RuneBag,
+  RuneId,
   SpecialItemId,
   WeaponType,
 } from './ItemTypes';
@@ -72,16 +74,153 @@ export function salvageBatchFromBag(
   return { count, ore, crystal, runesReturned };
 }
 
-export function upgradeEquippedItem(host: CraftingHost, slot: EquipSlot): { ok: boolean; newLevel?: number; reason?: string } {
+export const MAX_ITEM_STARS = 5;
+export const UNLOCK_SOCKET_COST: Partial<Record<MaterialId, number>> = { crystal_shard: 2, iron_ore: 2 };
+export const CRAFT_RUNE_COST: Partial<Record<MaterialId, number>> = { crystal_shard: 3, iron_ore: 2 };
+
+export function getUpgradeSuccessRate(upgradeLevel: number, pityBonus = 0): number {
+  const base =
+    upgradeLevel < 3 ? 1
+    : upgradeLevel === 3 ? 0.8
+    : upgradeLevel === 4 ? 0.7
+    : upgradeLevel === 5 ? 0.6
+    : upgradeLevel === 6 ? 0.5
+    : upgradeLevel === 7 ? 0.4
+    : 0.3;
+  return Math.min(1, Number((base + pityBonus).toFixed(2)));
+}
+
+export function getFusionKey(item: GearItem): string {
+  return `${item.slot}|${item.name.trim().toLowerCase()}|${item.rarity}|${item.weaponType ?? ''}`;
+}
+
+export interface FusionGroup {
+  readonly key: string;
+  readonly target: GearItem;
+  readonly targetEquippedSlot?: EquipSlot;
+  readonly totalCount: number;
+  readonly canFuse: boolean;
+}
+
+export function listFusionGroups(host: Pick<CraftingHost, 'equipped' | 'bag'>): FusionGroup[] {
+  const map = new Map<string, { target: GearItem; targetEquippedSlot?: EquipSlot; items: GearItem[] }>();
+  const addItem = (item: GearItem, eqSlot?: EquipSlot): void => {
+    const key = getFusionKey(item);
+    const cur = map.get(key);
+    if (!cur) {
+      map.set(key, { target: item, targetEquippedSlot: eqSlot, items: [item] });
+      return;
+    }
+    cur.items.push(item);
+    if (!cur.targetEquippedSlot && eqSlot) {
+      cur.target = item;
+      cur.targetEquippedSlot = eqSlot;
+    } else if (!cur.targetEquippedSlot && !eqSlot && item.upgradeLevel > cur.target.upgradeLevel) {
+      cur.target = item;
+    }
+  };
+  for (const [slot, it] of Object.entries(host.equipped) as Array<[EquipSlot, GearItem | null | undefined]>) {
+    if (it) addItem(it, slot);
+  }
+  for (const it of host.bag) addItem(it);
+
+  const out: FusionGroup[] = [];
+  for (const [key, g] of map.entries()) {
+    if (g.items.length < 2) continue;
+    const stars = g.target.stars ?? 0;
+    out.push({
+      key,
+      target: g.target,
+      targetEquippedSlot: g.targetEquippedSlot,
+      totalCount: g.items.length,
+      canFuse: g.items.length >= 3 && stars < MAX_ITEM_STARS,
+    });
+  }
+  out.sort((a, b) => Number(b.canFuse) - Number(a.canFuse) || b.totalCount - a.totalCount);
+  return out;
+}
+
+export function fuseThreeItemsForStar(
+  host: CraftingHost,
+  fusionKey: string,
+): { ok: boolean; newStars?: number; itemName?: string; runesReturned?: number; reason?: string } {
+  const group = listFusionGroups(host).find((g) => g.key === fusionKey);
+  if (!group) return { ok: false, reason: 'Cần đủ 3 trang bị giống nhau!' };
+  if (group.totalCount < 3) return { ok: false, reason: `Chưa đủ 3 món (hiện có ${group.totalCount}/3)` };
+  const target = group.target;
+  if ((target.stars ?? 0) >= MAX_ITEM_STARS) return { ok: false, reason: `Đã đạt tối đa ${MAX_ITEM_STARS}★!` };
+
+  // Consume exactly 2 matching copies from bag (never consume the target item itself)
+  const fodderIds: string[] = [];
+  let runesReturned = 0;
+  for (const b of host.bag) {
+    if (b.id === target.id) continue;
+    if (getFusionKey(b) === fusionKey) {
+      fodderIds.push(b.id);
+      if (b.socketRune) {
+        host.runes[b.socketRune] = (host.runes[b.socketRune] ?? 0) + 1;
+        runesReturned += 1;
+      }
+      target.oreSpent += b.oreSpent;
+      if (fodderIds.length === 2) break;
+    }
+  }
+  if (fodderIds.length < 2) return { ok: false, reason: 'Cần ít nhất 2 bản sao nằm trong Túi Đồ!' };
+  const removeSet = new Set(fodderIds);
+  host.bag = host.bag.filter((b) => !removeSet.has(b.id));
+  target.stars = (target.stars ?? 0) + 1;
+  host.commitChange(true);
+  return { ok: true, newStars: target.stars, itemName: target.name, runesReturned };
+}
+
+export function unlockSocketOnEquipped(host: CraftingHost, slot: EquipSlot): { ok: boolean; reason?: string } {
+  const item = host.equipped[slot];
+  if (!item) return { ok: false, reason: 'Chưa mặc trang bị ở ô này!' };
+  if (item.hasSocket) return { ok: false, reason: 'Trang bị đã có lỗ khảm ngọc!' };
+  if (!host.consumeMaterials(UNLOCK_SOCKET_COST)) return { ok: false, reason: 'Thiếu 2 Mảnh Pha Lê + 2 Quặng Sắt!' };
+  item.hasSocket = true;
+  host.commitChange(true);
+  return { ok: true };
+}
+
+export function craftRuneItem(host: CraftingHost, runeId: RuneId): { ok: boolean; reason?: string } {
+  if (!host.consumeMaterials(CRAFT_RUNE_COST)) return { ok: false, reason: 'Thiếu 3 Mảnh Pha Lê + 2 Quặng Sắt!' };
+  host.runes[runeId] = (host.runes[runeId] ?? 0) + 1;
+  host.commitChange(true);
+  return { ok: true };
+}
+
+export function upgradeEquippedItem(
+  host: CraftingHost,
+  slot: EquipSlot,
+  rng: () => number = Math.random,
+): { ok: boolean; newLevel?: number; failed?: boolean; chancePct?: number; pityPct?: number; reason?: string } {
   const item = host.equipped[slot];
   if (!item) return { ok: false, reason: 'Slot empty' };
   if (item.upgradeLevel >= ITEMS_CONFIG.maxUpgradeLevel) return { ok: false, reason: 'Max level +10' };
   const cost = getUpgradeCost(item.upgradeLevel);
   if (!host.consumeMaterials(cost)) return { ok: false, reason: 'Not enough materials' };
   item.oreSpent += cost.iron_ore ?? 0;
-  item.upgradeLevel += 1;
+
+  const chance = getUpgradeSuccessRate(item.upgradeLevel, item.upgradePity ?? 0);
+  if (rng() <= chance) {
+    item.upgradeLevel += 1;
+    item.upgradePity = 0;
+    host.commitChange(true);
+    return { ok: true, newLevel: item.upgradeLevel, chancePct: Math.round(chance * 100), pityPct: 0 };
+  }
+
+  // Safe failure: never breaks or downgrades item; builds guaranteed pity bonus!
+  const step = item.upgradeLevel >= 6 ? 0.25 : 0.2;
+  item.upgradePity = Math.min(1, Number(((item.upgradePity ?? 0) + step).toFixed(2)));
   host.commitChange(true);
-  return { ok: true, newLevel: item.upgradeLevel };
+  return {
+    ok: false,
+    failed: true,
+    chancePct: Math.round(chance * 100),
+    pityPct: Math.round(item.upgradePity * 100),
+    reason: `Đập trượt (${Math.round(chance * 100)}%) — Không rớt cấp! Bảo hiểm +${Math.round(step * 100)}%`,
+  };
 }
 
 export function chaosReforgeItem(host: CraftingHost, slot: EquipSlot): { ok: boolean; reason?: string } {

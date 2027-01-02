@@ -133,6 +133,8 @@ export interface GearItem {
   hasSocket?: boolean;
   socketRune?: RuneId | null;
   corrupted?: boolean;
+  stars?: number;
+  upgradePity?: number;
 }
 
 export interface EquippedGear {
