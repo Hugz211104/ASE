@@ -140,7 +140,7 @@ export function renderSakuraValley(scene: Phaser.Scene): ScenicRenderResult {
       ctx.fillStyle = i % 3 === 0 ? '#468250' : i % 3 === 1 ? '#33663e' : '#4d8c56';
       ctx.fillRect(gx, gy, gw, gh);
     }
-    // Winding cream stone stepping pathway north -> pagoda
+    // Winding cream stone stepping pathway north -> pagoda + south-bank east/west road connecting portals
     for (let y = 0; y < SCENIC_H; y += 4) {
       const cx = 640 + Math.sin(y * 0.0065) * 48;
       ctx.fillStyle = '#8b7a5e';
@@ -151,6 +151,15 @@ export function renderSakuraValley(scene: Phaser.Scene): ScenicRenderResult {
         ctx.fillStyle = '#e2d5bd';
         ctx.fillRect(cx - 32 + (y % 24), y, 22, 6);
       }
+    }
+    // South-bank dry stone walkway spanning full width: West Portal -> Moon Bridge -> East Portal
+    ctx.fillStyle = '#8b7a5e';
+    ctx.fillRect(0, 560, SCENIC_W, 60);
+    ctx.fillStyle = '#c8b698';
+    ctx.fillRect(0, 568, SCENIC_W, 44);
+    for (let sx = 24; sx < SCENIC_W - 24; sx += 56) {
+      ctx.fillStyle = '#e2d5bd';
+      ctx.fillRect(sx, 578 + (sx % 12), 26, 12);
     }
     // Curved koi & lotus river flowing west -> east across center
     for (let x = 0; x < SCENIC_W; x += 4) {
@@ -200,37 +209,38 @@ export function renderSakuraValley(scene: Phaser.Scene): ScenicRenderResult {
     objects.push(img);
   };
 
-  // Centerpiece landmarks: Pagoda Tea House, Torii Gate, Arched Moon Bridge
+  // Centerpiece landmarks: Pagoda Tea House, Torii Gate, vertical North–South Arched Moon Bridge
   place(640, 220, SCENIC_TEX_A.pagodaTea, 1.35, 0.2);
   addScenicGlow(scene, 640, 175, 190, 0xfbbf24, 0.24, 0.56, objects, glows);
   place(640, 340, SCENIC_TEX_A.toriiGate, 1.18, 0.2);
-  place(640, 488, SCENIC_TEX_A.moonBridge, 1.48, -0.4);
+  objects.push(
+    scene.add.image(640, 448, SCENIC_TEX_A.moonBridgeV).setOrigin(0.5, 0.5).setScale(1.18).setDepth(DEPTH.floor + 2.2),
+  );
 
-  // Lanterns lining the shrine path & bridge approaches
-  for (const [lx, ly] of [[565, 290], [715, 290], [560, 560], [720, 560], [320, 330], [960, 330], [420, 620], [860, 620]]) {
+  // Lanterns lining the grass verges (strictly clear of the stone walkway and bridge deck!)
+  for (const [lx, ly] of [[562, 290], [718, 290], [562, 550], [718, 550], [320, 552], [960, 552], [495, 638], [785, 638]]) {
     place(lx, ly, SCENIC_TEX_A.paperLantern, 1.1, 0.15);
     addScenicGlow(scene, lx, ly - 22, 92, 0xfb923c, 0.26, 0.62, objects, glows);
   }
 
-  // Lush asymmetric REAL Cainos sakura-tinted oaks + blossom willow trees (breaks clone repetition!)
+  // Lush asymmetric REAL Cainos sakura-tinted oaks + blossom willow trees (clear of road & portals!)
   const P = HAVENFALL_ATLAS_KEYS.cainosPlants;
   const A = HAVENFALL_ATLAS_KEYS.ansimuz;
   const hasOaks = scene.textures.exists(P);
   const trees: ReadonlyArray<readonly [number, number, string, string | undefined, number, number]> = [
-    [130, 200, hasOaks ? P : SCENIC_TEX_A.sakuraTreeA, hasOaks ? 'oak_large_1' : undefined, hasOaks ? 1.55 : 1.5, 0xffbcd8],
+    [130, 200, hasOaks ? P : SCENIC_TEX_A.sakuraTreeA, hasOaks ? 'oak_large_1' : undefined, hasOaks ? 1.5 : 1.45, 0xffbcd8],
     [260, 250, SCENIC_TEX_A.sakuraTreeB, undefined, 1.35, 0xffffff],
     [400, 180, hasOaks ? P : SCENIC_TEX_A.sakuraTreeA, hasOaks ? 'oak_med_3' : undefined, hasOaks ? 1.35 : 1.3, 0xffcde4],
     [880, 190, hasOaks ? P : SCENIC_TEX_A.sakuraTreeB, hasOaks ? 'oak_large_2' : undefined, hasOaks ? 1.45 : 1.4, 0xffb3d1],
     [1020, 250, SCENIC_TEX_A.sakuraTreeA, undefined, 1.45, 0xffffff],
-    [1160, 210, hasOaks ? P : SCENIC_TEX_A.sakuraTreeB, hasOaks ? 'oak_large_1' : undefined, hasOaks ? 1.5 : 1.35, 0xffcde4],
-    [150, 650, hasOaks ? P : SCENIC_TEX_A.sakuraTreeB, hasOaks ? 'oak_large_2' : undefined, hasOaks ? 1.55 : 1.45, 0xffbcd8],
-    [310, 690, SCENIC_TEX_A.sakuraTreeA, undefined, 1.5, 0xffffff],
-    [450, 640, hasOaks ? P : SCENIC_TEX_A.sakuraTreeB, hasOaks ? 'oak_med_3' : undefined, hasOaks ? 1.3 : 1.3, 0xffc6df],
-    [840, 660, hasOaks ? P : SCENIC_TEX_A.sakuraTreeA, hasOaks ? 'oak_large_1' : undefined, hasOaks ? 1.4 : 1.35, 0xffbcd8],
-    [990, 690, SCENIC_TEX_A.sakuraTreeB, undefined, 1.45, 0xffffff],
-    [1140, 640, hasOaks ? P : SCENIC_TEX_A.sakuraTreeA, hasOaks ? 'oak_large_2' : undefined, hasOaks ? 1.45 : 1.4, 0xffb3d1],
-    [180, 360, SCENIC_TEX_A.sakuraTreeA, undefined, 1.25, 0xffffff],
-    [1100, 360, SCENIC_TEX_A.sakuraTreeB, undefined, 1.25, 0xffffff],
+    [1160, 210, hasOaks ? P : SCENIC_TEX_A.sakuraTreeB, hasOaks ? 'oak_large_1' : undefined, hasOaks ? 1.45 : 1.35, 0xffcde4],
+    // Southern bank framing placed well south AND clear horizontally of West (144,592) and East (1136,592) portals
+    [290, 775, hasOaks ? P : SCENIC_TEX_A.sakuraTreeB, hasOaks ? 'oak_large_2' : undefined, hasOaks ? 1.35 : 1.35, 0xffbcd8],
+    [465, 765, hasOaks ? P : SCENIC_TEX_A.sakuraTreeB, hasOaks ? 'oak_med_3' : undefined, hasOaks ? 1.28 : 1.28, 0xffc6df],
+    [825, 765, hasOaks ? P : SCENIC_TEX_A.sakuraTreeA, hasOaks ? 'oak_large_1' : undefined, hasOaks ? 1.3 : 1.3, 0xffbcd8],
+    [995, 775, SCENIC_TEX_A.sakuraTreeB, undefined, 1.35, 0xffffff],
+    [180, 355, SCENIC_TEX_A.sakuraTreeA, undefined, 1.25, 0xffffff],
+    [1100, 355, SCENIC_TEX_A.sakuraTreeB, undefined, 1.25, 0xffffff],
   ];
   for (const [tx, ty, key, frame, sc, tint] of trees) {
     objects.push(
@@ -243,7 +253,7 @@ export function renderSakuraValley(scene: Phaser.Scene): ScenicRenderResult {
     );
   }
   if (scene.textures.exists(A)) {
-    for (const [fx, fy, fr] of [[355, 585, 'flower_patch'], [920, 585, 'daisy_pair'], [495, 290, 'flower_patch'], [790, 290, 'daisy_pair']] as const) {
+    for (const [fx, fy, fr] of [[355, 650, 'flower_patch'], [920, 650, 'daisy_pair'], [495, 290, 'flower_patch'], [790, 290, 'daisy_pair']] as const) {
       if (scene.textures.get(A).has(fr)) {
         objects.push(scene.add.image(fx, fy, A, fr).setOrigin(0.5, 1).setScale(2).setDepth(DEPTH.floor + 2));
       }
@@ -321,11 +331,24 @@ export function renderFrostveilHighlands(scene: Phaser.Scene): ScenicRenderResul
       ctx.fillRect(ix, iy, iw, 4);
       ctx.fillRect(ix + 18, iy + 8, Math.floor(iw * 0.6), 2);
     }
-    // Cobblestone path from cabin to frozen lake shore
-    for (let y = 260; y <= 405; y += 6) {
-      const px = 420 + (y - 260) * 0.7;
-      ctx.fillStyle = '#64748b';
-      ctx.fillRect(px - 22, y, 44, 5);
+    // Snowy cobblestone trail linking West Portal -> Cabin porch -> East Portal along north shore
+    for (let x = 0; x < SCENIC_W; x += 6) {
+      const py = 360 + Math.sin(x * 0.005) * 14;
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillRect(x, py - 24, 6, 48);
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillRect(x, py - 18, 6, 36);
+      if (x % 24 === 0) {
+        ctx.fillStyle = '#e2e8f0';
+        ctx.fillRect(x, py - 10 + (x % 16), 14, 8);
+      }
+    }
+    // Short spur from cabin door down to the main east-west trail (never plunges into lake!)
+    for (let y = 305; y <= 355; y += 5) {
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillRect(392, y, 36, 5);
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillRect(396, y, 28, 4);
     }
   });
   objects.push(scene.add.image(0, 0, groundKey).setOrigin(0, 0).setDepth(DEPTH.floor));
@@ -371,28 +394,31 @@ export function renderFrostveilHighlands(scene: Phaser.Scene): ScenicRenderResul
   addScenicGlow(scene, 410, 270, 240, 0xf59e0b, 0.26, 0.65, objects, glows);
   spawnChimneySmoke(scene, 460, 185, objects);
 
-  // Runic ice cairns flanking the frozen lake shore
-  place(875, 340, SCENIC_TEX_A.iceCairn, 1.5, 0.2);
-  addScenicGlow(scene, 875, 300, 150, 0x38bdf8, 0.24, 0.6, objects, glows);
-  place(640, 520, SCENIC_TEX_A.iceCairn, 1.25, 0.1);
-  addScenicGlow(scene, 640, 488, 120, 0x67e8f9, 0.2, 0.52, objects, glows);
+  // Runic ice cairns flanking the frozen lake shore (strictly on dry snowbanks, NOT inside lake!)
+  place(875, 302, SCENIC_TEX_A.iceCairn, 1.4, 0.2);
+  addScenicGlow(scene, 875, 266, 145, 0x38bdf8, 0.24, 0.6, objects, glows);
+  place(1005, 430, SCENIC_TEX_A.iceCairn, 1.28, 0.2);
+  addScenicGlow(scene, 1005, 396, 125, 0x67e8f9, 0.2, 0.52, objects, glows);
 
-  // REAL frosted pine trees (ansimuz pine_single + Wave5 pines + snow pines for rich silhouette variety!)
+  // REAL frosted pixel-art pine trees (Wave5 pines + ansimuz pine_single, zero crude trapezoids!)
   const A = HAVENFALL_ATLAS_KEYS.ansimuz;
-  const hasW5Pine = scene.textures.exists(WAVE4_ASSET_KEYS.w5TreePine1);
+  const hasW5P1 = scene.textures.exists(WAVE4_ASSET_KEYS.w5TreePine1);
+  const hasW5P2 = scene.textures.exists(WAVE4_ASSET_KEYS.w5TreePine2);
+  const p1 = hasW5P1 ? WAVE4_ASSET_KEYS.w5TreePine1 : A;
+  const p2 = hasW5P2 ? WAVE4_ASSET_KEYS.w5TreePine2 : A;
   const pines: ReadonlyArray<readonly [number, number, string, string | undefined, number, number]> = [
-    [110, 290, hasW5Pine ? WAVE4_ASSET_KEYS.w5TreePine1 : SCENIC_TEX_A.snowPineA, undefined, 1.35, 0xdbeafe],
-    [190, 340, A, 'pine_single', 2.45, 0xe0f2fe],
-    [120, 540, SCENIC_TEX_A.snowPineA, undefined, 1.55, 0xffffff],
-    [200, 680, hasW5Pine ? WAVE4_ASSET_KEYS.w5TreePine2 : SCENIC_TEX_A.snowPineB, undefined, 1.35, 0xe0f2fe],
-    [1020, 290, A, 'pine_single', 2.35, 0xdbeafe],
-    [1130, 330, hasW5Pine ? WAVE4_ASSET_KEYS.w5TreePine1 : SCENIC_TEX_A.snowPineA, undefined, 1.45, 0xe0f2fe],
-    [1140, 540, SCENIC_TEX_A.snowPineA, undefined, 1.5, 0xffffff],
-    [1060, 690, hasW5Pine ? WAVE4_ASSET_KEYS.w5TreePine2 : SCENIC_TEX_A.snowPineB, undefined, 1.3, 0xe0f2fe],
-    [560, 250, SCENIC_TEX_A.snowPineB, undefined, 1.15, 0xffffff],
-    [760, 260, A, 'pine_single', 2.05, 0xdbeafe],
-    [340, 720, hasW5Pine ? WAVE4_ASSET_KEYS.w5TreePine1 : SCENIC_TEX_A.snowPineA, undefined, 1.25, 0xe0f2fe],
-    [890, 720, SCENIC_TEX_A.snowPineA, undefined, 1.35, 0xffffff],
+    [76, 268, p1, hasW5P1 ? undefined : 'pine_single', hasW5P1 ? 1.25 : 2.15, 0xdbeafe],
+    [235, 285, A, 'pine_single', 2.3, 0xe0f2fe],
+    [125, 535, p2, hasW5P2 ? undefined : 'pine_single', hasW5P2 ? 1.45 : 2.45, 0xe0f2fe],
+    [210, 685, p1, hasW5P1 ? undefined : 'pine_single', hasW5P1 ? 1.38 : 2.35, 0xdbeafe],
+    [1020, 285, A, 'pine_single', 2.35, 0xdbeafe],
+    [1160, 290, p1, hasW5P1 ? undefined : 'pine_single', hasW5P1 ? 1.35 : 2.3, 0xe0f2fe],
+    [1140, 545, p2, hasW5P2 ? undefined : 'pine_single', hasW5P2 ? 1.45 : 2.45, 0xdbeafe],
+    [1060, 690, p1, hasW5P1 ? undefined : 'pine_single', hasW5P1 ? 1.32 : 2.25, 0xe0f2fe],
+    [560, 265, p2, hasW5P2 ? undefined : 'pine_single', hasW5P2 ? 1.18 : 2.0, 0xe0f2fe],
+    [760, 265, A, 'pine_single', 2.05, 0xdbeafe],
+    [340, 725, p1, hasW5P1 ? undefined : 'pine_single', hasW5P1 ? 1.28 : 2.15, 0xe0f2fe],
+    [890, 725, p2, hasW5P2 ? undefined : 'pine_single', hasW5P2 ? 1.32 : 2.2, 0xdbeafe],
   ];
   for (const [px, py, k, fr, sc, tint] of pines) {
     if (!scene.textures.exists(k)) continue;
@@ -400,11 +426,6 @@ export function renderFrostveilHighlands(scene: Phaser.Scene): ScenicRenderResul
     objects.push(
       scene.add.image(Math.round(px), Math.round(py), k, fr).setOrigin(0.5, 1).setScale(sc).setTint(tint).setDepth(computeYDepth(py, SCENIC_H, 0.3)),
     );
-  }
-  if (scene.textures.exists('vfx_frost_vortex') && scene.anims.exists('vfx_frost_vortex')) {
-    const fv = scene.add.sprite(640, 520, 'vfx_frost_vortex').setScale(1.15).setAlpha(0.38).setBlendMode(Phaser.BlendModes.ADD).setDepth(DEPTH.vfx + 1);
-    fv.play({ key: 'vfx_frost_vortex', repeat: -1 });
-    objects.push(fv);
   }
 
   // Naturally scattered gentle snowfall (PRNG — zero diagonal striping!)

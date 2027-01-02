@@ -3,6 +3,7 @@ import { AudioManager } from '../audio/AudioManager';
 import { BgmSynth } from '../audio/BgmSynth';
 import { SCENE_KEYS, type ZoneId } from '../config/constants';
 import { BIOME_CONFIGS, TIME_CONFIGS, WEATHER_CONFIGS, type EnvironmentState } from '../config/environmentConfig';
+import { getScenicPlayableMeta } from '../world/ScenicPlayableMaps';
 import { EventBus, type BossStatsPayload, type ComboHitPayload, type MinimapUpdatePayload, type PlayerStatsPayload, type WeaponStrikePayload } from '../core/EventBus';
 import { I18n, t } from '../core/I18n';
 import { InventorySystem } from '../items/InventorySystem';
@@ -352,12 +353,15 @@ export class UIScene extends Phaser.Scene {
     const bCfg = BIOME_CONFIGS[p.env.biomeId];
     const tCfg = TIME_CONFIGS[p.env.timeOfDay];
     const wCfg = WEATHER_CONFIGS[p.env.weather];
+    const scenicMeta = p.zone === 'FIELD' ? getScenicPlayableMeta(p.floor) : undefined;
     const locTxt =
       p.zone === 'TOWN'
         ? t('biome.safe')
         : p.zone === 'BOSS_ARENA'
           ? t('biome.boss', { floor: p.floor })
-          : (isVi ? bCfg.nameVi : bCfg.nameEn);
+          : scenicMeta
+            ? scenicMeta.titleVi
+            : (isVi ? bCfg.nameVi : bCfg.nameEn);
     const timeTxt = isVi ? tCfg.nameVi : tCfg.nameEn;
     const weatherTxt = isVi ? wCfg.nameVi : wCfg.nameEn;
     this.saoHud.setZoneLabel(`${t(`zone.${p.zone}`)} T${p.floor} • ${locTxt} • ${timeTxt} • ${weatherTxt}`);

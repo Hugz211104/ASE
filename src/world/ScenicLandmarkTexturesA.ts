@@ -6,6 +6,8 @@ export const SCENIC_TEX_A = {
   toriiGate: '__sc_torii_gate',
   pagodaTea: '__sc_pagoda_teahouse',
   moonBridge: '__sc_moon_bridge',
+  moonBridgeV: '__sc_moon_bridge_v',
+  mossBridgeV: '__sc_moss_bridge_v',
   paperLantern: '__sc_paper_lantern',
   snowPineA: '__sc_snow_pine_a',
   snowPineB: '__sc_snow_pine_b',
@@ -219,6 +221,62 @@ export function ensureScenicTexturesA(scene: Phaser.Scene): void {
       ctx.fillRect(px, 16, 8, 30);
       ctx.fillStyle = '#facc15';
       ctx.fillRect(px + 1, 14, 6, 4);
+    }
+  });
+
+  // Top-down vertical arched vermilion Moon Bridge (North–South crossing, 96x156)
+  makeNearestTex(scene, SCENIC_TEX_A.moonBridgeV, 96, 156, (ctx) => {
+    ctx.fillStyle = 'rgba(12, 20, 38, 0.32)';
+    ctx.fillRect(10, 6, 82, 146);
+    for (let y = 8; y < 148; y += 6) {
+      const plankShade = y % 12 === 0 ? '#92400e' : '#b45309';
+      ctx.fillStyle = '#5c2414';
+      ctx.fillRect(14, y, 68, 6);
+      ctx.fillStyle = plankShade;
+      ctx.fillRect(18, y + 1, 60, 4);
+      ctx.fillStyle = '#d97706';
+      ctx.fillRect(24, y + 1, 48, 1);
+    }
+    // Side vermilion railings with brass caps
+    for (const rx of [10, 78]) {
+      ctx.fillStyle = '#7f1d1d';
+      ctx.fillRect(rx, 6, 8, 144);
+      ctx.fillStyle = '#dc2626';
+      ctx.fillRect(rx + 1, 6, 6, 144);
+      for (const py of [6, 42, 76, 110, 142]) {
+        ctx.fillStyle = '#991b1b';
+        ctx.fillRect(rx - 1, py, 10, 8);
+        ctx.fillStyle = '#facc15';
+        ctx.fillRect(rx + 1, py + 1, 6, 4);
+      }
+    }
+  });
+
+  // Top-down vertical mossy stone & timber bridge (Luminara south channel, 76x118)
+  makeNearestTex(scene, SCENIC_TEX_A.mossBridgeV, 76, 118, (ctx) => {
+    ctx.fillStyle = 'rgba(4, 18, 28, 0.36)';
+    ctx.fillRect(8, 4, 64, 110);
+    for (let y = 6; y < 112; y += 8) {
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(12, y, 52, 7);
+      ctx.fillStyle = y % 16 === 0 ? '#64748b' : '#475569';
+      ctx.fillRect(14, y + 1, 48, 5);
+      if (y % 24 === 0) {
+        ctx.fillStyle = '#5eead4';
+        ctx.fillRect(14, y + 1, 10, 2);
+      }
+    }
+    for (const rx of [8, 60]) {
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(rx, 4, 8, 110);
+      ctx.fillStyle = '#475569';
+      ctx.fillRect(rx + 1, 4, 6, 110);
+      for (const py of [6, 56, 104]) {
+        ctx.fillStyle = '#334155';
+        ctx.fillRect(rx - 1, py, 10, 8);
+        ctx.fillStyle = '#2dd4bf';
+        ctx.fillRect(rx + 2, py + 2, 4, 4);
+      }
     }
   });
 

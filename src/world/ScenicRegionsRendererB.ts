@@ -4,7 +4,7 @@ import { HAVENFALL_ATLAS_KEYS } from '../assets/Wave2HavenfallManifest';
 import { WAVE4_ASSET_KEYS } from '../assets/Wave4SettlementManifest';
 import { computeYDepth, DEPTH } from '../config/constants';
 import { ensureScenicTexturesB, SCENIC_TEX_B } from './ScenicLandmarkTexturesB';
-import { makeNearestTex } from './ScenicLandmarkTexturesA';
+import { ensureScenicTexturesA, makeNearestTex, SCENIC_TEX_A } from './ScenicLandmarkTexturesA';
 import {
   addScenicGlow,
   addSoftSunbeams,
@@ -69,6 +69,7 @@ function placeReal(
  * glowing mushrooms, meandering bioluminescent lagoon, and animated magic VFX.
  */
 export function renderLuminaraGrove(scene: Phaser.Scene): ScenicRenderResult {
+  ensureScenicTexturesA(scene);
   ensureScenicTexturesB(scene);
   const objects: Phaser.GameObjects.GameObject[] = [];
   const glows: Phaser.GameObjects.GameObject[] = [];
@@ -86,20 +87,26 @@ export function renderLuminaraGrove(scene: Phaser.Scene): ScenicRenderResult {
       ctx.fillRect(gx, gy, gw, gh);
     }
 
-    // Winding cobblestone & mossy ruin pathways linking West Grove -> Center Island -> East Shrine
-    for (let x = 0; x < SCENIC_W; x += 4) {
-      const py = 468 + Math.sin(x * 0.0055) * 48;
+    // East-West cobblestone pathway aligned straight through West Portal -> West Bridge -> Island -> East Bridge -> East Portal
+    for (let x = 0; x < SCENIC_W; x += 6) {
       ctx.fillStyle = '#2b403e';
-      ctx.fillRect(x, py - 34, 4, 68);
+      ctx.fillRect(x, 434, 6, 60);
       ctx.fillStyle = '#475e5b';
-      ctx.fillRect(x, py - 24, 4, 48);
+      ctx.fillRect(x, 442, 6, 44);
     }
-    for (let y = 120; y < SCENIC_H; y += 4) {
-      const px = 640 + Math.cos(y * 0.007) * 32;
+    // South stone path stopping cleanly at the vertical south bridge
+    for (let y = 550; y < SCENIC_H; y += 6) {
       ctx.fillStyle = '#2b403e';
-      ctx.fillRect(px - 38, y, 76, 4);
+      ctx.fillRect(606, y, 68, 6);
       ctx.fillStyle = '#4b6360';
-      ctx.fillRect(px - 28, y, 56, 4);
+      ctx.fillRect(614, y, 52, 6);
+    }
+    // Short northern sanctuary path between North Arch (y=292) and North island shore (y=360)
+    for (let y = 260; y <= 300; y += 6) {
+      ctx.fillStyle = '#2b403e';
+      ctx.fillRect(608, y, 64, 6);
+      ctx.fillStyle = '#4b6360';
+      ctx.fillRect(616, y, 48, 6);
     }
 
     // Organic crescent bioluminescent lagoon wrapping around the central sanctuary island
@@ -132,10 +139,15 @@ export function renderLuminaraGrove(scene: Phaser.Scene): ScenicRenderResult {
   });
   objects.push(scene.add.image(0, 0, groundKey).setOrigin(0, 0).setDepth(DEPTH.floor));
 
-  // Real arched mossy bridges crossing the crescent lagoon
-  for (const [bx, by] of [[415, 488], [865, 488], [640, 565]]) {
-    placeReal(scene, bx, by, W4.w5Bridge1, undefined, 1.35, objects, 0xb8f0e4, -0.35);
+  // Real arched mossy bridges aligned to West/East horizontal roads + vertical North–South south bridge
+  for (const [bx, by] of [[415, 464], [865, 464]]) {
+    objects.push(
+      scene.add.image(bx, by, W4.w5Bridge1).setOrigin(0.5, 0.5).setScale(1.32).setTint(0xb8f0e4).setDepth(DEPTH.floor + 2.2),
+    );
   }
+  objects.push(
+    scene.add.image(640, 560, SCENIC_TEX_A.mossBridgeV).setOrigin(0.5, 0.5).setScale(1.12).setDepth(DEPTH.floor + 2.2),
+  );
 
   // Central Sanctuary Island: Colossal Sacred World-Tree + Rune Altar + Goddess Statue + Glowing Sigil
   if (scene.textures.exists('genshin_healing_seal') && scene.anims.exists('genshin_healing_seal')) {
@@ -166,25 +178,25 @@ export function renderLuminaraGrove(scene: Phaser.Scene): ScenicRenderResult {
     placeReal(scene, rx, ry, CP, fr, 1.3, objects, 0xbde8e4, 0.2);
   }
 
-  // Real glowing Aether Crystal Spires & Arcane Obelisks around the lagoon
+  // Real glowing Aether Crystal Spires around the lagoon (clear of bridge entrances!)
   for (const [cx, cy, sc, tint] of [
-    [255, 445, 1.35, 0x5eead4], [1025, 445, 1.35, 0xc4b5fd],
+    [275, 360, 1.25, 0x5eead4], [1005, 360, 1.25, 0xc4b5fd],
     [475, 280, 1.1, 0x67e8f9], [805, 280, 1.1, 0xa78bfa],
   ] as const) {
     placeReal(scene, cx, cy, W4.aetherCrystal, undefined, sc, objects, 0xffffff, 0.25);
     addScenicGlow(scene, cx, cy - 34, 165, tint, 0.28, 0.62, objects, glows);
   }
 
-  // Dense multi-layered REAL forest canopy (Cainos Oaks + Wave5 Oaks + Bioluminescent mushrooms)
+  // Dense multi-layered REAL forest canopy (framed cleanly inside viewport, clear of portals)
   const forestRing: ReadonlyArray<readonly [number, number, string, string | undefined, number, number]> = [
-    [95, 210, P, 'oak_large_1', 1.45, 0x76c7b7], [220, 175, P, 'oak_large_2', 1.5, 0x5fa8b8],
-    [375, 190, P, 'oak_med_3', 1.35, 0x8be0c8], [520, 155, P, 'oak_large_1', 1.45, 0x68c4b0],
-    [760, 155, P, 'oak_large_2', 1.45, 0x7bc2d4], [910, 190, P, 'oak_med_3', 1.35, 0x8be0c8],
-    [1060, 180, P, 'oak_large_1', 1.5, 0x68c4b0], [1185, 220, P, 'oak_large_2', 1.45, 0x5fa8b8],
-    [85, 405, P, 'oak_large_2', 1.5, 0x5fa8b8], [1195, 415, P, 'oak_large_1', 1.5, 0x76c7b7],
-    [110, 650, P, 'oak_large_1', 1.55, 0x68c4b0], [260, 710, P, 'oak_large_2', 1.45, 0x7bc2d4],
-    [1020, 710, P, 'oak_large_1', 1.45, 0x76c7b7], [1170, 650, P, 'oak_large_2', 1.55, 0x5fa8b8],
-    [180, 310, A, 'pine_single', 2.4, 0x5caea8], [1100, 315, A, 'pine_single', 2.4, 0x70a8c8],
+    [95, 225, P, 'oak_large_1', 1.4, 0x76c7b7], [220, 200, P, 'oak_large_2', 1.4, 0x5fa8b8],
+    [375, 210, P, 'oak_med_3', 1.3, 0x8be0c8], [520, 195, P, 'oak_large_1', 1.35, 0x68c4b0],
+    [760, 195, P, 'oak_large_2', 1.35, 0x7bc2d4], [910, 210, P, 'oak_med_3', 1.3, 0x8be0c8],
+    [1060, 205, P, 'oak_large_1', 1.4, 0x68c4b0], [1185, 230, P, 'oak_large_2', 1.4, 0x5fa8b8],
+    [75, 360, P, 'oak_large_2', 1.35, 0x5fa8b8], [1205, 360, P, 'oak_large_1', 1.35, 0x76c7b7],
+    [110, 745, P, 'oak_large_1', 1.4, 0x68c4b0], [260, 745, P, 'oak_large_2', 1.35, 0x7bc2d4],
+    [1020, 745, P, 'oak_large_1', 1.35, 0x76c7b7], [1170, 745, P, 'oak_large_2', 1.4, 0x5fa8b8],
+    [180, 310, A, 'pine_single', 2.3, 0x5caea8], [1100, 315, A, 'pine_single', 2.3, 0x70a8c8],
   ];
   for (const [tx, ty, k, fr, sc, tint] of forestRing) {
     addShadow(scene, tx, ty - 6, 92, 26, objects);
@@ -205,7 +217,7 @@ export function renderLuminaraGrove(scene: Phaser.Scene): ScenicRenderResult {
     placeReal(scene, lx, ly, ST, 'fallen_log', 1.2, objects, 0xa7e0d6, 0.1);
   }
   for (const [bx, by, fr] of [
-    [185, 480, 'bush_1'], [1095, 485, 'bush_2'], [435, 680, 'bush_3'], [845, 680, 'bush_2'],
+    [185, 545, 'bush_1'], [1095, 545, 'bush_2'], [435, 680, 'bush_3'], [845, 680, 'bush_2'],
     [350, 260, 'bush_2'], [930, 260, 'bush_1'],
   ] as const) {
     placeReal(scene, bx, by, P, fr, 1.35, objects, 0x6ec9b8, 0.2);
@@ -309,14 +321,16 @@ export function renderAetherfall(scene: Phaser.Scene): ScenicRenderResult {
           }
         }
       }
-      // Paved white-slate courtyard tiles on central plateau
-      for (let y = -ry + 24; y <= ry - 24; y += 24) {
-        for (let x = -rx + 44; x <= rx - 44; x += 28) {
-          if ((x * x) / ((rx - 38) * (rx - 38)) + (y * y) / ((ry - 22) * (ry - 22)) <= 1) {
-            ctx.fillStyle = '#cbd5e1';
-            ctx.fillRect(cx + x, cy + y, 26, 22);
-            ctx.fillStyle = '#e2e8f0';
-            ctx.fillRect(cx + x + 2, cy + y + 2, 22, 16);
+      // Paved white-slate courtyard tiles on main central plateau only (avoid jagged clipping on small satellite rims)
+      if (rx >= 250) {
+        for (let y = -ry + 24; y <= ry - 24; y += 24) {
+          for (let x = -rx + 44; x <= rx - 44; x += 28) {
+            if ((x * x) / ((rx - 38) * (rx - 38)) + (y * y) / ((ry - 22) * (ry - 22)) <= 1) {
+              ctx.fillStyle = '#cbd5e1';
+              ctx.fillRect(cx + x, cy + y, 26, 22);
+              ctx.fillStyle = '#e2e8f0';
+              ctx.fillRect(cx + x + 2, cy + y + 2, 22, 16);
+            }
           }
         }
       }
@@ -363,14 +377,27 @@ export function renderAetherfall(scene: Phaser.Scene): ScenicRenderResult {
   placeReal(scene, 295, 445, W4.w5Bridge1, undefined, 1.45, objects, 0xe2e8f0, -0.35);
   placeReal(scene, 985, 445, W4.w5Bridge1, undefined, 1.45, objects, 0xe2e8f0, -0.35);
 
-  // Real animated Hyptosis twin cascading sky waterfalls seamlessly masked into cloud banks
+  // Continuous seamless animated sky waterfalls (zero horizontal dark frame seams!)
+  const wfKey = makeNearestTex(scene, '__sc_af_waterfall_col', 48, 240, (ctx) => {
+    ctx.fillStyle = '#0284c7';
+    ctx.fillRect(4, 0, 40, 240);
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillRect(10, 0, 28, 240);
+    ctx.fillStyle = '#bae6fd';
+    ctx.fillRect(16, 0, 14, 240);
+    for (let y = 0; y < 240; y += 24) {
+      ctx.fillStyle = 'rgba(240, 249, 255, 0.78)';
+      ctx.fillRect(12 + (y % 16), y, 6, 14);
+      ctx.fillRect(28 - (y % 12), y + 10, 5, 10);
+    }
+  });
   for (const wx of [548, 732]) {
-    placeReal(scene, wx, 645, H, 'waterfall_tall', 1.65, objects, 0xe0f2fe, 0.15);
-    placeReal(scene, wx, 770, H, 'waterfall_tall', 1.65, objects, 0xbae6fd, 0.15);
-    // Mist puffs blending top lip, mid tile seam, and bottom cutoff into the rolling cloud sea
-    for (const [my, sc, a] of [[530, 0.72, 0.8], [642, 0.82, 0.88], [768, 1.35, 0.96]] as const) {
+    const col = scene.add.image(wx, 526, wfKey).setOrigin(0.5, 0).setDepth(DEPTH.floor + 1.8);
+    objects.push(col);
+    // Mist puffs blending top lip and bottom drop into the rolling cloud sea
+    for (const [my, sc, a] of [[528, 0.72, 0.9], [752, 1.48, 0.98]] as const) {
       objects.push(
-        scene.add.image(wx, my, SCENIC_TEX_B.cloudPuff).setScale(sc, sc * 0.85).setAlpha(a).setDepth(DEPTH.vfx + 1.8),
+        scene.add.image(wx, my, SCENIC_TEX_B.cloudPuff).setScale(sc, sc * 0.78).setAlpha(a).setDepth(DEPTH.vfx + 1.8),
       );
     }
     if (scene.textures.exists('vfx_water_splash') && scene.anims.exists('vfx_water_splash')) {
@@ -420,10 +447,10 @@ export function renderAetherfall(scene: Phaser.Scene): ScenicRenderResult {
     placeReal(scene, tx, ty, P, fr, 1.15, objects, 0xd4f2dc, 0.28);
   }
 
-  // Outer Satellite Crystal Sanctuaries
-  for (const [cx, cy] of [[165, 455], [1115, 450]]) {
-    placeReal(scene, cx, cy, W4.aetherCrystal, undefined, 1.4, objects, 0xffffff, 0.3);
-    addScenicGlow(scene, cx, cy - 38, 175, 0x38bdf8, 0.28, 0.62, objects, glows);
+  // Outer Satellite Crystal Sanctuaries (placed north of bridge-to-portal paths so nothing blocks walking!)
+  for (const [cx, cy] of [[120, 412], [1160, 408]]) {
+    placeReal(scene, cx, cy, W4.aetherCrystal, undefined, 1.25, objects, 0xffffff, 0.3);
+    addScenicGlow(scene, cx, cy - 34, 155, 0x38bdf8, 0.26, 0.58, objects, glows);
   }
   addScenicGlow(scene, 640, 260, 230, 0xfef08a, 0.16, 0.42, objects, glows);
   addSoftSunbeams(scene, [[320, 180], [640, 150], [960, 180]], 0xfef9c3, objects);

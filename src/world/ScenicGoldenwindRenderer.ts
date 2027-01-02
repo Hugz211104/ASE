@@ -44,13 +44,35 @@ export function renderGoldenwindPlains(scene: Phaser.Scene): ScenicRenderResult 
       ctx.fillRect(x, y2, 2, 280);
     }
 
-    // Winding dirt farm road leading up to the windmill ridge
-    for (let y = 210; y < SCENIC_H; y += 4) {
-      const cx = 640 + Math.sin(y * 0.008) * 90;
+    // Main East-West dirt road connecting West Portal -> Crossroads -> East Portal (never cut off by water!)
+    for (let x = 0; x < SCENIC_W; x += 6) {
+      const cy = 464 + Math.sin(x * 0.0045) * 14;
       ctx.fillStyle = '#8a6235';
-      ctx.fillRect(cx - 46, y, 92, 4);
+      ctx.fillRect(x, cy - 30, 6, 60);
       ctx.fillStyle = '#c49658';
-      ctx.fillRect(cx - 38, y, 76, 4);
+      ctx.fillRect(x, cy - 22, 6, 44);
+    }
+    // North spur roads cleanly linking Crossroads to Windmill & Farmhouse doors
+    for (let y = 285; y <= 462; y += 6) {
+      const t = (462 - y) / 177;
+      const mx = Math.round(640 + (440 - 640) * t);
+      ctx.fillStyle = '#8a6235';
+      ctx.fillRect(mx - 22, y, 44, 6);
+      ctx.fillStyle = '#c49658';
+      ctx.fillRect(mx - 16, y, 32, 6);
+      const fx = Math.round(640 + (880 - 640) * t);
+      ctx.fillStyle = '#8a6235';
+      ctx.fillRect(fx - 20, y, 40, 6);
+      ctx.fillStyle = '#c49658';
+      ctx.fillRect(fx - 14, y, 28, 6);
+    }
+    // South spur road curving cleanly over the arched bridge at (925, 588)
+    for (let y = 464; y <= 760; y += 6) {
+      const bx = 925 + (y < 588 ? (y - 588) * 0.2 : (y - 588) * 0.08);
+      ctx.fillStyle = '#8a6235';
+      ctx.fillRect(bx - 22, y, 44, 6);
+      ctx.fillStyle = '#c49658';
+      ctx.fillRect(bx - 16, y, 32, 6);
     }
 
     // Gentle sunlit brook with rounded headwater spring pond in SE meadow
@@ -80,14 +102,15 @@ export function renderGoldenwindPlains(scene: Phaser.Scene): ScenicRenderResult 
   });
   objects.push(scene.add.image(0, 0, groundKey).setOrigin(0, 0).setDepth(DEPTH.floor));
 
-  // Swaying terraced golden wheat fields
-  for (const [wx, wy] of [
-    [180, 430], [320, 450], [210, 540], [360, 560],
-    [930, 380], [1070, 400], [950, 490], [1090, 510],
-  ]) {
+  // Swaying terraced golden wheat fields (clear of West Portal, road & spring pond)
+  for (const [wx, wy, wt] of [
+    [235, 360, 0xfffbeb], [360, 385, 0xfef08a], [235, 590, 0xfde68a], [375, 610, 0xfffbeb],
+    [980, 380, 0xfef08a], [1100, 395, 0xfde68a], [565, 625, 0xfffbeb], [770, 705, 0xfef08a],
+  ] as const) {
     const patch = scene.add
       .image(wx, wy, SCENIC_TEX_B.wheatPatch)
-      .setScale(1.35)
+      .setScale(1.22)
+      .setTint(wt)
       .setDepth(DEPTH.floor + 1.2);
     scene.tweens.add({
       targets: patch,
@@ -100,7 +123,7 @@ export function renderGoldenwindPlains(scene: Phaser.Scene): ScenicRenderResult 
     objects.push(patch);
   }
 
-  for (const [hx, hy] of [[440, 420], [490, 440], [830, 355]]) {
+  for (const [hx, hy] of [[440, 420], [490, 440], [965, 345]]) {
     objects.push(
       scene.add.image(hx, hy, SCENIC_TEX_B.hayBale).setOrigin(0.5, 1).setScale(1.25).setDepth(computeYDepth(hy, SCENIC_H)),
     );
@@ -123,7 +146,7 @@ export function renderGoldenwindPlains(scene: Phaser.Scene): ScenicRenderResult 
   if (scene.textures.exists(P)) {
     for (const [tx, ty, fr, sc] of [
       [130, 300, 'oak_large_1', 1.4], [1160, 290, 'oak_large_2', 1.45],
-      [140, 690, 'oak_med_3', 1.3], [1140, 680, 'oak_large_1', 1.35],
+      [140, 690, 'oak_med_3', 1.3], [1175, 745, 'oak_large_1', 1.3],
     ] as const) {
       if (scene.textures.get(P).has(fr)) {
         objects.push(
@@ -133,8 +156,9 @@ export function renderGoldenwindPlains(scene: Phaser.Scene): ScenicRenderResult 
     }
   }
   if (scene.textures.exists(WAVE4_ASSET_KEYS.w5Bridge1)) {
+    // Brook center at x=925 is 620 + Math.sin(925 * 0.012) * 32 ≈ 588
     objects.push(
-      scene.add.image(925, 650, WAVE4_ASSET_KEYS.w5Bridge1).setOrigin(0.5, 1).setScale(1.15).setDepth(DEPTH.floor + 2.2),
+      scene.add.image(925, 588, WAVE4_ASSET_KEYS.w5Bridge1).setOrigin(0.5, 0.5).setAngle(90).setScale(1.1).setDepth(DEPTH.floor + 2.2),
     );
   }
 
