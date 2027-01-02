@@ -8,6 +8,7 @@ import type { WeaponType } from '../items/ItemTypes';
 import { WorldManager } from '../world/WorldManager';
 import { MultiplayerClient } from './MultiplayerClient';
 import { isSameMultiplayerMap, type MpChatMessage, type PeerState } from './MultiplayerProtocol';
+import { PartySystem } from './PartySystem';
 
 interface RemoteAvatar {
   container: Phaser.GameObjects.Container;
@@ -222,8 +223,12 @@ export class RemotePlayerManager {
       }
 
       const ratio = Math.max(0, Math.min(1, peer.hp / Math.max(1, peer.maxHp)));
+      const inParty = PartySystem.isPartyMember(peer.peerId);
+      const isPartyLeader = inParty && PartySystem.getLeaderPeerId() === peer.peerId;
       av.hpFill.width = Math.round(32 * ratio);
-      av.label.setText(`Lv.${peer.level} ${peer.displayName}`);
+      av.hpFill.setFillStyle(inParty ? 0x4ade80 : 0x38bdf8, 1);
+      const prefix = isPartyLeader ? '👑 ' : inParty ? '★ ' : '';
+      av.label.setText(`${prefix}Lv.${peer.level} ${peer.displayName}`);
 
       if (av.bubble && now > av.bubbleExpireMs) {
         av.bubble.destroy();

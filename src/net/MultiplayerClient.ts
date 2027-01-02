@@ -9,7 +9,9 @@ import {
   type MpChatMessage,
   type MpClockSyncMessage,
   type MpConnectionStatus,
+  type MpPartyMessage,
   type MpTransportMode,
+  type MpXpShareMessage,
   type PeerState,
 } from './MultiplayerProtocol';
 import { SupabaseRealtimeTransport } from './SupabaseRealtimeTransport';
@@ -35,6 +37,7 @@ class MultiplayerController {
   private status: MpConnectionStatus = 'disconnected';
   private lastError = '';
   private peerId = '';
+  private displayName = 'Adventurer';
   private roomCode = '';
   private roomName = '';
   private wsUrl = '';
@@ -46,12 +49,15 @@ class MultiplayerController {
   private readonly stateListeners = new Set<() => void>();
   private readonly chatListeners = new Set<(msg: MpChatMessage) => void>();
   private readonly clockListeners = new Set<(msg: MpClockSyncMessage) => void>();
+  private readonly partyListeners = new Set<(msg: MpPartyMessage) => void>();
+  private readonly xpShareListeners = new Set<(msg: MpXpShareMessage) => void>();
   private readonly peerJoinListeners = new Set<() => void>();
 
   getStatus(): MpConnectionStatus { return this.status; }
   getTransportMode(): MpTransportMode { return this.mode; }
   getLastError(): string { return this.lastError; }
   getPeerId(): string { return this.peerId; }
+  getLocalDisplayName(): string { return CloudAuthService.getUser()?.displayName ?? this.displayName; }
   getRoomCode(): string { return this.roomCode; }
   getWsUrl(): string { return this.wsUrl; }
   isConnected(): boolean {
@@ -87,6 +93,16 @@ class MultiplayerController {
   onClockSync(cb: (msg: MpClockSyncMessage) => void): () => void {
     this.clockListeners.add(cb);
     return () => { this.clockListeners.delete(cb); };
+  }
+
+  onParty(cb: (msg: MpPartyMessage) => void): () => void {
+    this.partyListeners.add(cb);
+    return () => { this.partyListeners.delete(cb); };
+  }
+
+  onXpShare(cb: (msg: MpXpShareMessage) => void): () => void {
+    this.xpShareListeners.add(cb);
+    return () => { this.xpShareListeners.delete(cb); };
   }
 
   onPeerJoined(cb: () => void): () => void {
@@ -128,6 +144,7 @@ class MultiplayerController {
     this.roomName = opts?.roomName?.trim() || code;
     this.wsUrl = SUPABASE_REALTIME_URL;
     this.isHost = Boolean(opts?.isHost);
+    this.displayName = identity.displayName || 'Adventurer';
     this.peerId = `rt_${Math.random().toString(36).slice(2, 10)}`;
     this.peers.clear();
     this.chatLog.length = 0;
@@ -178,6 +195,8 @@ class MultiplayerController {
       },
       onChat: (msg) => this.emitChat(msg),
       onClockSync: (msg) => this.emitClock(msg),
+      onParty: (msg) => { for (const cb of this.partyListeners) cb(msg); },
+      onXpShare: (msg) => { for (const cb of this.xpShareListeners) cb(msg); },
       onClose: () => {
         if (this.mode === 'supabase') {
           this.status = 'disconnected';
@@ -225,6 +244,7 @@ class MultiplayerController {
     this.roomName = opts?.roomName?.trim() || code;
     this.wsUrl = cleanUrl;
     this.isHost = Boolean(opts?.isHost);
+    this.displayName = identity.displayName || 'Adventurer';
     this.peers.clear();
     this.chatLog.length = 0;
     this.emitState();
@@ -317,6 +337,14 @@ class MultiplayerController {
           this.emitChat({ peerId: msg.peerId, displayName: msg.displayName, text: msg.text, ts: msg.ts });
           return;
         }
+        if (msg.type === 'party' && msg.party.fromPeerId !== this.peerId) {
+          for (const cb of this.partyListeners) cb(msg.party);
+          return;
+        }
+        if (msg.type === 'xp_share' && msg.xp.peerId !== this.peerId) {
+          for (const cb of this.xpShareListeners) cb(msg.xp);
+          return;
+        }
         if (msg.type === 'error') {
           clearTimeout(timeout);
           this.lastError = msg.message;
@@ -380,6 +408,18 @@ class MultiplayerController {
     }
     if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return;
     this.ws.send(JSON.stringify({ type: 'clock', totalGameMinutes: whole, force }));
+  }
+
+  sendParty(msg: MpPartyMessage): void {
+    if (!this.isConnected()) return;
+    if (this.mode === 'supabase') this.realtime.sendParty(msg);
+    else if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify({ type: 'party', party: msg }));
+  }
+
+  sendXpShare(msg: MpXpShareMessage): void {
+    if (!this.isConnected()) return;
+    if (this.mode === 'supabase') this.realtime.sendXpShare(msg);
+    else if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify({ type: 'xp_share', xp: msg }));
   }
 
   sendChat(text: string): void {

@@ -1,12 +1,14 @@
 import type { RealtimeChannel } from '@supabase/supabase-js';
 import { getSupabaseClient } from '../core/SupabaseClient';
-import type { MpChatMessage, MpClockSyncMessage, PeerState } from './MultiplayerProtocol';
+import type { MpChatMessage, MpClockSyncMessage, MpPartyMessage, MpXpShareMessage, PeerState } from './MultiplayerProtocol';
 
 export interface RealtimeTransportHandlers {
   onPeersSync: (peers: PeerState[]) => void;
   onPeerState: (peer: PeerState) => void;
   onChat: (msg: MpChatMessage) => void;
   onClockSync: (msg: MpClockSyncMessage) => void;
+  onParty: (msg: MpPartyMessage) => void;
+  onXpShare: (msg: MpXpShareMessage) => void;
   onClose: () => void;
 }
 
@@ -111,6 +113,20 @@ export class SupabaseRealtimeTransport {
         }
       });
 
+      ch.on('broadcast', { event: 'party' }, (payload) => {
+        const msg = payload?.payload as MpPartyMessage | undefined;
+        if (msg && typeof msg.partyId === 'string' && typeof msg.fromPeerId === 'string' && msg.fromPeerId !== this.peerId) {
+          handlers.onParty(msg);
+        }
+      });
+
+      ch.on('broadcast', { event: 'xp_share' }, (payload) => {
+        const msg = payload?.payload as MpXpShareMessage | undefined;
+        if (msg && typeof msg.eventId === 'string' && typeof msg.peerId === 'string' && msg.peerId !== this.peerId && msg.baseXp > 0) {
+          handlers.onXpShare(msg);
+        }
+      });
+
       ch.subscribe((status, err) => {
         if (status === 'SUBSCRIBED') {
           clearTimeout(timeout);
@@ -175,6 +191,16 @@ export class SupabaseRealtimeTransport {
         ts: Date.now(),
       } satisfies MpClockSyncMessage,
     });
+  }
+
+  sendParty(msg: MpPartyMessage): void {
+    if (!this.isConnected || !this.channel) return;
+    void this.channel.send({ type: 'broadcast', event: 'party', payload: msg });
+  }
+
+  sendXpShare(msg: MpXpShareMessage): void {
+    if (!this.isConnected || !this.channel) return;
+    void this.channel.send({ type: 'broadcast', event: 'xp_share', payload: msg });
   }
 
   sendChat(text: string): MpChatMessage | null {

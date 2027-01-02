@@ -26,6 +26,33 @@ export interface MpClockSyncMessage {
   ts: number;
 }
 
+export type MpPartyAction = 'invite' | 'accept' | 'decline' | 'leave' | 'kick' | 'sync';
+
+export interface MpPartyMessage {
+  action: MpPartyAction;
+  partyId: string;
+  fromPeerId: string;
+  fromName: string;
+  toPeerId?: string;
+  leaderPeerId?: string;
+  memberPeerIds?: string[];
+  ts: number;
+}
+
+export type MpXpSourceKind = 'enemy' | 'elite' | 'goblin' | 'boss';
+
+export interface MpXpShareMessage {
+  eventId: string;
+  partyId: string;
+  peerId: string;
+  killerName: string;
+  baseXp: number;
+  zone: string;
+  floor: number;
+  sourceKind: MpXpSourceKind;
+  ts: number;
+}
+
 export interface MpChatMessage {
   peerId: string;
   displayName: string;
@@ -50,6 +77,8 @@ export type MpServerMsg =
   | { type: 'peer_leave'; peerId: string }
   | { type: 'chat'; peerId: string; displayName: string; text: string; ts: number }
   | { type: 'clock'; peerId: string; totalGameMinutes: number; force?: boolean; ts: number }
+  | { type: 'party'; party: MpPartyMessage }
+  | { type: 'xp_share'; xp: MpXpShareMessage }
   | { type: 'pong'; ts: number }
   | { type: 'error'; message: string };
 
@@ -146,6 +175,55 @@ export function parseServerMessage(raw: string): MpServerMsg | null {
         force: Boolean(obj.force),
         ts: Number(obj.ts) || Date.now(),
       };
+    }
+    if (t === 'party' && obj.party && typeof obj.party === 'object') {
+      const p = obj.party as Record<string, unknown>;
+      const validActions = new Set<string>(['invite', 'accept', 'decline', 'leave', 'kick', 'sync']);
+      if (typeof p.action === 'string' && validActions.has(p.action) && typeof p.partyId === 'string' && typeof p.fromPeerId === 'string') {
+        const members = Array.isArray(p.memberPeerIds) ? p.memberPeerIds.filter((x): x is string => typeof x === 'string') : undefined;
+        return {
+          type: 'party',
+          party: {
+            action: p.action as MpPartyAction,
+            partyId: p.partyId,
+            fromPeerId: p.fromPeerId,
+            fromName: typeof p.fromName === 'string' ? p.fromName : 'Adventurer',
+            toPeerId: typeof p.toPeerId === 'string' ? p.toPeerId : undefined,
+            leaderPeerId: typeof p.leaderPeerId === 'string' ? p.leaderPeerId : undefined,
+            memberPeerIds: members,
+            ts: Number(p.ts) || Date.now(),
+          },
+        };
+      }
+    }
+    if (t === 'xp_share' && obj.xp && typeof obj.xp === 'object') {
+      const x = obj.xp as Record<string, unknown>;
+      const validSrc = new Set<string>(['enemy', 'elite', 'goblin', 'boss']);
+      if (
+        typeof x.eventId === 'string' &&
+        typeof x.partyId === 'string' &&
+        typeof x.peerId === 'string' &&
+        typeof x.baseXp === 'number' &&
+        Number.isFinite(x.baseXp) &&
+        x.baseXp > 0 &&
+        typeof x.zone === 'string' &&
+        typeof x.floor === 'number'
+      ) {
+        return {
+          type: 'xp_share',
+          xp: {
+            eventId: x.eventId,
+            partyId: x.partyId,
+            peerId: x.peerId,
+            killerName: typeof x.killerName === 'string' ? x.killerName : 'Adventurer',
+            baseXp: Math.floor(x.baseXp),
+            zone: x.zone,
+            floor: Math.floor(x.floor),
+            sourceKind: (typeof x.sourceKind === 'string' && validSrc.has(x.sourceKind) ? x.sourceKind : 'enemy') as MpXpSourceKind,
+            ts: Number(x.ts) || Date.now(),
+          },
+        };
+      }
     }
     if (t === 'pong') return { type: 'pong', ts: Number(obj.ts) || Date.now() };
     if (t === 'error' && typeof obj.message === 'string') return { type: 'error', message: obj.message };

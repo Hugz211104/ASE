@@ -220,6 +220,46 @@ wss.on('connection', (ws) => {
         },
         peerId,
       );
+      return;
+    }
+
+    if (msg.type === 'party' && msg.party && typeof msg.party === 'object') {
+      const p = msg.party;
+      const validActions = new Set(['invite', 'accept', 'decline', 'leave', 'kick', 'sync']);
+      if (!validActions.has(p.action)) return;
+      const party = {
+        action: p.action,
+        partyId: safeStr(p.partyId, 32, ''),
+        fromPeerId: peerId,
+        fromName: entry.state.displayName,
+        toPeerId: p.toPeerId ? safeStr(p.toPeerId, 48, '') : undefined,
+        leaderPeerId: p.leaderPeerId ? safeStr(p.leaderPeerId, 48, '') : undefined,
+        memberPeerIds: Array.isArray(p.memberPeerIds)
+          ? p.memberPeerIds.slice(0, 8).map((id) => safeStr(id, 48, '')).filter(Boolean)
+          : undefined,
+        ts: Date.now(),
+      };
+      if (!party.partyId) return;
+      broadcast(roomCode, { type: 'party', party }, peerId);
+      return;
+    }
+
+    if (msg.type === 'xp_share' && msg.xp && typeof msg.xp === 'object') {
+      const x = msg.xp;
+      const validSrc = new Set(['enemy', 'elite', 'goblin', 'boss']);
+      const xp = {
+        eventId: safeStr(x.eventId, 48, ''),
+        partyId: safeStr(x.partyId, 32, ''),
+        peerId,
+        killerName: entry.state.displayName,
+        baseXp: Math.floor(safeNum(x.baseXp, 0, 1, 100_000)),
+        zone: safeStr(x.zone, 24, 'FIELD'),
+        floor: Math.floor(safeNum(x.floor, 1, 1, 999)),
+        sourceKind: validSrc.has(x.sourceKind) ? x.sourceKind : 'enemy',
+        ts: Date.now(),
+      };
+      if (!xp.eventId || !xp.partyId || xp.baseXp <= 0) return;
+      broadcast(roomCode, { type: 'xp_share', xp }, peerId);
     }
   });
 

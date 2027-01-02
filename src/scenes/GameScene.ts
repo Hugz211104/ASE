@@ -19,6 +19,8 @@ import { Player } from '../entities/Player';
 import { InventorySystem } from '../items/InventorySystem';
 import { rollEnemyDrops, rollGearItem } from '../items/ItemGenerator';
 import { LootDropManager } from '../items/LootDropManager';
+import { isSameMultiplayerMap, type MpXpSourceKind } from '../net/MultiplayerProtocol';
+import { computeSharedXpForMember, PartySystem } from '../net/PartySystem';
 import { RemotePlayerManager } from '../net/RemotePlayerManager';
 import { MultiplayerHud } from '../ui/MultiplayerHud';
 import { AmbientVfxManager } from '../world/AmbientVfxManager';
@@ -45,6 +47,8 @@ export class GameScene extends Phaser.Scene {
   private leavingToTitle = false;
   private unsubClockPhase?: () => void;
   private unsubWorldEvents?: () => void;
+  private unsubPartyXp?: () => void;
+  private unsubPartyNotice?: () => void;
 
   private readonly onTravel = (payload: TravelPayload): void => {
     this.teleport.cancel(false);
@@ -173,7 +177,7 @@ export class GameScene extends Phaser.Scene {
           this.loot.spawnSkillScroll(enemy.hitboxCenterX, enemy.hitboxCenterY, InventorySystem.rollBossSkillScroll());
         }
         const baseXp = isElite ? 85 : kind === 'shield' ? 36 : 22;
-        this.grantXp(Math.round(baseXp * (1 + (this.zones.floor - 1) * 0.35)));
+        this.grantXp(Math.round(baseXp * (1 + (this.zones.floor - 1) * 0.35)), isElite ? 'elite' : 'enemy');
         if (isElite) {
           WorldManager.recordUniqueEnemyDefeat(WorldManager.currentRegionId, `elite:f${this.zones.floor}:${kind}`);
           WorldManager.recordClearedEncounter(WorldManager.currentRegionId, `elite_camp:f${this.zones.floor}`);
@@ -203,7 +207,7 @@ export class GameScene extends Phaser.Scene {
         }
         this.loot.spawnMaterial(gob.hitboxCenterX, gob.hitboxCenterY, 'crystal_shard', 2);
         this.loot.spawnMaterial(gob.hitboxCenterX, gob.hitboxCenterY, 'iron_ore', 4);
-        this.grantXp(Math.round(115 * (1 + (this.zones.floor - 1) * 0.35)));
+        this.grantXp(Math.round(115 * (1 + (this.zones.floor - 1) * 0.35)), 'goblin');
         EventBus.emit('ui:toast', { message: '★ YÊU TINH KHO BÁU BỊ HẠ — MƯA CHIẾN LỢI PHẨM!', color: '#facc15' });
         this.syncPlayerFromInventory(false);
       },
@@ -228,7 +232,7 @@ export class GameScene extends Phaser.Scene {
         if (floor >= 3 && Math.random() < 0.2) {
           this.loot.spawnSkillScroll(boss.hitboxCenterX + 18, boss.hitboxCenterY, InventorySystem.rollBossSkillScroll());
         }
-        this.grantXp(Math.round(240 * (1 + (floor - 1) * 0.4)));
+        this.grantXp(Math.round(240 * (1 + (floor - 1) * 0.4)), 'boss');
         SaveSystem.saveSnapshot(InventorySystem.toSnapshot());
         this.syncPlayerFromInventory(false);
       },
@@ -317,11 +321,29 @@ export class GameScene extends Phaser.Scene {
       this.weather?.configure(env, this.zones.zone, this.zones.worldWidth, this.zones.worldHeight);
       this.ambientVfx?.configure(this.zones.zone, env, this.zones.worldWidth, this.zones.worldHeight);
     });
+    this.unsubPartyXp = PartySystem.onXpShare((msg) => {
+      const sameMap = isSameMultiplayerMap(msg.zone, msg.floor, this.zones.zone, this.zones.floor);
+      const sharedXp = computeSharedXpForMember(msg.baseXp, sameMap);
+      if (sharedXp <= 0) return;
+      this.grantXp(sharedXp, msg.sourceKind, true);
+      const tag = sameMap ? 'cùng map' : 'khác map';
+      EventBus.emit('ui:toast', {
+        message: `✨ +${sharedXp} XP Tổ đội (${tag} · từ ${msg.killerName})`,
+        color: '#4ade80',
+      });
+      this.syncPlayerFromInventory(false);
+    });
+    this.unsubPartyNotice = PartySystem.onNotice((notice) => {
+      EventBus.emit('ui:toast', { message: notice.message, color: notice.color });
+    });
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.cleanup, this);
   }
 
-  private grantXp(amount: number): void {
-    const res = InventorySystem.addXp(amount);
+  private grantXp(amount: number, sourceKind: MpXpSourceKind = 'enemy', fromParty = false): void {
+    const effectiveAmount = fromParty
+      ? amount
+      : PartySystem.shareKillXp(amount, this.zones.zone, this.zones.floor, sourceKind);
+    const res = InventorySystem.addXp(effectiveAmount);
     if (res.levelsGained > 0) {
       this.player.healFlat(this.player.currentMaxHp, true);
       this.vfx.playSprite({ key: 'vfx_golden_quake', x: this.player.hitboxCenterX, y: this.player.hitboxCenterY + 6, scale: 1.2, depth: DEPTH.vfx + 2 });
@@ -372,6 +394,10 @@ export class GameScene extends Phaser.Scene {
     this.unsubClockPhase = undefined;
     this.unsubWorldEvents?.();
     this.unsubWorldEvents = undefined;
+    this.unsubPartyXp?.();
+    this.unsubPartyXp = undefined;
+    this.unsubPartyNotice?.();
+    this.unsubPartyNotice = undefined;
     BgmSynth.stop();
     this.ambientAudio?.destroy();
     this.ambientVfx?.destroy();
