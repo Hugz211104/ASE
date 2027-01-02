@@ -22,6 +22,10 @@ export class ThemedMapsPreviewScene extends Phaser.Scene {
     super('ThemedMapsPreviewScene');
   }
 
+  init(data?: { mapId?: ThemedMapId }): void {
+    if (data?.mapId) this.activeId = data.mapId;
+  }
+
   create(): void {
     this.buildMap(this.activeId);
     this.createToolbar();

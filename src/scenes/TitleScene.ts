@@ -8,6 +8,7 @@ import { I18n, t } from '../core/I18n';
 import { SaveSystem } from '../core/SaveSystem';
 import { InventorySystem } from '../items/InventorySystem';
 import { WorldManager } from '../world/WorldManager';
+import { MapReviewOverlay } from '../ui/MapReviewOverlay';
 import { TutorialGuideOverlay } from '../ui/TutorialGuideOverlay';
 import { bindClick, escHtml, getUiLayer } from '../ui/UiDom';
 
@@ -21,6 +22,7 @@ export class TitleScene extends Phaser.Scene {
   private gridG?: Phaser.GameObjects.Graphics;
   private uiEl?: HTMLDivElement;
   private guideOverlay?: TutorialGuideOverlay;
+  private mapReviewOverlay?: MapReviewOverlay;
   private starting = false;
   private confirmReset = false;
   private selectedClass: HeroClassId = 'longsword';
@@ -70,6 +72,7 @@ export class TitleScene extends Phaser.Scene {
     this.uiEl.style.cssText = 'position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:auto;';
     getUiLayer().appendChild(this.uiEl);
     this.guideOverlay = new TutorialGuideOverlay(this, () => this.guideOverlay?.hide());
+    this.mapReviewOverlay = new MapReviewOverlay(this, () => this.mapReviewOverlay?.hide());
     this.renderDom();
     this.unsubFs = onFullscreenChange(() => this.renderDom());
 
@@ -80,12 +83,13 @@ export class TitleScene extends Phaser.Scene {
   }
 
   private readonly onKeyStart = (): void => {
-    if (this.guideOverlay?.isOpen) return;
+    if (this.guideOverlay?.isOpen || this.mapReviewOverlay?.isOpen) return;
     this.launchGame(false);
   };
 
   private readonly onKeyEsc = (): void => {
-    if (this.guideOverlay?.isOpen) this.guideOverlay.hide();
+    if (this.mapReviewOverlay?.isOpen) this.mapReviewOverlay.hide();
+    else if (this.guideOverlay?.isOpen) this.guideOverlay.hide();
   };
 
   private renderDom(): void {
@@ -129,7 +133,7 @@ export class TitleScene extends Phaser.Scene {
         <button class="as-btn" data-act="guide-deflect" style="font-size:12.5px">🛡 ${I18n.getLang() === 'vi' ? 'HƯỚNG DẪN ĐỠ & DEFLECT' : 'BLOCK & DEFLECT GUIDE'}</button>
         <button class="as-btn" data-act="guide-kbd" style="font-size:12.5px">⌨ ${I18n.getLang() === 'vi' ? 'BẢNG PHÍM TẮT' : 'KEYBOARD CONTROLS'}</button>
         <button class="as-btn" data-act="open-editor" style="font-size:12.5px">🛠 ${I18n.getLang() === 'vi' ? 'TẠO MAP (KÉO-THẢ)' : 'MAP EDITOR'}</button>
-        <button class="as-btn" data-act="open-themed" style="font-size:12.5px">🗺 ${I18n.getLang() === 'vi' ? '6 MAP CHỦ ĐỀ MỚI' : '6 THEMED MAPS'}</button>
+        <button class="as-btn gold" data-act="open-map-review" style="font-size:12.5px">🗺 ${I18n.getLang() === 'vi' ? 'REVIEW MAP' : 'MAP REVIEW'}</button>
       </div>
       <div class="as-card" style="margin-top:clamp(10px, 2.5vh, 22px);padding:4px 16px;font-size:clamp(12px, 2.2vw, 14px);font-weight:700;color:#fde68a;text-align:center">${escHtml(t('title.records', { floor: rec.bestFloor, kills: rec.bestKills }))}</div>
       <div style="position:absolute;bottom:10px;font-size:12.5px;color:#e0c389;text-align:center;padding:0 12px;text-shadow:1px 1px 0 #120a24">${escHtml(hasSave ? t('title.hint_save') : t('title.hint_new'))}</div>`;
@@ -145,6 +149,7 @@ export class TitleScene extends Phaser.Scene {
       I18n.toggleLang();
       this.renderDom();
       this.guideOverlay?.refreshIfOpen();
+      this.mapReviewOverlay?.refreshIfOpen();
     });
     bindClick(this.uiEl.querySelector('[data-act="guide-deflect"]'), () => {
       AudioManager.unlock();
@@ -161,10 +166,10 @@ export class TitleScene extends Phaser.Scene {
       AudioManager.playUiClick();
       this.scene.start('MapEditorScene');
     });
-    bindClick(this.uiEl.querySelector('[data-act="open-themed"]'), () => {
+    bindClick(this.uiEl.querySelector('[data-act="open-map-review"]'), () => {
       AudioManager.unlock();
       AudioManager.playUiClick();
-      this.scene.start('ThemedMapsPreviewScene');
+      this.mapReviewOverlay?.show();
     });
     bindClick(this.uiEl.querySelector('[data-act="start"]'), () => this.launchGame(false));
     bindClick(this.uiEl.querySelector('[data-act="new"]'), () => {
@@ -210,6 +215,8 @@ export class TitleScene extends Phaser.Scene {
 
     this.guideOverlay?.destroy();
     this.guideOverlay = undefined;
+    this.mapReviewOverlay?.destroy();
+    this.mapReviewOverlay = undefined;
     this.uiEl?.remove();
     this.uiEl = undefined;
     this.cameras.main.fadeOut(200, 7, 10, 18);
@@ -238,6 +245,8 @@ export class TitleScene extends Phaser.Scene {
     this.input.keyboard?.off('keydown-ESC', this.onKeyEsc, this);
     this.guideOverlay?.destroy();
     this.guideOverlay = undefined;
+    this.mapReviewOverlay?.destroy();
+    this.mapReviewOverlay = undefined;
     this.uiEl?.remove();
     this.uiEl = undefined;
   }

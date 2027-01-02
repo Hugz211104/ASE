@@ -37,14 +37,19 @@ export class HavenfallV2PreviewScene extends Phaser.Scene {
   private showCollisions = false;
   private showLabels = true;
   private fitOverview = false;
+  private forcedFloor?: number;
 
   constructor() {
     super('HavenfallV2PreviewScene');
   }
 
+  init(data?: { floor?: number }): void {
+    this.forcedFloor = typeof data?.floor === 'number' ? data.floor : undefined;
+  }
+
   create(): void {
     const search = typeof window !== 'undefined' ? window.location.search : '';
-    const floor = search.includes('preview=ironhaven') ? 8 : search.includes('preview=timberbrook') ? 4 : 1;
+    const floor = this.forcedFloor ?? (search.includes('preview=ironhaven') ? 8 : search.includes('preview=timberbrook') ? 4 : 1);
     this.map = generateWorldMap('TOWN', floor);
     const worldW = this.map.cols * TILE_SIZE;
     const worldH = this.map.rows * TILE_SIZE;
