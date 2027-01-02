@@ -18,7 +18,7 @@ import {
 } from './ScenicTilemapRenderer';
 
 const GOLDENWIND_THEME: ScenicTilemapTheme = {
-  stealthixKey: SCENIC_ATLAS.stealthixAutumn,
+  stealthixKey: SCENIC_ATLAS.stealthixSpring,
   useCainosGrass: true,
   grassTint: 0xffe8a3,
   waterTint: 0xdcf5ff,

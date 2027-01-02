@@ -155,8 +155,8 @@ export function renderScenicTilemap(
         }
       } else if (cell === 'dirt') {
         stampImg(scene, wx, wy, S, 'dirt', DEPTH.floor, objects);
-        // Organic serrated grass tufts overlapping dirt edges where adjacent to grass
-        if (cellAt(grid, x, y - 1) === 'grass' && h > 0.45) {
+        // Organic serrated grass tufts overlapping dirt edges where adjacent to grass (skip on snow!)
+        if (!theme.skipMossLogs && cellAt(grid, x, y - 1) === 'grass' && h > 0.45) {
           stampImg(scene, wx + 16, wy + 4, AD, 'grass_tuft', DEPTH.floor + 0.5, objects, {
             originX: 0.5,
             originY: 0.5,
@@ -352,9 +352,9 @@ export function scatterCozyFoliage(
       const px = x * SCENIC_TILE_PX + 16;
       const py = y * SCENIC_TILE_PX + 26;
       const depth = computeYDepth(py, SCENIC_WORLD_H, 0.12);
-      if (h < 0.06) {
+      if (h < 0.06 && !theme.skipMossLogs) {
         stampImg(scene, px, py, AD, 'bush_lush', depth, objects, { originX: 0.5, originY: 1, scale: 1.3, tint: theme.bushTint });
-      } else if (h < 0.11) {
+      } else if (h < 0.11 && !theme.skipMossLogs) {
         stampImg(scene, px, py, AD, 'shrub_round', depth, objects, { originX: 0.5, originY: 1, scale: 1.4, tint: theme.bushTint });
       } else if (h < 0.15 && theme.hasMushrooms) {
         const mf = h < 0.125 ? 'mush_trio' : h < 0.14 ? 'mush_pair' : 'mush_big';
