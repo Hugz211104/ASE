@@ -255,7 +255,7 @@ export class ZoneManager {
       );
       if (style === 'walled_town') {
         for (const id of ['npc_guild_receptionist', 'npc_innkeeper', 'npc_town_guard', 'npc_river_angler', 'npc_event_bard']) this.interactables.push(new TownScheduleNpc(this.scene, id));
-        this.interactables.push(new WorldPortal(this.scene, 7, 13, '← Nhánh Tây: Khu Cảnh Quan', 0xf472b6, () => { AudioManager.playPortalEnter(); this.loadZone('FIELD', 11, 'south', true, undefined, 'overworld'); }));
+        this.interactables.push(new WorldPortal(this.scene, 4, 21, '← Nhánh Tây: Khu Cảnh Quan', 0xf472b6, () => { AudioManager.playPortalEnter(); this.loadZone('FIELD', 11, 'south', true, undefined, 'overworld'); }), new WorldPortal(this.scene, 16, 8, 'Bia Cổ: Sự Sụp Đổ Của Havenfall', 0x38bdf8, () => EventBus.emit('ui:toast', { message: '📜 "Từng là Thành Phố Thiên Đường giữa tầng mây — cho đến đêm Bầu Trời Vỡ Nát, Havenfall rơi xuống mặt đất..."', color: '#bae6fd' })));
       }
       const roads = getTownRoadPortals(this.floor);
       if (roads.north) { const r = roads.north; this.interactables.push(new WorldPortal(this.scene, cx, 1, r.label, r.tint, () => this.loadZone(r.zone, r.floor, r.spawnKey, true, undefined, r.layer), true, true)); }

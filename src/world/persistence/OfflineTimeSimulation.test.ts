@@ -55,14 +55,14 @@ describe('AS-008 OfflineTimeSimulation & Save v4 Migration', () => {
     const t0 = 1_700_000_000_000;
     const wm1 = new WorldManagerController();
     wm1.initializeNewWorld(777, t0); // Day 1 08:00 (Blacksmith at workshop 8,10)
-    expect(wm1.npcSchedules.getState('npc_blacksmith')?.destination).toEqual({ x: 8, y: 10 });
+    expect(wm1.npcSchedules.getState('npc_blacksmith')?.destination).toEqual({ x: 13, y: 20 });
     const exported = wm1.exportWorldSave()!;
 
     // Reload 3 real hours later (+15 in-game hours, capped at +12h -> 20:00 -> Blacksmith returning home 8,17!)
     const wm2 = new WorldManagerController();
     wm2.hydrateFromSave(exported, t0 + 3 * 60 * 60_000);
     expect(wm2.clock.getCurrentTime().formattedTime).toBe('20:00');
-    expect(wm2.npcSchedules.getState('npc_blacksmith')?.destination).toEqual({ x: 8, y: 17 });
+    expect(wm2.npcSchedules.getState('npc_blacksmith')?.destination).toEqual({ x: 13, y: 34 });
   });
 
   it('migrates v3 -> v4 cleanly while preserving worldSeed, regions & player stats, and rejects corrupted clock', () => {

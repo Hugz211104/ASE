@@ -79,10 +79,10 @@ function spawnSwayingTufts(
   out: Phaser.GameObjects.GameObject[],
 ): void {
   const spots: ReadonlyArray<[number, number]> = [
-    [2.6, 22.0], [6.4, 22.2], [7.8, 22.5], [10.6, 22.3],
-    [19.2, 22.3], [22.2, 22.5], [24.2, 22.0], [27.2, 22.2],
-    [8.2, 16.4], [9.4, 16.8], [20.6, 16.8], [21.8, 16.4],
-    [8.6, 7.2], [21.4, 7.2], [2.2, 14.5], [27.8, 14.5],
+    [5.6, 37.0], [11.4, 37.2], [18.8, 37.5], [23.6, 38.3],
+    [34.2, 38.3], [38.2, 37.5], [44.2, 37.0], [51.2, 37.2],
+    [16.2, 26.4], [19.4, 26.8], [36.6, 26.8], [39.8, 26.4],
+    [19.6, 13.2], [36.4, 13.2], [4.2, 24.5], [51.8, 24.5],
   ];
   spots.forEach(([tx, ty], idx) => {
     const img = scene.add
@@ -139,10 +139,10 @@ function spawnButterflies(
   out: Phaser.GameObjects.GameObject[],
 ): void {
   const configs: ReadonlyArray<{ x: number; y: number; dx: number; dy: number; color: number }> = [
-    { x: 7.4, y: 20.6, dx: 54, dy: -22, color: 0xfef08a },
-    { x: 22.8, y: 20.2, dx: -48, dy: -18, color: 0xe0f2fe },
-    { x: 11.4, y: 12.2, dx: 36, dy: -28, color: 0xfbcfe8 },
-    { x: 18.8, y: 12.6, dx: -38, dy: -24, color: 0xfde68a },
+    { x: 14.4, y: 35.6, dx: 54, dy: -22, color: 0xfef08a },
+    { x: 46.8, y: 27.2, dx: -48, dy: -18, color: 0xe0f2fe },
+    { x: 23.4, y: 21.2, dx: 36, dy: -28, color: 0xfbcfe8 },
+    { x: 33.8, y: 21.6, dx: -38, dy: -24, color: 0xfde68a },
   ];
 
   configs.forEach((cfg, idx) => {
@@ -185,9 +185,9 @@ function spawnDaytimeSunbeams(
 ): void {
   ensureSoftSunbeamTexture(scene);
   const beamPositions: ReadonlyArray<[number, number, number, number]> = [
-    [10.5 * TILE_SIZE, 9.5 * TILE_SIZE, 96, 220],
-    [16.2 * TILE_SIZE, 12.0 * TILE_SIZE, 118, 250],
-    [22.5 * TILE_SIZE, 14.5 * TILE_SIZE, 88, 210],
+    [13.5 * TILE_SIZE, 10.5 * TILE_SIZE, 118, 260],
+    [28.2 * TILE_SIZE, 20.0 * TILE_SIZE, 136, 280],
+    [43.5 * TILE_SIZE, 18.5 * TILE_SIZE, 110, 250],
   ];
   beamPositions.forEach(([x, y, w, h], idx) => {
     const beam = scene.add
@@ -305,8 +305,8 @@ function spawnCozyGardenPond(
   out: Phaser.GameObjects.GameObject[],
 ): void {
   ensureGardenPondTexture(scene);
-  const cx = Math.round(25.2 * TILE_SIZE);
-  const cy = Math.round(14.5 * TILE_SIZE);
+  const cx = Math.round(48.8 * TILE_SIZE);
+  const cy = Math.round(26.5 * TILE_SIZE);
   const pondImg = scene.add.image(cx, cy, GARDEN_POND_KEY).setDepth(DEPTH.floor + 1.2);
   out.push(pondImg);
 
@@ -347,10 +347,10 @@ export function renderHavenfallLifePass(
   out: Phaser.GameObjects.GameObject[],
 ): void {
   ensureLifeTextures(scene);
-  // Cozy chimney smoke from Inn (NW), SW cottage & SE cottage
-  spawnCozyChimneySmoke(scene, 4.1 * TILE_SIZE, 5.4 * TILE_SIZE - 104, out);
-  spawnCozyChimneySmoke(scene, 5.9 * TILE_SIZE, 21.3 * TILE_SIZE - 88, out);
-  spawnCozyChimneySmoke(scene, 24.3 * TILE_SIZE, 21.3 * TILE_SIZE - 102, out);
+  // Cozy chimney smoke from Adventurer Inn (SW), West Cottage & East Artisan Manor
+  spawnCozyChimneySmoke(scene, 7.6 * TILE_SIZE, 33.4 * TILE_SIZE - 104, out);
+  spawnCozyChimneySmoke(scene, 17.0 * TILE_SIZE, 36.2 * TILE_SIZE - 88, out);
+  spawnCozyChimneySmoke(scene, 40.8 * TILE_SIZE, 35.3 * TILE_SIZE - 102, out);
   spawnCozyGardenPond(scene, out);
   spawnSwayingTufts(scene, out);
   spawnWaterSparkles(scene, out);

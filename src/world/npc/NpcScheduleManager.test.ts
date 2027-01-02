@@ -13,7 +13,7 @@ describe('AS-008 NpcScheduleManager', () => {
     const bsMorning = mgr.getState('npc_blacksmith')!;
     expect(bsMorning.activity).toBe('work');
     expect(bsMorning.isShopOpen).toBe(true);
-    expect(bsMorning.destination).toEqual({ x: 8, y: 10 });
+    expect(bsMorning.destination).toEqual({ x: 13, y: 20 });
 
     // Transition smoothly to lunch break at 12:00 (no instant teleport!)
     const startX = bsMorning.x;
@@ -31,7 +31,7 @@ describe('AS-008 NpcScheduleManager', () => {
     mgr.reconcileAllForClock(23 * 60, true);
     expect(bsMorning.activity).toBe('sleep');
     expect(bsMorning.isShopOpen).toBe(false);
-    expect(bsMorning.destination).toEqual({ x: 8, y: 17 });
+    expect(bsMorning.destination).toEqual({ x: 13, y: 34 });
   });
 
   it('pauses NPC movement during player interaction and resumes cleanly afterwards', () => {

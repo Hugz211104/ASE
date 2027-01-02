@@ -4,7 +4,7 @@ import { collectHavenfallSolidTiles } from '../config/havenfallLayout';
 import { WORLD_CONFIG, type CampConfig } from '../config/worldConfig';
 import { generateEmeraldDeepwoodMap } from './EmeraldDeepwoodGenerator';
 import { generateFieldMap } from './FieldMazeGenerator';
-import { buildSolidGrid, carveLine, carveRect, collectPathCoords, makeGrid } from './MapGridUtils';
+import { buildSolidGrid, carveRect, collectPathCoords, makeGrid } from './MapGridUtils';
 import { generateScenicOverworldMap } from './OverworldScenicGenerator';
 import { buildScenicPlayableWorldMap, isScenicPlayableFloor } from './ScenicPlayableMaps';
 import { getSettlementStyle } from './WorldLayerRules';
@@ -44,32 +44,35 @@ function generateTown(): WorldMapData {
   carveRect(tiles, 0, 0, 0, cfg.rows - 1, WorldTileKind.Wall);
   carveRect(tiles, cfg.cols - 1, 0, cfg.cols - 1, cfg.rows - 1, WorldTileKind.Wall);
 
-  carveRect(tiles, cfg.northExit.x1, 0, cfg.northExit.x2, cfg.plaza.y1, WorldTileKind.Dirt);
+  // Grand North-South Royal Avenue (North Gate -> Central Plaza -> Market Boulevard)
+  carveRect(tiles, cfg.northExit.x1, 0, cfg.northExit.x2, cfg.plaza.y1, WorldTileKind.Stone);
   carveRect(tiles, cfg.plaza.x1, cfg.plaza.y1, cfg.plaza.x2, cfg.plaza.y2, WorldTileKind.Stone);
+  carveRect(tiles, 24, cfg.plaza.y2 + 1, 32, cfg.rows - 3, WorldTileKind.Dirt);
+  carveRect(tiles, 26, cfg.plaza.y2 + 1, 30, cfg.rows - 2, WorldTileKind.Stone);
 
-  // Market Street south avenue (cobble core + flanking dirt walkways in front of stalls)
-  carveRect(tiles, 12, cfg.plaza.y2 + 1, 17, 21, WorldTileKind.Dirt);
-  carveRect(tiles, 14, cfg.plaza.y2 + 1, 16, cfg.rows - 2, WorldTileKind.Stone);
+  // Upper Ward Boulevard: Fallen Sky-Cathedral (NW) <-> Central Avenue <-> Adventurer Guild (NE)
+  carveRect(tiles, 8, 9, 48, 11, WorldTileKind.Dirt);
+  carveRect(tiles, 9, 8, 17, 9, WorldTileKind.Stone); // Cathedral forecourt
+  carveRect(tiles, 39, 9, 48, 11, WorldTileKind.Stone); // Adventurer Guild forecourt
 
-  // District connecting pathways: Inn (NW), Guild (NE), Residential (SW & SE)
-  carveRect(tiles, 4, 5, 13, 6, WorldTileKind.Dirt);
-  carveRect(tiles, 17, 5, 25, 6, WorldTileKind.Dirt);
-  carveRect(tiles, 7, 16, 13, 17, WorldTileKind.Dirt);
-  carveRect(tiles, 7, 17, 8, 20, WorldTileKind.Dirt);
-  carveRect(tiles, 17, 16, 22, 17, WorldTileKind.Dirt);
-  carveRect(tiles, 21, 17, 22, 21, WorldTileKind.Dirt);
-  carveRect(tiles, 21, 20, 26, 21, WorldTileKind.Dirt); // Connecting path to SE cottage doorway
+  // Mid East-West Grand Boulevard: West Scenic Gate -> Blacksmith Ward -> Plaza -> East Waystone Spire
+  carveRect(tiles, 3, 19, 48, 22, WorldTileKind.Dirt);
+  carveRect(tiles, cfg.blacksmith.tx - 2, cfg.blacksmith.ty - 1, cfg.blacksmith.tx + 2, cfg.blacksmith.ty + 2, WorldTileKind.Stone);
+  carveRect(tiles, cfg.teleportGate.tx - 2, cfg.teleportGate.ty - 1, cfg.teleportGate.tx + 2, cfg.teleportGate.ty + 2, WorldTileKind.Stone);
+  // Connector lane from East Waystone down to East Lotus Pond & SE Residential Ward
+  carveRect(tiles, 44, 22, 47, 30, WorldTileKind.Dirt);
 
-  carveLine(tiles, cfg.blacksmith.tx - 1, cfg.blacksmith.ty, cfg.plaza.x1, cfg.blacksmith.ty, 1, WorldTileKind.Dirt);
-  carveLine(tiles, cfg.plaza.x2, cfg.teleportGate.ty, cfg.teleportGate.tx + 1, cfg.teleportGate.ty, 1, WorldTileKind.Dirt);
-  carveRect(tiles, cfg.blacksmith.tx - 1, cfg.blacksmith.ty - 1, cfg.blacksmith.tx + 2, cfg.blacksmith.ty + 2, WorldTileKind.Stone);
-  carveRect(tiles, cfg.teleportGate.tx - 1, cfg.teleportGate.ty - 1, cfg.teleportGate.tx + 1, cfg.teleportGate.ty + 2, WorldTileKind.Stone);
+  // South Residential Boulevards: Adventurer Inn (SW) <-> Market Street <-> Artisan Manor (SE)
+  carveRect(tiles, 6, 33, 24, 36, WorldTileKind.Dirt);
+  carveRect(tiles, 12, 22, 14, 33, WorldTileKind.Dirt); // West artisan-to-inn avenue
+  carveRect(tiles, 32, 35, 51, 37, WorldTileKind.Dirt);
 
-  // Trunk collision tiles aligned 1-to-1 with real oak & pine sprites placed by HavenfallRenderer
+  // Perimeter & park trees aligned 1-to-1 with real oak & pine sprites placed by HavenfallRenderer
   const decoTrees: TileCoord[] = [
-    { x: 1, y: 5 }, { x: 9, y: 4 }, { x: 20, y: 4 }, { x: 28, y: 5 },
-    { x: 1, y: 15 }, { x: 28, y: 14 },
-    { x: 1, y: 22 }, { x: 9, y: 22 }, { x: 21, y: 22 }, { x: 28, y: 22 },
+    { x: 2, y: 6 }, { x: 20, y: 6 }, { x: 36, y: 6 }, { x: 53, y: 6 },
+    { x: 2, y: 15 }, { x: 53, y: 15 },
+    { x: 2, y: 26 }, { x: 53, y: 26 },
+    { x: 2, y: 39 }, { x: 18, y: 39 }, { x: 37, y: 39 }, { x: 53, y: 39 },
   ];
   for (const t of decoTrees) tiles[t.y][t.x] = WorldTileKind.Tree;
 

@@ -11,7 +11,7 @@ describe('AS-007 RegionRegistry', () => {
   it('registers Havenfall and Emerald Deepwood with stable IDs and valid connections', () => {
     expect(RegionRegistry.has(REGION_IDS.havenfall)).toBe(true);
     expect(RegionRegistry.has(REGION_IDS.emeraldDeepwood)).toBe(true);
-    expect(RegionRegistry.get(REGION_IDS.havenfall)?.cols).toBe(30);
+    expect(RegionRegistry.get(REGION_IDS.havenfall)?.cols).toBe(56);
     expect(RegionRegistry.get(REGION_IDS.emeraldDeepwood)?.cols).toBe(64);
   });
 

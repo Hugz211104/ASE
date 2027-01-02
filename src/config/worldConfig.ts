@@ -28,15 +28,15 @@ export interface CampConfig {
 
 export const WORLD_CONFIG = {
   town: {
-    cols: 30,
-    rows: 24,
-    plaza: { x1: 10, y1: 8, x2: 20, y2: 16 },
-    fountain: { tx: 15, ty: 12, healRadiusTiles: 2.5, healPerSec: 25 },
-    blacksmith: { tx: 8, ty: 10, anvilTx: 9, anvilTy: 10 },
-    teleportGate: { tx: 22, ty: 10 },
-    northExit: { x1: 14, x2: 16, ty: 1 },
-    spawnCenter: { tx: 15, ty: 14 },
-    spawnFromNorth: { tx: 15, ty: 3 },
+    cols: 56,
+    rows: 42,
+    plaza: { x1: 21, y1: 16, x2: 35, y2: 26 },
+    fountain: { tx: 28, ty: 21, healRadiusTiles: 3.0, healPerSec: 25 },
+    blacksmith: { tx: 13, ty: 20, anvilTx: 14, anvilTy: 20 },
+    teleportGate: { tx: 44, ty: 19 },
+    northExit: { x1: 26, x2: 30, ty: 1 },
+    spawnCenter: { tx: 28, ty: 24 },
+    spawnFromNorth: { tx: 28, ty: 4 },
     interactRadius: 48,
   },
   field: {

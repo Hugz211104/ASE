@@ -1,5 +1,7 @@
 import Phaser from 'phaser';
+import { DEEPWOOD_ATLAS_KEYS } from '../assets/EmeraldDeepwoodManifest';
 import { HAVENFALL_ATLAS_KEYS } from '../assets/Wave2HavenfallManifest';
+import { WAVE4_ASSET_KEYS } from '../assets/Wave4SettlementManifest';
 import { computeYDepth, DEPTH, TILE_SIZE } from '../config/constants';
 import type { TimeOfDay } from '../config/environmentConfig';
 import {
@@ -173,91 +175,132 @@ export function updateHavenfallLighting(
 }
 
 function renderTownGateAndWalls(scene: Phaser.Scene, out: Phaser.GameObjects.GameObject[]): void {
-  // Seamless continuous battlement top row (y=0..32) & matching stone body (y=32..96) across north edge
-  for (const wx of [2, 6, 10, 20, 24, 28]) {
+  // Seamless continuous battlement top row (y=0..32) & matching stone body across full 56-tile north city wall
+  for (let wx = 2; wx < 56; wx += 4) {
+    if (wx >= 24 && wx <= 32) continue;
     placePixelSprite(scene, wx * TILE_SIZE, 32, H, 'wall_top_light', DEPTH.wall + 0.5, 1, out);
   }
-  for (let tx = 0; tx < 30; tx += 1) {
-    if (tx >= 12 && tx <= 18) continue;
+  for (let tx = 0; tx < 56; tx += 1) {
+    if (tx >= 24 && tx <= 32) continue;
     placePixelSprite(scene, (tx + 0.5) * TILE_SIZE, 96, H, 'wall_body_strip', DEPTH.wall + 0.2, 1, out);
   }
 
-  // Seamless merlon parapet directly above the Town Gate arch (x: 13.5..17.5, y: 0..32)
-  placePixelSprite(scene, 15.5 * TILE_SIZE, 32, H, 'wall_top_light', DEPTH.wall + 0.6, 1, out);
+  // Seamless merlon parapet directly above the Grand North Gate arch (x: 26..30)
+  placePixelSprite(scene, 28.5 * TILE_SIZE, 32, H, 'wall_top_light', DEPTH.wall + 0.6, 1, out);
 
-  // Fortified watchtowers aligned pixel-for-pixel at y=0..128 flanking the Town Gate
-  addContactShadow(scene, 12.1 * TILE_SIZE, 126, 114, 18, out);
-  addContactShadow(scene, 18.9 * TILE_SIZE, 126, 114, 18, out);
-  placePixelSprite(scene, 12.1 * TILE_SIZE, 128, H, 'watchtower', computeYDepth(128, TOWN_WORLD_H), 1, out);
-  placePixelSprite(scene, 18.9 * TILE_SIZE, 128, H, 'watchtower', computeYDepth(128, TOWN_WORLD_H), 1, out);
+  // Fortified watchtowers flanking the Grand North Gate
+  addContactShadow(scene, 24.6 * TILE_SIZE, 126, 118, 18, out);
+  addContactShadow(scene, 32.4 * TILE_SIZE, 126, 118, 18, out);
+  placePixelSprite(scene, 24.6 * TILE_SIZE, 128, H, 'watchtower', computeYDepth(128, TOWN_WORLD_H), 1, out);
+  placePixelSprite(scene, 32.4 * TILE_SIZE, 128, H, 'watchtower', computeYDepth(128, TOWN_WORLD_H), 1, out);
 
   // Arched stone portcullis gate overhead (player walks cleanly underneath)
-  placePixelSprite(scene, 15.5 * TILE_SIZE, 114, H, 'gate_arch', DEPTH.entity + 6, 1, out);
-
-  // Royal banners mounted cleanly in FRONT of the watchtower piers
-  placePixelSprite(scene, 13.4 * TILE_SIZE, 136, H, 'banner_blue', computeYDepth(136, TOWN_WORLD_H), 1, out);
-  placePixelSprite(scene, 17.6 * TILE_SIZE, 136, H, 'banner_red', computeYDepth(136, TOWN_WORLD_H), 1, out);
+  placePixelSprite(scene, 28.5 * TILE_SIZE, 114, H, 'gate_arch', DEPTH.entity + 6, 1, out);
+  placePixelSprite(scene, 25.9 * TILE_SIZE, 136, H, 'banner_blue', computeYDepth(136, TOWN_WORLD_H), 1, out);
+  placePixelSprite(scene, 31.1 * TILE_SIZE, 136, H, 'banner_red', computeYDepth(136, TOWN_WORLD_H), 1, out);
 }
 
 function renderDistrictBuildings(scene: Phaser.Scene, out: Phaser.GameObjects.GameObject[]): void {
   const K = HAVENFALL_ATLAS_KEYS;
+  const CP = DEEPWOOD_ATLAS_KEYS.cainosProps;
+  const CS = DEEPWOOD_ATLAS_KEYS.cainosStruct;
+  const W4 = WAVE4_ASSET_KEYS;
 
-  // F. Adventurer Inn (NW) — Hearth & Hollow golden tavern hall (lit windows at night!)
-  const innY = 5.4 * TILE_SIZE;
-  addContactShadow(scene, 5.5 * TILE_SIZE, innY - 4, 148, 22, out);
-  placeBuilding(scene, 5.5 * TILE_SIZE, innY, K.hhInnDay, K.hhInnNight, computeYDepth(innY, TOWN_WORLD_H), out);
+  // 1. NW UPPER WARD: Fallen Sky-Cathedral Sanctuary & Lore Ruins (Mondstadt Cathedral Echo!)
+  const cathY = 8.4 * TILE_SIZE;
+  addContactShadow(scene, 11.5 * TILE_SIZE, cathY - 4, 210, 28, out);
+  if (scene.textures.exists(W4.blueMonastery)) {
+    out.push(
+      scene.add
+        .image(Math.round(11.5 * TILE_SIZE), Math.round(cathY), W4.blueMonastery)
+        .setOrigin(0.5, 1)
+        .setScale(0.95)
+        .setTint(0xe0f2fe)
+        .setDepth(computeYDepth(cathY, TOWN_WORLD_H)),
+    );
+  }
+  registerGlow(scene, 11.5 * TILE_SIZE, 6.2 * TILE_SIZE, 72, 0x38bdf8, 0.34, out);
+  if (scene.textures.exists(CP)) {
+    for (const [rx, ry, fr] of [
+      [16.5, 7.2, 'goddess_statue'], [7.2, 8.8, 'pillar_ruined'], [15.5, 8.8, 'pillar_intact'],
+      [18.8, 7.4, 'pillar_ruined'], [49.5, 29.0, 'pillar_ruined'],
+    ] as const) {
+      if (scene.textures.get(CP).has(fr)) {
+        addContactShadow(scene, rx * TILE_SIZE, ry * TILE_SIZE - 2, 34, 10, out);
+        placePixelSprite(scene, rx * TILE_SIZE, ry * TILE_SIZE, CP, fr, computeYDepth(ry * TILE_SIZE, TOWN_WORLD_H), 1, out);
+      }
+    }
+  }
+  if (scene.textures.exists(CS) && scene.textures.get(CS).has('arch_mossy')) {
+    placePixelSprite(scene, 19.2 * TILE_SIZE, 9.2 * TILE_SIZE, CS, 'arch_mossy', computeYDepth(9.2 * TILE_SIZE, TOWN_WORLD_H), 1, out);
+  }
+  if (scene.textures.exists(W4.aetherCrystal)) {
+    out.push(
+      scene.add
+        .image(Math.round(6.6 * TILE_SIZE), Math.round(7.4 * TILE_SIZE), W4.aetherCrystal)
+        .setOrigin(0.5, 1)
+        .setScale(1.15)
+        .setDepth(computeYDepth(7.4 * TILE_SIZE, TOWN_WORLD_H)),
+    );
+  }
 
-  // B. Adventurer Guild (NE) — Hearth & Hollow Armory Hall (sword banner, sword rack & dummy!)
-  const guildY = 5.5 * TILE_SIZE;
-  addContactShadow(scene, 24.0 * TILE_SIZE, guildY - 4, 156, 22, out);
-  placeBuilding(scene, 24.0 * TILE_SIZE, guildY, K.hhGuildDay, K.hhGuildNight, computeYDepth(guildY, TOWN_WORLD_H), out);
-  placePixelSprite(scene, 21.2 * TILE_SIZE, 5.6 * TILE_SIZE, H, 'banner_blue', computeYDepth(5.6 * TILE_SIZE, TOWN_WORLD_H), 1, out);
-  placePixelSprite(scene, 26.8 * TILE_SIZE, 5.6 * TILE_SIZE, H, 'banner_red', computeYDepth(5.6 * TILE_SIZE, TOWN_WORLD_H), 1, out);
+  // 2. NE UPPER WARD: Adventurer Guild Quarter (Lễ Tân Aria at 43,10)
+  const guildY = 9.3 * TILE_SIZE;
+  addContactShadow(scene, 43.5 * TILE_SIZE, guildY - 4, 168, 22, out);
+  placeBuilding(scene, 43.5 * TILE_SIZE, guildY, K.hhGuildDay, K.hhGuildNight, computeYDepth(guildY, TOWN_WORLD_H), out);
+  placePixelSprite(scene, 39.8 * TILE_SIZE, 9.4 * TILE_SIZE, H, 'banner_blue', computeYDepth(9.4 * TILE_SIZE, TOWN_WORLD_H), 1, out);
+  placePixelSprite(scene, 47.2 * TILE_SIZE, 9.4 * TILE_SIZE, H, 'banner_red', computeYDepth(9.4 * TILE_SIZE, TOWN_WORLD_H), 1, out);
 
-  // C. Blacksmith Forge (West Wing) — Hearth & Hollow Blacksmith (chimneys, anvil, glowing night windows!)
-  const forgeY = 11.4 * TILE_SIZE;
-  addContactShadow(scene, 4.1 * TILE_SIZE, forgeY - 4, 184, 24, out);
-  placeBuilding(scene, 4.1 * TILE_SIZE, forgeY, K.hhForgeDay, K.hhForgeNight, computeYDepth(forgeY, TOWN_WORLD_H), out);
-  spawnForgeSmoke(scene, 5.7 * TILE_SIZE, forgeY - 122, out);
-  const forgeSign = scene.add
-    .text(Math.round(4.1 * TILE_SIZE), Math.round(forgeY - 118), 'FORGE', {
-      fontFamily: '"Pixelify Sans", monospace',
-      fontSize: '8px',
-      fontStyle: 'bold',
-      color: '#fde68a',
-      backgroundColor: '#2c1810',
-      stroke: '#0b0714',
-      strokeThickness: 2,
-      padding: { x: 4, y: 1 },
-    })
-    .setResolution(2)
-    .setOrigin(0.5)
-    .setDepth(computeYDepth(forgeY, TOWN_WORLD_H, 0.05));
-  out.push(forgeSign);
+  // 3. WEST ARTISAN WARD: Blacksmith Forge (Thợ Rèn Brom at 13,20)
+  const forgeY = 21.3 * TILE_SIZE;
+  addContactShadow(scene, 8.5 * TILE_SIZE, forgeY - 4, 184, 24, out);
+  placeBuilding(scene, 8.5 * TILE_SIZE, forgeY, K.hhForgeDay, K.hhForgeNight, computeYDepth(forgeY, TOWN_WORLD_H), out);
+  spawnForgeSmoke(scene, 10.1 * TILE_SIZE, forgeY - 122, out);
+  out.push(
+    scene.add
+      .text(Math.round(8.5 * TILE_SIZE), Math.round(forgeY - 118), 'LÒ RÈN BROM', {
+        fontFamily: '"Pixelify Sans", monospace', fontSize: '8px', fontStyle: 'bold',
+        color: '#fde68a', backgroundColor: '#2c1810', stroke: '#0b0714', strokeThickness: 2, padding: { x: 4, y: 1 },
+      })
+      .setResolution(2)
+      .setOrigin(0.5)
+      .setDepth(computeYDepth(forgeY, TOWN_WORLD_H, 0.05)),
+  );
+  for (const [ox, oy, fr] of [[11.5, 19.8, 'ore_crates'], [11.5, 20.9, 'gold_bin'], [11.5, 21.9, 'barrel']] as const) {
+    addContactShadow(scene, ox * TILE_SIZE, oy * TILE_SIZE - 2, 24, 9, out);
+    placePixelSprite(scene, ox * TILE_SIZE, oy * TILE_SIZE, H, fr, computeYDepth(oy * TILE_SIZE, TOWN_WORLD_H), 1, out);
+  }
+  registerGlow(scene, 10.8 * TILE_SIZE, 20.0 * TILE_SIZE, 42, 0xf97316, 0.28, out);
 
-  addContactShadow(scene, 6.5 * TILE_SIZE, 10.0 * TILE_SIZE - 2, 26, 10, out);
-  addContactShadow(scene, 6.5 * TILE_SIZE, 11.1 * TILE_SIZE - 2, 26, 10, out);
-  addContactShadow(scene, 6.5 * TILE_SIZE, 12.1 * TILE_SIZE - 2, 24, 9, out);
-  placePixelSprite(scene, 6.5 * TILE_SIZE, 10.0 * TILE_SIZE, H, 'ore_crates', computeYDepth(10.0 * TILE_SIZE, TOWN_WORLD_H), 1, out);
-  placePixelSprite(scene, 6.5 * TILE_SIZE, 11.1 * TILE_SIZE, H, 'gold_bin', computeYDepth(11.1 * TILE_SIZE, TOWN_WORLD_H), 1, out);
-  placePixelSprite(scene, 6.5 * TILE_SIZE, 12.1 * TILE_SIZE, H, 'barrel', computeYDepth(12.1 * TILE_SIZE, TOWN_WORLD_H), 1, out);
-  registerGlow(scene, 6.2 * TILE_SIZE, 10.1 * TILE_SIZE, 38, 0xf97316, 0.24, out);
+  // 4. SW RESIDENTIAL QUARTER: Adventurer Inn (Chủ Quán Trọ Mira) & West Cottage
+  const innY = 33.4 * TILE_SIZE;
+  addContactShadow(scene, 9.0 * TILE_SIZE, innY - 4, 156, 22, out);
+  placeBuilding(scene, 9.0 * TILE_SIZE, innY, K.hhInnDay, K.hhInnNight, computeYDepth(innY, TOWN_WORLD_H), out);
+  const swY = 36.2 * TILE_SIZE;
+  addContactShadow(scene, 16.0 * TILE_SIZE, swY - 4, 124, 20, out);
+  placeBuilding(scene, 16.0 * TILE_SIZE, swY, K.hhCottageRedDay, K.hhCottageRedNight, computeYDepth(swY, TOWN_WORLD_H), out);
 
-  // E. Residential District — Hearth & Hollow red cottage (SW) & blue artisan house (SE)
-  const swY = 21.3 * TILE_SIZE;
-  const seY = 21.3 * TILE_SIZE;
-  addContactShadow(scene, 4.9 * TILE_SIZE, swY - 4, 124, 20, out);
-  addContactShadow(scene, 25.0 * TILE_SIZE, seY - 4, 168, 22, out);
-  placeBuilding(scene, 4.9 * TILE_SIZE, swY, K.hhCottageRedDay, K.hhCottageRedNight, computeYDepth(swY, TOWN_WORLD_H), out);
-  placeBuilding(scene, 25.0 * TILE_SIZE, seY, K.hhCottageBlueDay, K.hhCottageBlueNight, computeYDepth(seY, TOWN_WORLD_H), out);
+  // 5. SE RESIDENTIAL QUARTER: East Artisan Manor & Garden Cottage
+  const seY = 35.3 * TILE_SIZE;
+  addContactShadow(scene, 41.5 * TILE_SIZE, seY - 4, 168, 22, out);
+  placeBuilding(scene, 41.5 * TILE_SIZE, seY, K.hhCottageBlueDay, K.hhCottageBlueNight, computeYDepth(seY, TOWN_WORLD_H), out);
+  if (scene.textures.exists(W4.yellowHouse1)) {
+    const gcY = 35.2 * TILE_SIZE;
+    addContactShadow(scene, 49.0 * TILE_SIZE, gcY - 4, 130, 20, out);
+    out.push(
+      scene.add
+        .image(Math.round(49.0 * TILE_SIZE), Math.round(gcY), W4.yellowHouse1)
+        .setOrigin(0.5, 1)
+        .setScale(0.84)
+        .setDepth(computeYDepth(gcY, TOWN_WORLD_H)),
+    );
+  }
 
-  // Clean horizontal picket fences, flowers & solid stone well
-  placePixelSprite(scene, 2.2 * TILE_SIZE, 21.4 * TILE_SIZE, A, 'wood_fence', computeYDepth(21.4 * TILE_SIZE, TOWN_WORLD_H), 2, out);
-  placePixelSprite(scene, 27.6 * TILE_SIZE, 21.4 * TILE_SIZE, A, 'wood_fence', computeYDepth(21.4 * TILE_SIZE, TOWN_WORLD_H), 2, out);
-  placePixelSprite(scene, 6.8 * TILE_SIZE, 21.4 * TILE_SIZE, A, 'flower_patch', DEPTH.landmark, 2, out);
-  placePixelSprite(scene, 22.8 * TILE_SIZE, 21.8 * TILE_SIZE, A, 'daisy_pair', DEPTH.landmark, 2, out);
-  addContactShadow(scene, 8.5 * TILE_SIZE, 19.0 * TILE_SIZE - 4, 48, 16, out);
-  placePixelSprite(scene, 8.5 * TILE_SIZE, 19.0 * TILE_SIZE, H, 'stone_well', computeYDepth(19.0 * TILE_SIZE, TOWN_WORLD_H), 1, out);
+  // Fences, flowers & SW Residential stone well
+  placePixelSprite(scene, 5.2 * TILE_SIZE, 33.4 * TILE_SIZE, A, 'wood_fence', computeYDepth(33.4 * TILE_SIZE, TOWN_WORLD_H), 2, out);
+  placePixelSprite(scene, 52.0 * TILE_SIZE, 35.2 * TILE_SIZE, A, 'wood_fence', computeYDepth(35.2 * TILE_SIZE, TOWN_WORLD_H), 2, out);
+  addContactShadow(scene, 12.5 * TILE_SIZE, 37.0 * TILE_SIZE - 4, 48, 16, out);
+  placePixelSprite(scene, 12.5 * TILE_SIZE, 37.0 * TILE_SIZE, H, 'stone_well', computeYDepth(37.0 * TILE_SIZE, TOWN_WORLD_H), 1, out);
 }
 
 function ensurePlazaMedallionTexture(scene: Phaser.Scene): string {
@@ -339,14 +382,14 @@ function renderMarketStallsAndPlaza(scene: Phaser.Scene, out: Phaser.GameObjects
   const medKey = ensurePlazaMedallionTexture(scene);
   const medallion = scene.add
     .image(fx, Math.round((f.ty + 0.5) * TILE_SIZE), medKey)
-    .setDisplaySize(144, 144)
-    .setAlpha(0.56)
+    .setDisplaySize(216, 216)
+    .setAlpha(0.62)
     .setDepth(DEPTH.floor + 0.72);
   out.push(medallion);
-  addContactShadow(scene, fx, fy - 4, 58, 18, out);
+  addContactShadow(scene, fx, fy - 4, 62, 18, out);
   placePixelSprite(scene, fx, fy, H, 'fountain', computeYDepth(fy, TOWN_WORLD_H), 1, out);
-  addContactShadow(scene, 17.5 * TILE_SIZE, 9.0 * TILE_SIZE - 2, 26, 10, out);
-  placePixelSprite(scene, 17.5 * TILE_SIZE, 9.0 * TILE_SIZE, H, 'statue', computeYDepth(9.0 * TILE_SIZE, TOWN_WORLD_H), 1, out);
+  addContactShadow(scene, 32.5 * TILE_SIZE, 17.0 * TILE_SIZE - 2, 26, 10, out);
+  placePixelSprite(scene, 32.5 * TILE_SIZE, 17.0 * TILE_SIZE, H, 'statue', computeYDepth(17.0 * TILE_SIZE, TOWN_WORLD_H), 1, out);
 
   // Medieval Waystone Shrine framing the East Teleport Gate so the rune portal feels grounded
   const tg = WORLD_CONFIG.town.teleportGate;
@@ -376,29 +419,19 @@ function renderMarketStallsAndPlaza(scene: Phaser.Scene, out: Phaser.GameObjects
   HAVENFALL_STALLS.forEach((s, idx) => {
     const cx = (s.tx + s.w / 2) * TILE_SIZE;
     const by = (s.ty + 1.0) * TILE_SIZE;
-    if (idx === 0 || idx === 3) {
+    if (idx % 2 === 0) {
       addContactShadow(scene, cx, by - 3, 60, 14, out);
       placePixelSprite(scene, cx, by, H, 'market_stall', computeYDepth(by, TOWN_WORLD_H), 1, out);
-      // Place supply barrel neatly on the outer flank so the central customer lane stays open
-      const bx = cx + (s.tx < 15 ? -40 : 40);
+      const bx = cx + (s.tx < 28 ? -40 : 40);
       addContactShadow(scene, bx, by - 2, 22, 8, out);
       placePixelSprite(scene, bx, by, H, 'barrel', computeYDepth(by, TOWN_WORLD_H), 1, out);
-    } else if (idx === 1) {
-      addContactShadow(scene, cx - 18, by - 2, 24, 9, out);
-      addContactShadow(scene, cx + 18, by - 2, 24, 9, out);
-      placePixelSprite(scene, cx - 18, by, H, 'apple_bin', computeYDepth(by, TOWN_WORLD_H), 1, out);
-      placePixelSprite(scene, cx + 18, by, H, 'crate_single', computeYDepth(by, TOWN_WORLD_H), 1, out);
     } else {
       addContactShadow(scene, cx - 18, by - 2, 24, 9, out);
       addContactShadow(scene, cx + 18, by - 2, 24, 9, out);
-      placePixelSprite(scene, cx - 18, by, H, 'crate_single', computeYDepth(by, TOWN_WORLD_H), 1, out);
-      placePixelSprite(scene, cx + 18, by, H, 'gold_bin', computeYDepth(by, TOWN_WORLD_H), 1, out);
+      placePixelSprite(scene, cx - 18, by, H, idx < 3 ? 'apple_bin' : 'crate_single', computeYDepth(by, TOWN_WORLD_H), 1, out);
+      placePixelSprite(scene, cx + 18, by, H, idx < 3 ? 'crate_single' : 'gold_bin', computeYDepth(by, TOWN_WORLD_H), 1, out);
     }
   });
-  addContactShadow(scene, 12.2 * TILE_SIZE, 22.4 * TILE_SIZE - 2, 24, 9, out);
-  addContactShadow(scene, 18.2 * TILE_SIZE, 22.4 * TILE_SIZE - 2, 24, 9, out);
-  placePixelSprite(scene, 12.2 * TILE_SIZE, 22.4 * TILE_SIZE, H, 'crate_single', computeYDepth(22.4 * TILE_SIZE, TOWN_WORLD_H), 1, out);
-  placePixelSprite(scene, 18.2 * TILE_SIZE, 22.4 * TILE_SIZE, H, 'crate_single', computeYDepth(22.4 * TILE_SIZE, TOWN_WORLD_H), 1, out);
 
   // Wooden benches with shadows
   for (const b of HAVENFALL_BENCHES) {
@@ -428,16 +461,13 @@ function renderMarketStallsAndPlaza(scene: Phaser.Scene, out: Phaser.GameObjects
 }
 
 function renderRealTreesAndWildlife(scene: Phaser.Scene, out: Phaser.GameObjects.GameObject[]): void {
-  // Cainos hand-shaded oak trees aligned directly with solid trunk tiles in WorldMapGenerator
+  // Cainos hand-shaded oak trees aligned directly with solid trunk tiles in WorldMapGenerator (56x42)
   const oaks: ReadonlyArray<[number, number, string]> = [
-    [1.5, 5.9, 'oak_large_1'],
-    [9.5, 4.9, 'oak_med_3'],
-    [20.5, 4.9, 'oak_large_2'],
-    [28.5, 5.9, 'oak_large_1'],
-    [1.5, 15.9, 'oak_large_2'],
-    [28.5, 14.9, 'oak_large_1'],
-    [1.5, 22.9, 'oak_med_3'],
-    [28.5, 22.9, 'oak_large_2'],
+    [2.5, 6.9, 'oak_large_1'], [20.5, 6.9, 'oak_med_3'],
+    [36.5, 6.9, 'oak_large_2'], [53.5, 6.9, 'oak_large_1'],
+    [2.5, 15.9, 'oak_large_2'], [53.5, 15.9, 'oak_large_1'],
+    [2.5, 26.9, 'oak_large_1'], [53.5, 26.9, 'oak_large_2'],
+    [2.5, 39.9, 'oak_med_3'], [53.5, 39.9, 'oak_large_2'],
   ];
   for (const [tx, ty, frame] of oaks) {
     const cx = tx * TILE_SIZE;
@@ -446,11 +476,7 @@ function renderRealTreesAndWildlife(scene: Phaser.Scene, out: Phaser.GameObjects
     placePixelSprite(scene, cx, by, P, frame, computeYDepth(by, TOWN_WORLD_H, 0.3), 1, out);
   }
 
-  // Tightly cropped ansimuz pine trees (zero stray pixel bleed!)
-  const pines: ReadonlyArray<[number, number]> = [
-    [9.5, 22.9],
-    [21.5, 22.9],
-  ];
+  const pines: ReadonlyArray<[number, number]> = [[18.5, 39.9], [37.5, 39.9]];
   for (const [tx, ty] of pines) {
     const cx = tx * TILE_SIZE;
     const by = ty * TILE_SIZE;
@@ -458,49 +484,20 @@ function renderRealTreesAndWildlife(scene: Phaser.Scene, out: Phaser.GameObjects
     placePixelSprite(scene, cx, by, A, 'pine_single', computeYDepth(by, TOWN_WORLD_H, 0.2), 2, out);
   }
 
-  // Animated wildlife kept safely on open walkways clear of lamps & props
+  // Animated wildlife patrolling residential gardens & cathedral park
   if (scene.textures.exists(HAVENFALL_ATLAS_KEYS.chicken) && scene.anims.exists('hf_chicken_walk')) {
-    const spots: ReadonlyArray<[number, number]> = [
-      [7.2 * TILE_SIZE, 22.2 * TILE_SIZE],
-      [22.4 * TILE_SIZE, 22.2 * TILE_SIZE],
-    ];
-    for (const [sx, sy] of spots) {
-      const chick = scene.add
-        .sprite(Math.round(sx), Math.round(sy), HAVENFALL_ATLAS_KEYS.chicken)
-        .setScale(1)
-        .setDepth(computeYDepth(sy, TOWN_WORLD_H, -0.05));
+    for (const [sx, sy] of [[15.0 * TILE_SIZE, 38.0 * TILE_SIZE], [44.0 * TILE_SIZE, 38.0 * TILE_SIZE]] as const) {
+      const chick = scene.add.sprite(Math.round(sx), Math.round(sy), HAVENFALL_ATLAS_KEYS.chicken).setScale(1).setDepth(computeYDepth(sy, TOWN_WORLD_H, -0.05));
       chick.play('hf_chicken_walk');
-      scene.tweens.add({
-        targets: chick,
-        x: Math.round(sx + 28),
-        duration: 2400,
-        yoyo: true,
-        repeat: -1,
-        ease: 'Sine.InOut',
-        onYoyo: () => chick.setFlipX(true),
-        onRepeat: () => chick.setFlipX(false),
-      });
+      scene.tweens.add({ targets: chick, x: Math.round(sx + 36), duration: 2600, yoyo: true, repeat: -1, ease: 'Sine.InOut', onYoyo: () => chick.setFlipX(true), onRepeat: () => chick.setFlipX(false) });
       out.push(chick);
     }
   }
-
   if (scene.textures.exists(HAVENFALL_ATLAS_KEYS.fox) && scene.anims.exists('hf_fox_walk')) {
-    const foxY = Math.round(7.4 * TILE_SIZE);
-    const fox = scene.add
-      .sprite(Math.round(10.2 * TILE_SIZE), foxY, HAVENFALL_ATLAS_KEYS.fox)
-      .setScale(1)
-      .setDepth(computeYDepth(foxY, TOWN_WORLD_H, -0.05));
+    const foxY = Math.round(13.4 * TILE_SIZE);
+    const fox = scene.add.sprite(Math.round(17.5 * TILE_SIZE), foxY, HAVENFALL_ATLAS_KEYS.fox).setScale(1).setDepth(computeYDepth(foxY, TOWN_WORLD_H, -0.05));
     fox.play('hf_fox_walk');
-    scene.tweens.add({
-      targets: fox,
-      x: Math.round(12.2 * TILE_SIZE),
-      duration: 3200,
-      yoyo: true,
-      repeat: -1,
-      ease: 'Sine.InOut',
-      onYoyo: () => fox.setFlipX(true),
-      onRepeat: () => fox.setFlipX(false),
-    });
+    scene.tweens.add({ targets: fox, x: Math.round(21.5 * TILE_SIZE), duration: 3600, yoyo: true, repeat: -1, ease: 'Sine.InOut', onYoyo: () => fox.setFlipX(true), onRepeat: () => fox.setFlipX(false) });
     out.push(fox);
   }
 }
