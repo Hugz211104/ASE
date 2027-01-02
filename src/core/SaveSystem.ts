@@ -38,7 +38,13 @@ function defaultStorage(): StorageLike | null {
 }
 
 export class SaveSystemStore {
+  private cloudHook?: (snapshot: SaveSnapshot) => void;
+
   constructor(private readonly getStorage: () => StorageLike | null = defaultStorage) {}
+
+  setCloudSyncHook(hook?: (snapshot: SaveSnapshot) => void): void {
+    this.cloudHook = hook;
+  }
 
   hasSave(): boolean {
     try {
@@ -117,6 +123,14 @@ export class SaveSystemStore {
    * 5. Promote serialized payload to active key & remove _tmp
    */
   saveSnapshot(snapshot: SaveSnapshot): boolean {
+    return this.writeSnapshot(snapshot, true);
+  }
+
+  saveSnapshotLocalOnly(snapshot: SaveSnapshot): boolean {
+    return this.writeSnapshot(snapshot, false);
+  }
+
+  private writeSnapshot(snapshot: SaveSnapshot, notifyCloud: boolean): boolean {
     const st = this.getStorage();
     if (!st) return false;
     try {
@@ -152,6 +166,9 @@ export class SaveSystemStore {
 
       st.setItem(SAVE_KEY, serialized);
       st.removeItem(SAVE_TMP_KEY);
+      if (notifyCloud && this.cloudHook) {
+        this.cloudHook(payload);
+      }
       return true;
     } catch {
       try {

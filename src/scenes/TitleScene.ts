@@ -2,11 +2,14 @@ import Phaser from 'phaser';
 import { AudioManager } from '../audio/AudioManager';
 import { ALL_HERO_CLASS_IDS, HERO_CLASSES, type HeroClassId } from '../config/heroClasses';
 import { SCENE_KEYS } from '../config/constants';
+import { CloudAuthService } from '../core/CloudAuthService';
+import { CloudSaveService } from '../core/CloudSaveService';
 import { EventBus } from '../core/EventBus';
 import { isFullscreen, onFullscreenChange, toggleFullscreen } from '../core/Fullscreen';
 import { I18n, t } from '../core/I18n';
 import { SaveSystem } from '../core/SaveSystem';
 import { InventorySystem } from '../items/InventorySystem';
+import { AuthModalOverlay } from '../ui/AuthModalOverlay';
 import { WorldManager } from '../world/WorldManager';
 import { MapReviewOverlay } from '../ui/MapReviewOverlay';
 import { TutorialGuideOverlay } from '../ui/TutorialGuideOverlay';
@@ -23,10 +26,13 @@ export class TitleScene extends Phaser.Scene {
   private uiEl?: HTMLDivElement;
   private guideOverlay?: TutorialGuideOverlay;
   private mapReviewOverlay?: MapReviewOverlay;
+  private authModal?: AuthModalOverlay;
   private starting = false;
   private confirmReset = false;
   private selectedClass: HeroClassId = 'longsword';
   private unsubFs?: () => void;
+  private unsubAuth?: () => void;
+  private unsubSync?: () => void;
 
   private readonly onResize = (): void => {
     this.redrawBgGrid();
@@ -73,8 +79,12 @@ export class TitleScene extends Phaser.Scene {
     getUiLayer().appendChild(this.uiEl);
     this.guideOverlay = new TutorialGuideOverlay(this, () => this.guideOverlay?.hide());
     this.mapReviewOverlay = new MapReviewOverlay(this, () => this.mapReviewOverlay?.hide());
+    this.authModal = new AuthModalOverlay(() => this.renderDom());
     this.renderDom();
     this.unsubFs = onFullscreenChange(() => this.renderDom());
+    this.unsubAuth = CloudAuthService.onChange(() => this.renderDom());
+    this.unsubSync = CloudSaveService.onStatusChange(() => this.renderDom());
+    void CloudAuthService.init();
 
     this.input.keyboard?.on('keydown-ENTER', this.onKeyStart, this);
     this.input.keyboard?.on('keydown-SPACE', this.onKeyStart, this);
@@ -83,12 +93,13 @@ export class TitleScene extends Phaser.Scene {
   }
 
   private readonly onKeyStart = (): void => {
-    if (this.guideOverlay?.isOpen || this.mapReviewOverlay?.isOpen) return;
+    if (this.guideOverlay?.isOpen || this.mapReviewOverlay?.isOpen || this.authModal?.isOpen) return;
     this.launchGame(false);
   };
 
   private readonly onKeyEsc = (): void => {
-    if (this.mapReviewOverlay?.isOpen) this.mapReviewOverlay.hide();
+    if (this.authModal?.isOpen) this.authModal.hide();
+    else if (this.mapReviewOverlay?.isOpen) this.mapReviewOverlay.hide();
     else if (this.guideOverlay?.isOpen) this.guideOverlay.hide();
   };
 
@@ -96,13 +107,28 @@ export class TitleScene extends Phaser.Scene {
     if (!this.uiEl) return;
     const hasSave = SaveSystem.hasSave();
     const rec = SaveSystem.load();
-    const langLabel = I18n.getLang() === 'vi' ? 'VI / EN' : 'EN / VI';
+    const cloudUser = CloudAuthService.getUser();
+    const syncStatus = CloudSaveService.getStatus();
+    const vi = I18n.getLang() === 'vi';
+    const langLabel = vi ? 'VI / EN' : 'EN / VI';
     const fsActive = isFullscreen();
-    const fsLabel = I18n.getLang() === 'vi'
+    const fsLabel = vi
       ? (fsActive ? 'THOÁT FULL' : 'TOÀN MÀN HÌNH')
       : (fsActive ? 'EXIT FULL' : 'FULLSCREEN');
+    const syncBadge = syncStatus === 'syncing'
+      ? (vi ? '⏳ ĐANG ĐỒNG BỘ' : '⏳ SYNCING')
+      : syncStatus === 'error'
+        ? (vi ? '⚠ LỖI LƯU CLOUD' : '⚠ CLOUD ERROR')
+        : (vi ? '✓ ĐÃ ĐỒNG BỘ' : '✓ SYNCED');
 
     this.uiEl.innerHTML = `
+      <div style="position:absolute;top:12px;left:14px;display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+        ${cloudUser
+          ? `<div class="as-card" style="padding:4px 10px;font-size:11.5px;color:#a7f3d0;border:1px solid #34d399;background:rgba(6,44,36,0.9);">☁ ${escHtml(cloudUser.displayName)} · <span style="color:#fde68a">${escHtml(syncBadge)}</span></div>
+             <button class="as-btn" data-act="signout" style="font-size:11.5px;padding:4px 9px;">${vi ? 'ĐĂNG XUẤT' : 'SIGN OUT'}</button>`
+          : `<div class="as-card" style="padding:4px 10px;font-size:11.5px;color:#cbd5e1;border:1px solid #475569;background:rgba(15,23,42,0.88);">👤 ${vi ? 'KHÁCH (LOCAL)' : 'GUEST (LOCAL)'}</div>
+             <button class="as-btn gold" data-act="auth" style="font-size:11.5px;padding:4px 10px;">🔑 ${vi ? 'ĐĂNG NHẬP / ĐĂNG KÝ' : 'SIGN IN / UP'}</button>`}
+      </div>
       <div style="position:absolute;top:12px;right:14px;display:flex;gap:8px">
         <button class="as-btn ${fsActive ? 'gold' : ''}" data-act="fs">⛶ ${fsLabel}</button>
         <button class="as-btn" data-act="lang"><img class="as-inline-px" src="assets/icons/raven/grimoire.png" alt="" />${langLabel}</button>
@@ -144,12 +170,23 @@ export class TitleScene extends Phaser.Scene {
         this.renderDom();
       });
     });
+    bindClick(this.uiEl.querySelector('[data-act="auth"]'), () => {
+      AudioManager.unlock();
+      AudioManager.playUiClick();
+      this.authModal?.show('signin');
+    });
+    bindClick(this.uiEl.querySelector('[data-act="signout"]'), () => {
+      AudioManager.unlock();
+      AudioManager.playUiClick();
+      void CloudAuthService.signOut();
+    });
     bindClick(this.uiEl.querySelector('[data-act="fs"]'), () => { void toggleFullscreen(); });
     bindClick(this.uiEl.querySelector('[data-act="lang"]'), () => {
       I18n.toggleLang();
       this.renderDom();
       this.guideOverlay?.refreshIfOpen();
       this.mapReviewOverlay?.refreshIfOpen();
+      this.authModal?.refreshIfOpen();
     });
     bindClick(this.uiEl.querySelector('[data-act="guide-deflect"]'), () => {
       AudioManager.unlock();
@@ -186,6 +223,9 @@ export class TitleScene extends Phaser.Scene {
 
     if (forceNew) {
       SaveSystem.clearSave();
+      if (CloudAuthService.isAuthenticated()) {
+        void CloudSaveService.clearActiveUserSave();
+      }
       InventorySystem.initNewGame(this.selectedClass);
       WorldManager.initializeNewWorld();
     } else {
@@ -217,6 +257,8 @@ export class TitleScene extends Phaser.Scene {
     this.guideOverlay = undefined;
     this.mapReviewOverlay?.destroy();
     this.mapReviewOverlay = undefined;
+    this.authModal?.destroy();
+    this.authModal = undefined;
     this.uiEl?.remove();
     this.uiEl = undefined;
     this.cameras.main.fadeOut(200, 7, 10, 18);
@@ -240,6 +282,8 @@ export class TitleScene extends Phaser.Scene {
   private cleanup(): void {
     this.scale.off('resize', this.onResize);
     this.unsubFs?.();
+    this.unsubAuth?.();
+    this.unsubSync?.();
     this.input.keyboard?.off('keydown-ENTER', this.onKeyStart, this);
     this.input.keyboard?.off('keydown-SPACE', this.onKeyStart, this);
     this.input.keyboard?.off('keydown-ESC', this.onKeyEsc, this);
@@ -247,6 +291,8 @@ export class TitleScene extends Phaser.Scene {
     this.guideOverlay = undefined;
     this.mapReviewOverlay?.destroy();
     this.mapReviewOverlay = undefined;
+    this.authModal?.destroy();
+    this.authModal = undefined;
     this.uiEl?.remove();
     this.uiEl = undefined;
   }

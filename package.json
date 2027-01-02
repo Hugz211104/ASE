@@ -13,6 +13,7 @@
     "check": "npm run typecheck && npm run lint && npm test && npm run build"
   },
   "dependencies": {
+    "@supabase/supabase-js": "2.121.0",
     "phaser": "^3.90.0"
   },
   "devDependencies": {
