@@ -3,6 +3,7 @@ import { AudioManager } from '../audio/AudioManager';
 import { EventBus, type PlayerStatsPayload } from '../core/EventBus';
 import { I18n, t } from '../core/I18n';
 import { MobileInput } from '../core/MobileInput';
+import { PerformanceManager } from '../performance/PerformanceManager';
 import { bindClick, escHtml, getUiLayer } from './UiDom';
 
 export class SaoOverlays {
@@ -87,6 +88,14 @@ export class SaoOverlays {
         ? { disabled: 'TẮT', low: 'THẤP', medium: 'VỪA', high: 'CAO' }
         : { disabled: 'OFF', low: 'LOW', medium: 'MED', high: 'HIGH' };
       const densLbl = densMap[AudioManager.ambientVfxEnabled ? AudioManager.particleDensity : 'disabled'] ?? 'MED';
+      const tierMap: Record<string, string> = isVi
+        ? { high: 'CAO', balanced: 'CÂN BẰNG', low: 'THẤP' }
+        : { high: 'HIGH', balanced: 'BALANCED', low: 'LOW' };
+      const qMode = PerformanceManager.getMode();
+      const qTierLbl = tierMap[PerformanceManager.getTier()] ?? 'HIGH';
+      const qLbl = qMode === 'auto'
+        ? (isVi ? `TỰ ĐỘNG (${qTierLbl})` : `AUTO (${qTierLbl})`)
+        : (tierMap[qMode] ?? qTierLbl);
       const fsState = this.scene.scale.isFullscreen ? t('settings.on') : t('settings.off');
       const touchState = MobileInput.enabled ? t('settings.on') : t('settings.off');
       return `
@@ -96,6 +105,7 @@ export class SaoOverlays {
           <div class="as-set-row"><button class="as-btn green" data-act="bgm-">-</button><span>${escHtml(t('settings.bgm', { pct: bgm }))}</span><button class="as-btn green" data-act="bgm+">+</button></div>
           <div class="as-set-row"><button class="as-btn purple" data-act="amb-">-</button><span>${isVi ? `MÔI TRƯỜNG: ${amb}%` : `AMBIENT: ${amb}%`}</span><button class="as-btn purple" data-act="amb+">+</button></div>
           <div style="display:flex;flex-direction:column;gap:8px;margin-top:12px">
+            <button class="as-btn gold" data-act="perf-quality">${isVi ? `CHẤT LƯỢNG: ${qLbl}` : `QUALITY: ${qLbl}`}</button>
             <button class="as-btn green" data-act="vfx-density">${isVi ? `HẠT MÔI TRƯỜNG: ${densLbl}` : `AMBIENT VFX: ${densLbl}`}</button>
             <button class="as-btn" data-act="touch">${escHtml(t('settings.touch', { state: touchState }))}</button>
             <button class="as-btn gold" data-act="fs">${escHtml(t('settings.fs', { state: fsState }))}</button>
@@ -133,6 +143,7 @@ export class SaoOverlays {
     bindClick(this.pauseEl.querySelector('[data-act="bgm+"]'), () => { AudioManager.setBgmVolume(AudioManager.bgmVolume + 0.1); this.renderPause(); });
     bindClick(this.pauseEl.querySelector('[data-act="amb-"]'), () => { AudioManager.setAmbientVolume(AudioManager.ambientVolume - 0.1); this.renderPause(); });
     bindClick(this.pauseEl.querySelector('[data-act="amb+"]'), () => { AudioManager.setAmbientVolume(AudioManager.ambientVolume + 0.1); this.renderPause(); });
+    bindClick(this.pauseEl.querySelector('[data-act="perf-quality"]'), () => { PerformanceManager.cycleMode(); this.renderPause(); });
     bindClick(this.pauseEl.querySelector('[data-act="vfx-density"]'), () => { AudioManager.cycleParticleDensity(); this.renderPause(); });
     bindClick(this.pauseEl.querySelector('[data-act="touch"]'), () => { MobileInput.toggle(); this.renderPause(); });
     bindClick(this.pauseEl.querySelector('[data-act="fs"]'), () => {

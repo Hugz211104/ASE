@@ -81,7 +81,7 @@ export class ZoneManager {
   private southLockBarrier?: Phaser.GameObjects.Rectangle;
   private arenaSigil?: Phaser.GameObjects.Image;
   private colliders: Phaser.Physics.Arcade.Collider[] = [];
-  private minimapTimerMs = 0;
+  private minimapTimerMs = 0; private hintTimerMs = 0; private poiTimerMs = 0;
   private transitioning = false;
   private pendingFadeCb?: () => void;
   private player?: Player;
@@ -447,9 +447,9 @@ export class ZoneManager {
     if (this.boss?.alive) this.boss.update(deltaMs, player, this.combat, this.vfx);
     if (this.zone === 'FIELD') {
       this.revealAroundPlayer(player);
-      this.checkPoiDiscoveries(player);
+      if ((this.poiTimerMs += deltaMs) >= 150) { this.poiTimerMs = 0; this.checkPoiDiscoveries(player); }
     }
-    this.syncInteractHint(player);
+    if ((this.hintTimerMs += deltaMs) >= 100) { this.hintTimerMs = 0; this.syncInteractHint(player); }
     if ((this.minimapTimerMs += deltaMs) >= WORLD_CONFIG.minimap.updateIntervalMs) { this.minimapTimerMs = 0; this.emitMinimap(); }
   }
 
@@ -459,10 +459,9 @@ export class ZoneManager {
     const ptx = player.hitboxCenterX / TILE_SIZE;
     const pty = player.hitboxCenterY / TILE_SIZE;
     for (const poi of def.pois) {
-      if (Math.hypot(ptx - poi.tx, pty - poi.ty) <= poi.discoveryRadiusTiles) {
-        if (WorldManager.recordDiscovery(def.id, poi.id)) {
-          EventBus.emit('ui:toast', { message: `✦ DISCOVERED: ${poi.name.toUpperCase()}`, color: '#fde047' });
-        }
+      const dx = ptx - poi.tx; const dy = pty - poi.ty;
+      if (dx * dx + dy * dy <= poi.discoveryRadiusTiles * poi.discoveryRadiusTiles && WorldManager.recordDiscovery(def.id, poi.id)) {
+        EventBus.emit('ui:toast', { message: `✦ DISCOVERED: ${poi.name.toUpperCase()}`, color: '#fde047' });
       }
     }
   }

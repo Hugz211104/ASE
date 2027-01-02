@@ -17,6 +17,10 @@ export default defineConfig({
               name: 'phaser',
               test: /node_modules[\\/]phaser/,
             },
+            {
+              name: 'supabase',
+              test: /node_modules[\\/]@supabase/,
+            },
           ],
         },
       },

@@ -22,7 +22,9 @@ import { LootDropManager } from '../items/LootDropManager';
 import { isSameMultiplayerMap, type MpXpSourceKind } from '../net/MultiplayerProtocol';
 import { computeSharedXpForMember, PartySystem } from '../net/PartySystem';
 import { RemotePlayerManager } from '../net/RemotePlayerManager';
+import { PerformanceManager } from '../performance/PerformanceManager';
 import { MultiplayerHud } from '../ui/MultiplayerHud';
+import { startLazyScene } from './LazySceneLoader';
 import { AmbientVfxManager } from '../world/AmbientVfxManager';
 import { WeatherSystem } from '../world/WeatherSystem';
 import { dayPhaseToEnvironmentTime } from '../world/WorldClock';
@@ -290,7 +292,7 @@ export class GameScene extends Phaser.Scene {
         BgmSynth.stop();
         if (this.scene.isPaused()) this.scene.resume();
         this.scene.stop(SCENE_KEYS.ui);
-        this.scene.start('MapEditorScene');
+        void startLazyScene(this, 'MapEditorScene');
       };
       document.getElementById('ui-layer')?.appendChild(btn);
       this.playtestBtnEl = btn;
@@ -370,6 +372,8 @@ export class GameScene extends Phaser.Scene {
     }
     if (this.hitstopPaused) { this.physics.world.resume(); this.hitstopPaused = false; }
     WorldManager.clock.tickRealMs(dt);
+    if (PerformanceManager.isTabHidden()) return;
+    PerformanceManager.recordFrame(delta);
     this.player.update(dt);
     this.remotePlayers?.update(dt / 1000, this.player, this.zones.zone, this.zones.floor, this.physics.world.bounds.height);
     this.teleport.update(dt, this.player);

@@ -22,6 +22,10 @@ interface RemoteAvatar {
   targetX: number;
   targetY: number;
   lastAnim: string;
+  lastFlipX: boolean;
+  lastLabelText: string;
+  lastHpWidth: number;
+  lastInParty: boolean | null;
 }
 
 const VALID_CLASSES = new Set<string>([
@@ -135,6 +139,10 @@ export class RemotePlayerManager {
       targetX: peer.x,
       targetY: peer.y,
       lastAnim: 'idle',
+      lastFlipX: false,
+      lastLabelText: `Lv.${peer.level} ${peer.displayName}`,
+      lastHpWidth: 32,
+      lastInParty: null,
     };
   }
 
@@ -202,7 +210,8 @@ export class RemotePlayerManager {
         av.container.y += (av.targetY - av.container.y) * lerp;
       }
       av.container.setDepth(computeYDepth(av.container.y, Math.max(128, worldH), 0.1));
-      av.sprite.setFlipX(Boolean(peer.flipX));
+      const flip = Boolean(peer.flipX);
+      if (av.lastFlipX !== flip) { av.lastFlipX = flip; av.sprite.setFlipX(flip); }
 
       const nextCls = safeClass(peer.heroClass);
       const nextAnim = peer.anim === 'run' ? 'run' : 'idle';
@@ -225,10 +234,12 @@ export class RemotePlayerManager {
       const ratio = Math.max(0, Math.min(1, peer.hp / Math.max(1, peer.maxHp)));
       const inParty = PartySystem.isPartyMember(peer.peerId);
       const isPartyLeader = inParty && PartySystem.getLeaderPeerId() === peer.peerId;
-      av.hpFill.width = Math.round(32 * ratio);
-      av.hpFill.setFillStyle(inParty ? 0x4ade80 : 0x38bdf8, 1);
+      const hpW = Math.round(32 * ratio);
+      if (av.lastHpWidth !== hpW) { av.lastHpWidth = hpW; av.hpFill.width = hpW; }
+      if (av.lastInParty !== inParty) { av.lastInParty = inParty; av.hpFill.setFillStyle(inParty ? 0x4ade80 : 0x38bdf8, 1); }
       const prefix = isPartyLeader ? '👑 ' : inParty ? '★ ' : '';
-      av.label.setText(`${prefix}Lv.${peer.level} ${peer.displayName}`);
+      const nextLabel = `${prefix}Lv.${peer.level} ${peer.displayName}`;
+      if (av.lastLabelText !== nextLabel) { av.lastLabelText = nextLabel; av.label.setText(nextLabel); }
 
       if (av.bubble && now > av.bubbleExpireMs) {
         av.bubble.destroy();

@@ -8,8 +8,11 @@ import {
   WEATHER_CONFIGS,
   type EnvironmentState,
 } from '../config/environmentConfig';
+import { DENSITY_MULTIPLIER } from '../config/environmentProfiles';
 import type { EnemyBase } from '../entities/EnemyBase';
 import type { Player } from '../entities/Player';
+import { PerformanceManager } from '../performance/PerformanceManager';
+import { combineParticleBudget } from '../performance/PerformanceModel';
 
 interface DropParticle {
   rect: Phaser.GameObjects.Rectangle;
@@ -52,15 +55,16 @@ function ensureSunGradientTexture(scene: Phaser.Scene): void {
 
 function ensureTorchMaskTexture(scene: Phaser.Scene): void {
   if (scene.textures.exists(TORCH_MASK_KEY)) return;
-  const w = 2200;
-  const h = 1400;
+  // 550x350 scaled 4x saves 16x texture memory (0.77 MB vs 12.3 MB) with smooth radial falloff
+  const w = 550;
+  const h = 350;
   const c = document.createElement('canvas');
   c.width = w;
   c.height = h;
   const ctx = c.getContext('2d')!;
   const cx = w / 2;
   const cy = h / 2;
-  const grad = ctx.createRadialGradient(cx, cy, 48, cx, cy, 260);
+  const grad = ctx.createRadialGradient(cx, cy, 12, cx, cy, 65);
   grad.addColorStop(0, 'rgba(6, 10, 24, 0)');
   grad.addColorStop(0.45, 'rgba(6, 10, 24, 0.25)');
   grad.addColorStop(0.78, 'rgba(6, 10, 24, 0.78)');
@@ -93,6 +97,9 @@ export class WeatherSystem {
   private splashTimerMs = 280;
   private gustTimerMs = 1400;
   private biomeFxTimerMs = 1600;
+  private lastConfigSig = '';
+  private unsubPerf?: () => void;
+  private unsubSettings?: () => void;
 
   private readonly onResize = (): void => {
     const sw = this.scene.scale.width;
@@ -126,13 +133,26 @@ export class WeatherSystem {
     // World-space radial torchlight centered directly on Kael (zero aspect/zoom drift!)
     this.darkMask = scene.add
       .image(sw / 2, sh / 2, TORCH_MASK_KEY)
+      .setScale(4)
       .setDepth(DEPTH.vfx + 5)
       .setAlpha(0);
 
     scene.scale.on('resize', this.onResize);
+    this.unsubPerf = PerformanceManager.onChange(() => {
+      if (this.lastConfigSig) this.configure(this.env, this.zone, this.worldW, this.worldH);
+    });
+    this.unsubSettings = AudioManager.onSettingsChange(() => {
+      if (this.lastConfigSig) this.configure(this.env, this.zone, this.worldW, this.worldH);
+    });
   }
 
   configure(env: EnvironmentState, zone: ZoneId, worldW: number, worldH: number): void {
+    const profile = PerformanceManager.getProfile();
+    const userDensity = AudioManager.ambientVfxEnabled ? (DENSITY_MULTIPLIER[AudioManager.particleDensity] ?? 1) : 0;
+    const nextSig = `${zone}|${env.biomeId}|${env.timeOfDay}|${env.weather}|${profile.tier}|${userDensity}`;
+    if (nextSig === this.lastConfigSig && worldW === this.worldW && worldH === this.worldH) return;
+    this.lastConfigSig = nextSig;
+
     this.clearDynamic();
     this.env = env;
     this.zone = zone;
@@ -162,16 +182,17 @@ export class WeatherSystem {
     // Smooth diagonal sunlight wash (replaces hard polygon stripes)
     const sw = this.scene.scale.width;
     const sh = this.scene.scale.height;
-    if (!biome.isUnderground && timeCfg.sunRays && env.weather === 'clear_sun') {
+    if (profile.enableSunRays && !biome.isUnderground && timeCfg.sunRays && env.weather === 'clear_sun') {
       const rayCol = env.timeOfDay === 'dawn' ? 0xfda4af : env.timeOfDay === 'dusk' ? 0xfb923c : 0xfef08a;
       this.sunRays.setTint(rayCol).setPosition(sw / 2, sh / 2).setDisplaySize(sw, sh).setVisible(true).setAlpha(0.55);
     } else {
       this.sunRays.setVisible(false).setAlpha(0);
     }
 
-    // Spawn weather particles across dynamic expanded viewport
+    // Spawn weather particles across dynamic expanded viewport respecting user + tier budgets
     if (env.weather === 'rain' || env.weather === 'thunderstorm') {
-      const count = env.weather === 'thunderstorm' ? 84 : 56;
+      const baseCount = env.weather === 'thunderstorm' ? 84 : 56;
+      const count = combineParticleBudget(baseCount, userDensity, profile.weatherParticleMult, 0);
       for (let i = 0; i < count; i += 1) {
         const r = this.scene.add
           .rectangle(Phaser.Math.Between(0, sw), Phaser.Math.Between(0, sh), 1.5, env.weather === 'thunderstorm' ? 12 : 9, 0xbae6fd, 0.52)
@@ -186,7 +207,8 @@ export class WeatherSystem {
         });
       }
     } else if (env.weather === 'blizzard') {
-      for (let i = 0; i < 68; i += 1) {
+      const count = combineParticleBudget(68, userDensity, profile.weatherParticleMult, 0);
+      for (let i = 0; i < count; i += 1) {
         const sz = i % 3 === 0 ? 3 : 2;
         const r = this.scene.add
           .rectangle(Phaser.Math.Between(0, sw), Phaser.Math.Between(0, sh), sz, sz, i % 4 === 0 ? 0x7dd3fc : 0xffffff, 0.78)
@@ -200,7 +222,8 @@ export class WeatherSystem {
         });
       }
     } else if (env.weather === 'tornado') {
-      for (let i = 0; i < 46; i += 1) {
+      const count = combineParticleBudget(46, userDensity, profile.weatherParticleMult, 0);
+      for (let i = 0; i < count; i += 1) {
         const col = i % 3 === 0 ? biome.ambientA : 0xe2e8f0;
         const r = this.scene.add
           .rectangle(Phaser.Math.Between(0, sw), Phaser.Math.Between(0, sh), Phaser.Math.Between(4, 9), 2, col, 0.65)
@@ -352,15 +375,16 @@ export class WeatherSystem {
       tor.dust.setPosition(tor.x, tor.y + 22);
 
       if (tor.hitCooldownMs <= 0) {
+        const hitR2 = 48 * 48;
         for (const e of enemies) {
           if (!e.alive) continue;
-          const dist = Math.hypot(e.hitboxCenterX - tor.x, e.hitboxCenterY - tor.y);
-          if (dist <= 48) {
+          const dx = e.hitboxCenterX - tor.x;
+          const dy = e.hitboxCenterY - tor.y;
+          const d2 = dx * dx + dy * dy;
+          if (d2 <= hitR2) {
             tor.hitCooldownMs = 450;
             const dmg = Math.max(8, Math.round(player.getAttackDamage() * 0.65));
-            const dx = e.hitboxCenterX - tor.x;
-            const dy = e.hitboxCenterY - tor.y;
-            const d = Math.hypot(dx, dy) || 1;
+            const d = Math.sqrt(d2) || 1;
             e.takeHit(dmg, (dx / d) * 180, (dy / d) * 180, tor.x, tor.y, true, false);
             this.vfx.spawnDamagePopup(e.hitboxCenterX, e.y - 8, dmg, '#a7f3d0', '11px', false);
             this.vfx.playSprite({ key: 'vfx_wind_gust', x: tor.x, y: tor.y, scale: 0.9, additive: true });
@@ -370,23 +394,37 @@ export class WeatherSystem {
       }
     }
 
-    // 9. Biome-specific atmospheric VFX from our free packs!
-    this.biomeFxTimerMs -= deltaMs;
-    if (this.biomeFxTimerMs <= 0) {
-      this.biomeFxTimerMs = Phaser.Math.Between(1400, 2600);
-      this.spawnBiomeAmbientVfx(player);
+    // 9. Biome-specific atmospheric VFX from our free packs (skipped on LOW tier)!
+    if (PerformanceManager.getProfile().enableBiomeAmbientVfx) {
+      this.biomeFxTimerMs -= deltaMs;
+      if (this.biomeFxTimerMs <= 0) {
+        this.biomeFxTimerMs = Phaser.Math.Between(1400, 2600);
+        this.spawnBiomeAmbientVfx(player);
+      }
     }
   }
 
   private triggerStormLightning(player: Player, enemies: readonly EnemyBase[]): void {
-    // Prefer striking near an active enemy on screen, else random spot in view!
+    // Prefer striking near an active enemy on screen without allocating a filtered array
     let sx = player.hitboxCenterX + Phaser.Math.Between(-170, 170);
     let sy = player.hitboxCenterY + Phaser.Math.Between(-100, 100);
-    const nearby = enemies.filter((e) => e.alive && Math.hypot(e.hitboxCenterX - player.hitboxCenterX, e.hitboxCenterY - player.hitboxCenterY) < 220);
-    if (nearby.length > 0 && Math.random() < 0.65) {
-      const target = nearby[Math.floor(Math.random() * nearby.length)];
-      sx = target.hitboxCenterX;
-      sy = target.hitboxCenterY;
+    const px = player.hitboxCenterX;
+    const py = player.hitboxCenterY;
+    const range2 = 220 * 220;
+    let pick: EnemyBase | undefined;
+    let seen = 0;
+    for (const e of enemies) {
+      if (!e.alive) continue;
+      const dx = e.hitboxCenterX - px;
+      const dy = e.hitboxCenterY - py;
+      if (dx * dx + dy * dy < range2) {
+        seen += 1;
+        if (Math.random() < 1 / seen) pick = e;
+      }
+    }
+    if (pick && Math.random() < 0.65) {
+      sx = pick.hitboxCenterX;
+      sy = pick.hitboxCenterY;
     }
 
     this.vfx.flashScreen(0xbae6fd, 0.28, 190);
@@ -397,9 +435,12 @@ export class WeatherSystem {
 
     if (this.zone === 'FIELD' || this.zone === 'BOSS_ARENA') {
       const dmg = Math.max(18, Math.round(player.getAttackDamage() * 1.35));
+      const zapR2 = 58 * 58;
       for (const e of enemies) {
         if (!e.alive) continue;
-        if (Math.hypot(e.hitboxCenterX - sx, e.hitboxCenterY - sy) <= 58) {
+        const dx = e.hitboxCenterX - sx;
+        const dy = e.hitboxCenterY - sy;
+        if (dx * dx + dy * dy <= zapR2) {
           const res = e.takeHit(dmg, 0, 0, sx, sy, true, false);
           if (res.appliedDamage > 0) {
             this.vfx.spawnDamagePopup(e.hitboxCenterX, e.y - 6, res.appliedDamage, '#38bdf8', '13px', true);
@@ -449,6 +490,8 @@ export class WeatherSystem {
 
   destroy(): void {
     this.scene.scale.off('resize', this.onResize);
+    this.unsubPerf?.();
+    this.unsubSettings?.();
     this.clearDynamic();
     this.sunRays.destroy();
     this.tintOverlay.destroy();

@@ -5,16 +5,8 @@ import { GAME_HEIGHT, GAME_WIDTH } from './config/constants';
 import { installMobileViewportGuards } from './core/Fullscreen';
 import { SaveSystem } from './core/SaveSystem';
 import { InventorySystem } from './items/InventorySystem';
-import { AssetPreviewScene } from './scenes/AssetPreviewScene';
 import { BootScene } from './scenes/BootScene';
-import { EmeraldDeepwoodPreviewScene } from './scenes/EmeraldDeepwoodPreviewScene';
 import { GameScene } from './scenes/GameScene';
-import { GuildHallPreviewScene } from './scenes/GuildHallPreviewScene';
-import { HavenfallPreviewScene } from './scenes/HavenfallPreviewScene';
-import { HavenfallV2PreviewScene } from './scenes/HavenfallV2PreviewScene';
-import { MapEditorScene } from './scenes/MapEditorScene';
-import { ScenicRegionsPreviewScene } from './scenes/ScenicRegionsPreviewScene';
-import { ThemedMapsPreviewScene } from './scenes/ThemedMapsPreviewScene';
 import { TitleScene } from './scenes/TitleScene';
 import { UIScene } from './scenes/UIScene';
 
@@ -79,14 +71,6 @@ const config: Phaser.Types.Core.GameConfig = {
     TitleScene,
     GameScene,
     UIScene,
-    AssetPreviewScene,
-    HavenfallPreviewScene,
-    HavenfallV2PreviewScene,
-    EmeraldDeepwoodPreviewScene,
-    GuildHallPreviewScene,
-    ScenicRegionsPreviewScene,
-    ThemedMapsPreviewScene,
-    MapEditorScene,
   ],
 };
 

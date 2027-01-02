@@ -33,6 +33,7 @@ import {
   generateFallbackByKey,
   generateProceduralAlwaysTextures,
 } from './FallbackTextures';
+import { startLazyScene } from './LazySceneLoader';
 
 const GENERATED_ASSETS: ReadonlyArray<{ key: string; path: string }> = [
   { key: TEXTURE_KEYS.floor, path: 'assets/generated/floor_tile_01.png' },
@@ -131,23 +132,23 @@ export class BootScene extends Phaser.Scene {
 
     if (typeof window !== 'undefined') {
       if (window.location.search.includes('editor=map')) {
-        this.scene.start('MapEditorScene');
+        void startLazyScene(this, 'MapEditorScene');
         return;
       }
       if (window.location.search.includes('preview=scenic-regions')) {
-        this.scene.start('ScenicRegionsPreviewScene');
+        void startLazyScene(this, 'ScenicRegionsPreviewScene');
         return;
       }
       if (window.location.search.includes('preview=guild-hall')) {
-        this.scene.start('GuildHallPreviewScene');
+        void startLazyScene(this, 'GuildHallPreviewScene');
         return;
       }
       if (window.location.search.includes('preview=themed-maps')) {
-        this.scene.start('ThemedMapsPreviewScene');
+        void startLazyScene(this, 'ThemedMapsPreviewScene');
         return;
       }
       if (window.location.search.includes('preview=emerald-deepwood')) {
-        this.scene.start('EmeraldDeepwoodPreviewScene');
+        void startLazyScene(this, 'EmeraldDeepwoodPreviewScene');
         return;
       }
       if (
@@ -155,15 +156,15 @@ export class BootScene extends Phaser.Scene {
         window.location.search.includes('preview=timberbrook') ||
         window.location.search.includes('preview=ironhaven')
       ) {
-        this.scene.start('HavenfallV2PreviewScene');
+        void startLazyScene(this, 'HavenfallV2PreviewScene');
         return;
       }
       if (window.location.search.includes('preview=havenfall')) {
-        this.scene.start('HavenfallPreviewScene');
+        void startLazyScene(this, 'HavenfallPreviewScene');
         return;
       }
       if (window.location.search.includes('preview=wave1')) {
-        this.scene.start('AssetPreviewScene');
+        void startLazyScene(this, 'AssetPreviewScene');
         return;
       }
     }

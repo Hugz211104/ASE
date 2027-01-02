@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { startLazyScene } from './LazySceneLoader';
 import { DEPTH, SCENE_KEYS, TILE_SIZE } from '../config/constants';
 import type { EnvironmentState, TimeOfDay, WeatherType } from '../config/environmentConfig';
 import { DEEPWOOD_AREAS } from '../config/emeraldDeepwoodLayout';
@@ -165,7 +166,7 @@ export class EmeraldDeepwoodPreviewScene extends Phaser.Scene {
         this.showLabels = !this.showLabels;
         for (const l of this.labelGroup) (l as Phaser.GameObjects.Text).setVisible(this.showLabels);
       }, 'toggle-labels'),
-      mkBtn('← ALL 6 SCENIC', () => this.scene.start('ScenicRegionsPreviewScene'), 'back-scenic'),
+      mkBtn('← ALL 6 SCENIC', () => { void startLazyScene(this, 'ScenicRegionsPreviewScene'); }, 'back-scenic'),
       mkBtn('EXIT TITLE', () => this.scene.start(SCENE_KEYS.title), 'exit-title'),
     );
 

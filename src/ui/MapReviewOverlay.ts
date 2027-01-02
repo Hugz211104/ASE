@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { THEMED_MAPS } from '../config/themedMapsConfig';
 import { I18n } from '../core/I18n';
 import { bindClick, escHtml, getUiLayer } from './UiDom';
+import { startLazyScene, type LazySceneKey } from '../scenes/LazySceneLoader';
 
 interface ReviewEntry {
   readonly id: string;
@@ -54,9 +55,9 @@ export class MapReviewOverlay {
   }
 
   private buildGroups(): ReadonlyArray<{ titleVi: string; titleEn: string; items: readonly ReviewEntry[] }> {
-    const start = (key: string, data?: Record<string, unknown>): void => {
+    const start = (key: LazySceneKey, data?: Record<string, unknown>): void => {
       this.hide();
-      this.scene.scene.start(key, data);
+      void startLazyScene(this.scene, key, data);
     };
 
     return [
@@ -241,7 +242,7 @@ export class MapReviewOverlay {
     });
     bindClick(this.backdrop.querySelector('[data-act="editor"]'), () => {
       this.hide();
-      this.scene.scene.start('MapEditorScene');
+      void startLazyScene(this.scene, 'MapEditorScene');
     });
   }
 

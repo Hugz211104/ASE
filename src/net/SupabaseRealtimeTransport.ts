@@ -1,5 +1,6 @@
 import type { RealtimeChannel } from '@supabase/supabase-js';
 import { getSupabaseClient } from '../core/SupabaseClient';
+import { PerformanceManager } from '../performance/PerformanceManager';
 import type { MpChatMessage, MpClockSyncMessage, MpPartyMessage, MpXpShareMessage, PeerState } from './MultiplayerProtocol';
 
 export interface RealtimeTransportHandlers {
@@ -12,7 +13,6 @@ export interface RealtimeTransportHandlers {
   onClose: () => void;
 }
 
-const SEND_INTERVAL_MS = 85;
 const IDLE_RESEND_MS = 1500;
 
 /**
@@ -154,7 +154,7 @@ export class SupabaseRealtimeTransport {
   sendState(state: Omit<PeerState, 'peerId' | 'userId' | 'displayName'>): void {
     if (!this.isConnected || !this.channel) return;
     const now = performance.now();
-    if (now - this.lastSendMs < SEND_INTERVAL_MS) return;
+    if (now - this.lastSendMs < PerformanceManager.getProfile().remoteSendIntervalMs) return;
     const sig = `${state.x}|${state.y}|${state.flipX ? 1 : 0}|${state.anim}|${state.zone}|${state.floor}|${state.hp}|${state.heroClass}`;
     if (sig === this.lastStateSig && now - this.lastSendMs < IDLE_RESEND_MS) return;
     this.lastSendMs = now;

@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { SCENIC_ANIMS, SCENIC_ART, SCENIC_EXT } from '../assets/ScenicTilesetManifest';
 import { DEPTH } from '../config/constants';
+import { PerformanceManager } from '../performance/PerformanceManager';
 import { LAMP_GLOW_KEY, ensureLampGlowTexture } from './HavenfallRenderer';
 import { SCENIC_GRID_COLS, SCENIC_GRID_ROWS, scenicHash } from './ScenicTilemapLayout';
 import { ensureSoftSunbeamTexture, SOFT_SUNBEAM_KEY } from './SoftLightTextures';
@@ -49,6 +50,7 @@ export function addMoodSunbeams(
   glows: Phaser.GameObjects.GameObject[],
   dayAlpha = 0.16,
 ): void {
+  if (!PerformanceManager.getProfile().enableSunRays) return;
   ensureSoftSunbeamTexture(scene);
   spots.forEach(([x, y], i) => {
     const ray = scene.add
@@ -118,20 +120,23 @@ export function spawnAnimatedWaterfall(
     objects.push(lip);
 
     if (opts?.addCloudMist) {
+      const animatePuffs = PerformanceManager.getTier() !== 'low';
       for (const [ox, sc, al] of [[-18, 0.95, 0.92], [18, 0.95, 0.92], [0, 1.38, 0.98]] as const) {
         const puff = scene.add
           .image(Math.round(x + ox), Math.round(topY + height + 6), SCENIC_ART.cloud)
           .setScale(sc)
           .setAlpha(al)
           .setDepth(DEPTH.vfx + 1.9);
-        scene.tweens.add({
-          targets: puff,
-          scaleX: sc * 1.07,
-          duration: 2400 + Math.abs(ox) * 30,
-          yoyo: true,
-          repeat: -1,
-          ease: 'Sine.InOut',
-        });
+        if (animatePuffs) {
+          scene.tweens.add({
+            targets: puff,
+            scaleX: sc * 1.07,
+            duration: 2400 + Math.abs(ox) * 30,
+            yoyo: true,
+            repeat: -1,
+            ease: 'Sine.InOut',
+          });
+        }
         objects.push(puff);
       }
     }
@@ -170,7 +175,8 @@ export function spawnDriftingSprites(
   objects: Phaser.GameObjects.GameObject[],
 ): void {
   if (!scene.textures.exists(texKey)) return;
-  for (let i = 0; i < count; i += 1) {
+  const scaledCount = Math.max(1, Math.round(count * PerformanceManager.getProfile().scenicDecoMult));
+  for (let i = 0; i < scaledCount; i += 1) {
     const sx = Math.floor(scenicHash(i, 3, seed) * SCENIC_WORLD_W);
     const sy = Math.floor(scenicHash(i, 11, seed) * SCENIC_WORLD_H);
     const sp = scene.add
@@ -204,7 +210,8 @@ export function spawnGlowingFireflies(
   glows: Phaser.GameObjects.GameObject[],
 ): void {
   ensureLampGlowTexture(scene);
-  for (let i = 0; i < count; i += 1) {
+  const scaledCount = Math.max(2, Math.round(count * PerformanceManager.getProfile().scenicDecoMult));
+  for (let i = 0; i < scaledCount; i += 1) {
     const x = 90 + Math.floor(scenicHash(i, 5, seed) * (SCENIC_WORLD_W - 180));
     const y = 90 + Math.floor(scenicHash(i, 13, seed) * (SCENIC_WORLD_H - 180));
     const tint = palette[i % palette.length];

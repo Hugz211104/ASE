@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { DEPTH } from '../config/constants';
+import { PerformanceManager } from '../performance/PerformanceManager';
 
 export type TrackTweenFn = (
   obj: Phaser.GameObjects.GameObject,
@@ -114,6 +115,10 @@ interface AmbientDot {
 export class AmbientAtmosphere {
   private readonly dots: AmbientDot[] = [];
   private clock = 0;
+  private tick = 0;
+  private accumMs = 0;
+  private activeCount = 18;
+  private unsubPerf?: () => void;
 
   constructor(private readonly scene: Phaser.Scene) {
     const sw = scene.scale.width;
@@ -131,6 +136,15 @@ export class AmbientAtmosphere {
         phase: Math.random() * Math.PI * 2,
       });
     }
+    this.syncBudget();
+    this.unsubPerf = PerformanceManager.onChange(() => this.syncBudget());
+  }
+
+  private syncBudget(): void {
+    this.activeCount = Math.max(4, Math.round(this.dots.length * PerformanceManager.getProfile().ambientVfxMult));
+    for (let i = 0; i < this.dots.length; i += 1) {
+      this.dots[i].rect.setVisible(i < this.activeCount);
+    }
   }
 
   setPalette(colorA: number, colorB: number): void {
@@ -138,11 +152,17 @@ export class AmbientAtmosphere {
   }
 
   update(deltaMs: number): void {
-    const dt = deltaMs / 1000;
+    this.accumMs += deltaMs;
+    this.tick += 1;
+    const skipMod = PerformanceManager.getProfile().ambientUpdateSkipMod;
+    if (skipMod > 1 && this.tick % skipMod !== 0) return;
+    const dt = this.accumMs / 1000;
+    this.accumMs = 0;
     const sw = this.scene.scale.width;
     const sh = this.scene.scale.height;
     this.clock += dt * 2.5;
-    for (const d of this.dots) {
+    for (let i = 0; i < this.activeCount; i += 1) {
+      const d = this.dots[i];
       d.rect.x += d.vx * dt;
       d.rect.y += d.vy * dt;
       d.rect.alpha = 0.22 + (Math.sin(this.clock + d.phase) + 1) * 0.22;
@@ -153,6 +173,8 @@ export class AmbientAtmosphere {
   }
 
   destroy(): void {
+    this.unsubPerf?.();
+    this.unsubPerf = undefined;
     for (const d of this.dots) d.rect.destroy();
     this.dots.length = 0;
   }

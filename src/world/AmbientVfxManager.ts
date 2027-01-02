@@ -8,6 +8,7 @@ import {
   type EnvironmentProfile,
   type ParticleDensityLevel,
 } from '../config/environmentProfiles';
+import { PerformanceManager } from '../performance/PerformanceManager';
 
 interface AmbientActor {
   sprite: Phaser.GameObjects.Sprite;
@@ -35,8 +36,11 @@ export class AmbientVfxManager {
   private worldW = 960;
   private worldH = 768;
   private clock = 0;
+  private updateTick = 0;
+  private accumMs = 0;
   private destroyed = false;
   private unsubSettings?: () => void;
+  private unsubPerf?: () => void;
 
   private readonly onResize = (): void => {
     if (this.destroyed || !this.activeEnv || !this.activeProfile) return;
@@ -46,6 +50,10 @@ export class AmbientVfxManager {
   constructor(private readonly scene: Phaser.Scene) {
     this.scene.scale?.on?.('resize', this.onResize);
     this.unsubSettings = AudioManager.onSettingsChange(() => {
+      if (this.destroyed || !this.activeEnv || !this.activeProfile) return;
+      this.applySettingsRefresh();
+    });
+    this.unsubPerf = PerformanceManager.onChange(() => {
       if (this.destroyed || !this.activeEnv || !this.activeProfile) return;
       this.applySettingsRefresh();
     });
@@ -81,7 +89,7 @@ export class AmbientVfxManager {
   private getEffectiveDensity(): number {
     if (!AudioManager.ambientVfxEnabled) return 0;
     const lvl: ParticleDensityLevel = AudioManager.particleDensity;
-    return DENSITY_MULTIPLIER[lvl] ?? 1.0;
+    return (DENSITY_MULTIPLIER[lvl] ?? 1.0) * PerformanceManager.getProfile().ambientVfxMult;
   }
 
   private spawnAmbientActors(profile: EnvironmentProfile, env: EnvironmentState, densityMult: number): void {
@@ -146,7 +154,7 @@ export class AmbientVfxManager {
 
   private rebuildWeatherOverlay(profile: EnvironmentProfile, env: EnvironmentState): void {
     this.clearWeatherOverlay();
-    if (this.getEffectiveDensity() <= 0) return;
+    if (this.getEffectiveDensity() <= 0 || !PerformanceManager.getProfile().enableWeatherOverlayTiles) return;
 
     let key = profile.weatherEffects[env.weather] ?? '';
     // Snow only in snow-capable biomes (blizzard / frost_sanctum), never forced into sunny forest
@@ -197,8 +205,14 @@ export class AmbientVfxManager {
 
   update(deltaMs: number): void {
     if (this.destroyed || this.actors.length === 0) return;
-    const dt = deltaMs / 1000;
+    this.accumMs += deltaMs;
+    const skipMod = PerformanceManager.getProfile().ambientUpdateSkipMod;
+    this.updateTick += 1;
+    if (skipMod > 1 && this.updateTick % skipMod !== 0) return;
+    const dt = this.accumMs / 1000;
+    this.accumMs = 0;
     this.clock += dt;
+    const cam = this.scene.cameras?.main?.worldView;
     const pad = 64;
     for (const a of this.actors) {
       if (!a.sprite.active) continue;
@@ -209,6 +223,14 @@ export class AmbientVfxManager {
         else if (a.sprite.x > this.worldW - pad) a.sprite.x = pad;
         if (a.sprite.y < pad) a.sprite.y = this.worldH - pad;
         else if (a.sprite.y > this.worldH - pad) a.sprite.y = pad;
+      }
+      if (cam) {
+        const visible =
+          a.sprite.x >= cam.x - 96 &&
+          a.sprite.x <= cam.right + 96 &&
+          a.sprite.y >= cam.y - 96 &&
+          a.sprite.y <= cam.bottom + 96;
+        if (a.sprite.visible !== visible) a.sprite.setVisible(visible);
       }
     }
   }
@@ -236,6 +258,8 @@ export class AmbientVfxManager {
     this.scene.scale?.off?.('resize', this.onResize);
     this.unsubSettings?.();
     this.unsubSettings = undefined;
+    this.unsubPerf?.();
+    this.unsubPerf = undefined;
     this.clearAmbientActors();
     this.clearWeatherOverlay();
   }

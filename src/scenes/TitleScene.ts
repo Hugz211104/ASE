@@ -10,6 +10,7 @@ import { I18n, t } from '../core/I18n';
 import { SaveSystem } from '../core/SaveSystem';
 import { InventorySystem } from '../items/InventorySystem';
 import { AuthModalOverlay } from '../ui/AuthModalOverlay';
+import { startLazyScene } from './LazySceneLoader';
 import { MultiplayerLobbyOverlay } from '../ui/MultiplayerLobbyOverlay';
 import { WorldManager } from '../world/WorldManager';
 import { MapReviewOverlay } from '../ui/MapReviewOverlay';
@@ -228,7 +229,7 @@ export class TitleScene extends Phaser.Scene {
     bindClick(this.uiEl.querySelector('[data-act="open-editor"]'), () => {
       AudioManager.unlock();
       AudioManager.playUiClick();
-      this.scene.start('MapEditorScene');
+      void startLazyScene(this, 'MapEditorScene');
     });
     bindClick(this.uiEl.querySelector('[data-act="open-map-review"]'), () => {
       AudioManager.unlock();

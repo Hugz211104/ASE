@@ -1,5 +1,6 @@
 import { CloudAuthService } from '../core/CloudAuthService';
 import { getSupabaseClient } from '../core/SupabaseClient';
+import { PerformanceManager } from '../performance/PerformanceManager';
 import {
   normalizeRoomCode,
   parseServerMessage,
@@ -25,8 +26,8 @@ export interface MpJoinIdentity {
   floor?: number;
 }
 
-const SEND_INTERVAL_MS = 55;
 const HEARTBEAT_INTERVAL_MS = 20_000;
+const WS_IDLE_RESEND_MS = 1500;
 const MAX_CHAT_LOG = 30;
 const ACTIVE_ROOM_TTL_MS = 10 * 60 * 1000;
 
@@ -42,7 +43,7 @@ class MultiplayerController {
   private roomName = '';
   private wsUrl = '';
   private isHost = false;
-  private lastSendMs = 0;
+  private lastSendMs = 0; private lastWsStateSig = '';
   private heartbeatTimer: ReturnType<typeof setInterval> | null = null;
   private readonly peers = new Map<string, PeerState>();
   private readonly chatLog: MpChatMessage[] = [];
@@ -318,7 +319,7 @@ class MultiplayerController {
         if (msg.type === 'peer_join' || msg.type === 'peer_state') {
           if (msg.peer.peerId !== this.peerId) {
             this.peers.set(msg.peer.peerId, msg.peer);
-            if (msg.type === 'peer_join') this.emitPeerJoined();
+            if (msg.type === 'peer_join') { this.lastWsStateSig = ''; this.lastSendMs = 0; this.emitPeerJoined(); }
             this.emitState();
           }
           return;
@@ -393,8 +394,10 @@ class MultiplayerController {
     }
     if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return;
     const now = performance.now();
-    if (now - this.lastSendMs < SEND_INTERVAL_MS) return;
-    this.lastSendMs = now;
+    if (now - this.lastSendMs < PerformanceManager.getProfile().remoteSendIntervalMs) return;
+    const sig = `${state.x}|${state.y}|${state.flipX ? 1 : 0}|${state.anim}|${state.zone}|${state.floor}|${state.hp}|${state.heroClass}`;
+    if (sig === this.lastWsStateSig && now - this.lastSendMs < WS_IDLE_RESEND_MS) return;
+    this.lastSendMs = now; this.lastWsStateSig = sig;
     this.ws.send(JSON.stringify({ type: 'state', ...state }));
   }
 

@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { startLazyScene } from './LazySceneLoader';
 import { DEPTH, SCENE_KEYS } from '../config/constants';
 import { renderGoldenwindPlains } from '../world/ScenicGoldenwindRenderer';
 import {
@@ -228,7 +229,7 @@ export class ScenicRegionsPreviewScene extends Phaser.Scene {
       });
     } else {
       spawnPortal(SCENIC_W - 82, SCENIC_H * 0.54, 'Emerald Deepwood →', 0x34d399, () => {
-        this.scene.start('EmeraldDeepwoodPreviewScene');
+        void startLazyScene(this, 'EmeraldDeepwoodPreviewScene');
       });
     }
   }
@@ -288,7 +289,7 @@ export class ScenicRegionsPreviewScene extends Phaser.Scene {
     bar.appendChild(title);
 
     bar.appendChild(
-      mkBtn('Emerald Deepwood', () => { this.scene.start('EmeraldDeepwoodPreviewScene'); }),
+      mkBtn('Emerald Deepwood', () => { void startLazyScene(this, 'EmeraldDeepwoodPreviewScene'); }),
     );
     for (const r of REGION_LIST) {
       bar.appendChild(
