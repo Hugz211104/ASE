@@ -6,6 +6,12 @@ import { EventBus } from '../core/EventBus';
 import type { Player } from './Player';
 import type { WorldInteractable } from './NpcEntity';
 import { UI_FONT } from '../ui/UiHelpers';
+import {
+  canEventNpcAppear,
+  getNpcRelationship,
+  getRelationshipTier,
+  TIER_LABELS_VI,
+} from '../world/npc/NpcRelationshipSystem';
 import { WorldManager } from '../world/WorldManager';
 
 /**
@@ -56,6 +62,8 @@ export class TownScheduleNpc implements WorldInteractable {
         npc_guild_receptionist: 3,
         npc_innkeeper: 6,
         npc_town_guard: 9,
+        npc_river_angler: 0,
+        npc_event_bard: 3,
       };
       const frameIdx = npcFrameById[npcId];
       const hasCustomSheet = frameIdx !== undefined && scene.textures.exists(HAVENFALL_ATLAS_KEYS.ansimuzNpc);
@@ -64,6 +72,7 @@ export class TownScheduleNpc implements WorldInteractable {
             .sprite(this.x, this.y, HAVENFALL_ATLAS_KEYS.ansimuzNpc, frameIdx)
             .setScale(2)
             .setOrigin(0.5, 0.85)
+            .setTint(def?.tint ?? 0xffffff)
             .setDepth(DEPTH.entity)
         : scene.add
             .sprite(this.x, this.y, TEXTURE_KEYS.npcSmith)
@@ -104,12 +113,29 @@ export class TownScheduleNpc implements WorldInteractable {
     this.objects.push(this.shadow, this.sprite, this.nameTag, this.prompt);
   }
 
+  private isVisibleNow(): boolean {
+    const def = WorldManager.npcSchedules.getDefinition(this.npcId);
+    if (!def?.eventOnly) return true;
+    return canEventNpcAppear(WorldManager.events.getActiveEvents().length > 0, WorldManager.clock.getDayIndex());
+  }
+
   update(deltaMs: number, player: Player): void {
+    const visible = this.isVisibleNow();
+    this.shadow.setVisible(visible);
+    this.sprite.setVisible(visible);
+    this.nameTag.setVisible(visible);
+    if (!visible) {
+      this.prompt.setVisible(false);
+      return;
+    }
+    const def = WorldManager.npcSchedules.getDefinition(this.npcId);
     const st = WorldManager.npcSchedules.getState(this.npcId);
     if (st) {
       this.x = Math.round(st.x);
       this.y = Math.round(st.y);
     }
+    const tier = getRelationshipTier(getNpcRelationship(this.npcId).points);
+    this.nameTag.setText(`${def?.displayName ?? this.npcId} · ${TIER_LABELS_VI[tier]}`);
     this.bobClock += deltaMs * (st?.moving ? 0.01 : 0.004);
     const bob = Math.sin(this.bobClock) * (st?.moving ? 1.8 : 1.0);
     this.shadow.setPosition(this.x, this.y + 2);
@@ -128,23 +154,17 @@ export class TownScheduleNpc implements WorldInteractable {
   }
 
   tryInteract(player: Player): boolean {
+    if (!this.isVisibleNow()) return false;
     if (Math.hypot(player.hitboxCenterX - this.x, player.hitboxCenterY - this.y) > this.radius) return false;
-    const def = WorldManager.npcSchedules.getDefinition(this.npcId);
-    const st = WorldManager.npcSchedules.getState(this.npcId);
     this.interacting = true;
     WorldManager.npcSchedules.pauseNpcForInteraction(this.npcId);
-    const status = st?.statusText ?? 'Đang bận';
-    const openNote = st?.isShopOpen ? '' : ' (Ngoài giờ mở cửa)';
-    EventBus.emit('ui:toast', {
-      message: `${def?.displayName ?? this.npcId}: ${status}${openNote}`,
-      color: '#fde68a',
-    });
+    EventBus.emit('ui:open_npc_relation', { npcId: this.npcId });
     this.onInteract?.();
     return true;
   }
 
   getInteractHint(player: Player): string | null {
-    if (player.isDead) return null;
+    if (player.isDead || !this.isVisibleNow()) return null;
     if (Math.hypot(player.hitboxCenterX - this.x, player.hitboxCenterY - this.y) > this.radius) return null;
     return WorldManager.npcSchedules.getDefinition(this.npcId)?.displayName ?? null;
   }

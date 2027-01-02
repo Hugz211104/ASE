@@ -28,12 +28,14 @@ export interface NpcScheduleEntry {
 export interface NpcScheduleDefinition {
   readonly npcId: string;
   readonly displayName: string;
-  readonly role: 'blacksmith' | 'guild_receptionist' | 'innkeeper' | 'town_guard';
+  readonly role: 'blacksmith' | 'guild_receptionist' | 'innkeeper' | 'town_guard' | 'angler' | 'bard';
   readonly regionId: string;
   readonly homeLocation: TileCoord;
   readonly workplaceLocation: TileCoord;
   readonly tint: number;
   readonly moveSpeedPxPerSec: number;
+  /** Only appears during active World Events or seasonal festival days. */
+  readonly eventOnly?: boolean;
   readonly schedule: readonly NpcScheduleEntry[];
 }
 

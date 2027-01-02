@@ -3,9 +3,12 @@ import { WAVE4_ASSET_KEYS } from '../assets/Wave4SettlementManifest';
 import { HAVENFALL_ATLAS_KEYS } from '../assets/Wave2HavenfallManifest';
 import { computeYDepth, DEPTH, TEXTURE_KEYS, TILE_SIZE } from '../config/constants';
 import { WORLD_CONFIG } from '../config/worldConfig';
+import { EventBus } from '../core/EventBus';
 import { t } from '../core/I18n';
 import type { Player } from '../entities/Player';
 import { UI_FONT } from '../ui/UiHelpers';
+import { getNpcTier } from '../world/npc/NpcRelationshipSystem';
+import { WorldManager } from '../world/WorldManager';
 
 export interface WorldInteractable {
   readonly x: number;
@@ -51,7 +54,7 @@ export class BlacksmithNpc implements WorldInteractable {
     ty: number,
     anvilTx: number,
     anvilTy: number,
-    private readonly onOpen: () => void,
+    _onOpen: () => void,
   ) {
     this.x = (tx + 0.5) * TILE_SIZE;
     this.y = (ty + 0.5) * TILE_SIZE;
@@ -93,7 +96,16 @@ export class BlacksmithNpc implements WorldInteractable {
 
   tryInteract(player: Player): boolean {
     if (Math.hypot(player.hitboxCenterX - this.x, player.hitboxCenterY - this.y) > this.radius) return false;
-    this.onOpen();
+    const st = WorldManager.npcSchedules.getState('npc_blacksmith');
+    const tier = getNpcTier('npc_blacksmith');
+    const canNightForge = tier === 'close' || tier === 'trusted';
+    if (st && !st.isShopOpen && !canNightForge) {
+      EventBus.emit('ui:toast', {
+        message: '🌙 Lò rèn đóng cửa ban đêm (07:00–18:00). Nâng Thân thiết để rèn đêm!',
+        color: '#fdba74',
+      });
+    }
+    EventBus.emit('ui:open_npc_relation', { npcId: 'npc_blacksmith' });
     return true;
   }
 

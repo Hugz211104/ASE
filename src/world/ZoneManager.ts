@@ -253,11 +253,7 @@ export class ZoneManager {
         new WorldPortal(this.scene, isCity ? 26 : town.teleportGate.tx, isCity ? 15 : town.teleportGate.ty, 'Tháp Hầm Ngục (100 Tầng)', 0x38bdf8, () => EventBus.emit('ui:open_floor_select', {})),
       );
       if (style === 'walled_town') {
-        this.interactables.push(
-          new TownScheduleNpc(this.scene, 'npc_guild_receptionist'),
-          new TownScheduleNpc(this.scene, 'npc_innkeeper'),
-          new TownScheduleNpc(this.scene, 'npc_town_guard'),
-        );
+        for (const id of ['npc_guild_receptionist', 'npc_innkeeper', 'npc_town_guard', 'npc_river_angler', 'npc_event_bard']) this.interactables.push(new TownScheduleNpc(this.scene, id));
       }
       const roads = getTownRoadPortals(this.floor);
       if (roads.north) { const r = roads.north; this.interactables.push(new WorldPortal(this.scene, cx, 1, r.label, r.tint, () => this.loadZone(r.zone, r.floor, r.spawnKey, true, undefined, r.layer), true, true)); }

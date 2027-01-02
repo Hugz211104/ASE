@@ -10,6 +10,7 @@ import { BlacksmithOverlay } from '../ui/BlacksmithOverlay';
 import { FloorSelectOverlay } from '../ui/FloorSelectOverlay';
 import { InventoryOverlay } from '../ui/InventoryOverlay';
 import { MobileControls } from '../ui/MobileControls';
+import { NpcRelationshipModal } from '../ui/NpcRelationshipModal';
 import { SaoHud } from '../ui/SaoHud';
 import { SaoOverlays } from '../ui/SaoOverlays';
 import { hasSeenTutorial, markTutorialSeen, type GuideTab } from '../ui/TutorialGuideModel';
@@ -35,6 +36,7 @@ export class UIScene extends Phaser.Scene {
   private blacksmithOverlay!: BlacksmithOverlay;
   private floorSelectOverlay!: FloorSelectOverlay;
   private tutorialGuideOverlay!: TutorialGuideOverlay;
+  private npcRelationModal!: NpcRelationshipModal;
   private mobileControls!: MobileControls;
   private toastTimer?: number;
   private lastWheelSwapMs = 0;
@@ -67,6 +69,10 @@ export class UIScene extends Phaser.Scene {
     this.floorSelectOverlay = new FloorSelectOverlay(this, () => this.toggleModal('floor', false));
     this.worldMapOverlay = new WorldMapOverlay(this, () => this.toggleModal('worldmap', false));
     this.tutorialGuideOverlay = new TutorialGuideOverlay(this, () => this.toggleModal('help', false));
+    this.npcRelationModal = new NpcRelationshipModal(() => {
+      this.npcRelationModal.hide();
+      this.setGamePaused(false);
+    });
     this.overlays = new SaoOverlays(
       this,
       () => this.togglePause(false),
@@ -130,6 +136,7 @@ export class UIScene extends Phaser.Scene {
     EventBus.on('ui:open_floor_select', this.handleOpenFloor, this);
     EventBus.on('ui:open_world_map', this.handleOpenWorldMap, this);
     EventBus.on('ui:open_help', this.handleOpenHelp, this);
+    EventBus.on('ui:open_npc_relation', this.handleOpenNpcRelation, this);
     EventBus.on('inventory:changed', this.handleInventoryChanged, this);
     EventBus.on('lang:changed', this.handleLangChanged, this);
     EventBus.on('ui:toast', this.handleToastEvent, this);
@@ -182,6 +189,13 @@ export class UIScene extends Phaser.Scene {
   private handleOpenSmith(): void { this.toggleModal('blacksmith', true); }
   private handleOpenFloor(): void { this.toggleModal('floor', true); }
   private handleOpenWorldMap = (): void => { this.toggleModal('worldmap', true); };
+  private handleOpenNpcRelation(p: { npcId: string }): void {
+    if (this.overlays.isGameOver) return;
+    this.overlays.hidePause();
+    this.closeAllModals();
+    this.npcRelationModal.show(p.npcId);
+    this.setGamePaused(true);
+  }
   private handleWorldMapKey(): void {
     if (this.overlays.isGameOver) return;
     this.toggleModal('worldmap');
@@ -238,7 +252,8 @@ export class UIScene extends Phaser.Scene {
       this.blacksmithOverlay.isOpen ||
       this.floorSelectOverlay.isOpen ||
       this.worldMapOverlay.isOpen ||
-      this.tutorialGuideOverlay.isOpen
+      this.tutorialGuideOverlay.isOpen ||
+      this.npcRelationModal.isOpen
     );
   }
 
@@ -249,6 +264,7 @@ export class UIScene extends Phaser.Scene {
     this.floorSelectOverlay.hide();
     this.worldMapOverlay.hide();
     this.tutorialGuideOverlay.hide();
+    this.npcRelationModal.hide();
   }
 
   private handleEscKey(): void {
@@ -378,6 +394,7 @@ export class UIScene extends Phaser.Scene {
     EventBus.off('ui:open_floor_select', this.handleOpenFloor, this);
     EventBus.off('ui:open_world_map', this.handleOpenWorldMap, this);
     EventBus.off('ui:open_help', this.handleOpenHelp, this);
+    EventBus.off('ui:open_npc_relation', this.handleOpenNpcRelation, this);
     EventBus.off('inventory:changed', this.handleInventoryChanged, this);
     EventBus.off('lang:changed', this.handleLangChanged, this);
     EventBus.off('ui:toast', this.handleToastEvent, this);
@@ -394,6 +411,7 @@ export class UIScene extends Phaser.Scene {
     this.worldEventOverlay?.destroy();
     this.worldMapOverlay?.destroy();
     this.tutorialGuideOverlay?.destroy();
+    this.npcRelationModal?.destroy();
     this.mobileControls.destroy();
     this.inventoryOverlay.destroy(); this.blacksmithOverlay.destroy(); this.floorSelectOverlay.destroy();
     this.minimap.destroy(); this.saoHud.destroy(); this.overlays.destroy();

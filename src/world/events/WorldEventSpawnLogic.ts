@@ -14,3 +14,10 @@ export function resolveEventSpawnTile(
   if (fallback) return { tx: fallback.tx, ty: fallback.ty };
   return { tx: Math.floor(map.cols / 2), ty: Math.floor(map.rows / 2) };
 }
+
+/** Rare Treasure Goblin spawn chance per Overworld visit (reduced from 100% to 20%). */
+export const GOBLIN_SPAWN_CHANCE = 0.2;
+
+export function shouldSpawnTreasureGoblin(rng: () => number = Math.random): boolean {
+  return rng() < GOBLIN_SPAWN_CHANCE;
+}

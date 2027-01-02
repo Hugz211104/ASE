@@ -10,6 +10,7 @@ import { I18n } from '../core/I18n';
 import { EnemyBase } from '../entities/EnemyBase';
 import type { Player } from '../entities/Player';
 import { UI_FONT } from '../ui/UiHelpers';
+import { shouldSpawnTreasureGoblin } from './events/WorldEventSpawnLogic';
 import { pickWalkableGoblinTile } from './WorldMapGenerator';
 
 const SHRINE_KINDS: readonly ShrineKind[] = ['frenzy', 'conduit', 'aegis'];
@@ -165,15 +166,17 @@ export class FieldEventsManager {
       this.shrines.push({ kind, x, y, used: false, pillar, beam, label, prompt });
     });
 
-    // Spawn 1 Golden Treasure Goblin on a guaranteed walkable tile in the central/eastern meadow!
-    const gTile = pickWalkableGoblinTile(solidGrid, pathCoords);
-    const gx = (gTile.x + 0.5) * TILE_SIZE;
-    const gy = (gTile.y + 0.5) * TILE_SIZE;
-    this.goblin = new TreasureGoblin(scene, gx, gy, floor, (dead) => {
-      this.onGoblinKilled(dead);
-      dead.destroy();
-      this.goblin = undefined;
-    });
+    // Rare Golden Treasure Goblin spawn (20% chance per visit) on a walkable tile
+    if (shouldSpawnTreasureGoblin()) {
+      const gTile = pickWalkableGoblinTile(solidGrid, pathCoords);
+      const gx = (gTile.x + 0.5) * TILE_SIZE;
+      const gy = (gTile.y + 0.5) * TILE_SIZE;
+      this.goblin = new TreasureGoblin(scene, gx, gy, floor, (dead) => {
+        this.onGoblinKilled(dead);
+        dead.destroy();
+        this.goblin = undefined;
+      });
+    }
   }
 
   getActiveGoblin(): TreasureGoblin | undefined {
